@@ -48,7 +48,7 @@ export const DEFAULT_SETTINGS_REGISTRY: SettingsRegistryItem[] = [
   // User — Appearance
   {
     key: "user.theme",
-    category: "accessibility",
+    category: "appearance",
     scope: "USER",
     type: "enum",
     defaultValue: "dark",

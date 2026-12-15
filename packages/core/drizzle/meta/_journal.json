@@ -36,6 +36,48 @@
       "when": 1795107181097,
       "tag": "0004_conscious_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796805660000,
+      "tag": "0005_live_quiz_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796805661000,
+      "tag": "0006_word_cloud",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796805662000,
+      "tag": "0007_module_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796805663000,
+      "tag": "0008_module_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797021000000,
+      "tag": "0009_iam_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797021001000,
+      "tag": "0010_rbac_permissions",
+      "breakpoints": true
     }
   ]
 }

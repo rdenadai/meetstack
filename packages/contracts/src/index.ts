@@ -9,3 +9,4 @@ export * from "./features.js";
 export * from "./settings.js";
 export * from "./mascot-racer.js";
 export * from "./module-settings.js";
+export * from "./iam.js";

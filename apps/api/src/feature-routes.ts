@@ -26,8 +26,8 @@ function readHeader(
 
 function extractActor(request: FastifyRequest) {
   return {
-    actorId: readHeader(request.headers, "x-user-id") ?? "admin",
-    actorRole: readHeader(request.headers, "x-user-role") ?? "admin",
+    actorId: request.auth?.userId ?? "system",
+    actorRole: request.auth?.role ?? "admin",
   };
 }
 
@@ -58,7 +58,8 @@ export function registerFeatureRoutes(
   featureAccess: FeatureAccessService,
 ): void {
   // Public/User Capabilities endpoint (sanitized — never exposes internal tester lists or audit logs)
-  app.get("/api/me/capabilities", async (request) => {
+  app.get("/api/me/capabilities", async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const ctx = extractFeatureContext(request);
     return featureAccess.getUserCapabilities(ctx);
   });

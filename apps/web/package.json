@@ -1,6 +1,6 @@
 {
   "name": "@meetstack/web",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "private": true,
   "description": "Frontend Web Application for MeetStack Event OS",
   "type": "module",
@@ -14,18 +14,20 @@
   "dependencies": {
     "@meetstack/contracts": "workspace:*",
     "@meetstack/core": "workspace:*",
+    "@meetstack/module-crm": "workspace:*",
+    "@meetstack/module-live-interactions": "workspace:*",
     "@meetstack/module-live-presentations": "workspace:*",
     "@meetstack/module-live-raffle": "workspace:*",
-    "@meetstack/module-live-interactions": "workspace:*",
     "@meetstack/module-mascot-racer": "workspace:*",
-    "@meetstack/module-crm": "workspace:*",
     "@meetstack/ui": "workspace:*",
+    "@radix-ui/react-dialog": "^1.0.0",
     "clsx": "^2.1.1",
     "i18next": "^27.2.11",
     "lucide-react": "^1.88.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-i18next": "^18.0.3",
+    "react-router-dom": "^7.18.3",
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {

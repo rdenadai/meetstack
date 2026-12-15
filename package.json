@@ -10,6 +10,7 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "slidev:pack": "node scripts/meetstack-slidev-pack.mjs",
+    "admin:recover": "node scripts/admin-recover.mjs",
     "test:e2e": "playwright test",
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
@@ -43,7 +44,8 @@
       "ws": ">=8.23.0 <9.0.0",
       "engine.io": ">=6.6.13 <7.0.0",
       "cross-spawn": ">=7.1.1 <8.0.0",
-      "minimatch": ">=11.0.10 <12.0.0"
+      "minimatch": ">=11.0.10 <12.0.0",
+      "esbuild": ">=0.25.0 <1.0.0"
     }
   },
   "engines": {

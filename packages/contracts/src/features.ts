@@ -89,6 +89,8 @@ export const FeatureConfigurationSchema = z.object({
   lifecycleStatus: LifecycleStatusSchema.optional(),
   maintenanceMessage: z.string().nullable().default(null),
   killSwitchActive: z.boolean().default(false),
+  // Unset preserves delegated session credentials, with private Studio entry.
+  allowed: z.boolean().optional(),
   disablePolicy: DisablePolicySchema.default("graceful"),
   allowedRoles: z.array(z.string()).default([]),
   allowedUserIds: z.array(z.string()).default([]),
@@ -105,6 +107,8 @@ export type FeatureConfiguration = z.infer<typeof FeatureConfigurationSchema>;
 export const FeatureDecisionSchema = z.object({
   featureKey: z.string(),
   allowed: z.boolean(),
+  requiresLogin: z.boolean().optional(),
+  requiresSessionLogin: z.boolean().optional(),
   visibleInNavigation: z.boolean(),
   reasonCode: FeatureReasonCodeSchema,
   availabilityMode: AvailabilityModeSchema,
@@ -191,6 +195,7 @@ export const UpdateFeatureConfigurationInputSchema = z.object({
   reason: z.string().max(500).nullable().optional(),
   scopeType: FeatureScopeTypeSchema.optional(),
   scopeId: z.string().min(1).optional(),
+  allowed: z.boolean().optional(),
 });
 export type UpdateFeatureConfigurationInput = z.infer<
   typeof UpdateFeatureConfigurationInputSchema

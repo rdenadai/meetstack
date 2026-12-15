@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   InfrastructureReport,
   InfrastructureServiceItem,
@@ -12,20 +12,10 @@ import {
   SettingsService,
   type S3StorageAdapter,
 } from "@meetstack/core/server";
+import type { CriticalRateLimiter } from "./critical-rate-limiter.js";
 import { extractFeatureContext } from "./feature-guard.js";
 import { requireAdmin } from "./admin-auth.js";
 import apiPackage from "../package.json" with { type: "json" };
-
-function readHeader(
-  headers: Record<string, string | string[] | undefined>,
-  name: string,
-): string | undefined {
-  const val = headers[name];
-  if (Array.isArray(val)) return val[0];
-  return typeof val === "string" && val.trim().length > 0
-    ? val.trim()
-    : undefined;
-}
 
 export interface SettingsRoutesOptions {
   settingsService: SettingsService;
@@ -33,6 +23,23 @@ export interface SettingsRoutesOptions {
   dbHealthCheck?: () => Promise<boolean>;
   redisHealthCheck?: () => Promise<boolean>;
   storage?: S3StorageAdapter;
+  limiter: CriticalRateLimiter;
+}
+
+async function enforceDiagnosticRateLimit(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  limiter: CriticalRateLimiter,
+): Promise<boolean> {
+  const result = await limiter.consume(`diagnostics:${request.ip}`, 60, 60);
+  if (result.allowed) return true;
+  reply.header("Retry-After", result.retryAfterSeconds);
+  await reply.code(429).send({
+    code: "RATE_LIMITED",
+    error: "Limite de consultas de diagnóstico excedido.",
+    retryAfterSeconds: result.retryAfterSeconds,
+  });
+  return false;
 }
 
 export function registerSettingsRoutes(
@@ -57,7 +64,7 @@ export function registerSettingsRoutes(
   });
 
   app.get("/api/settings/preferences", async (request) => {
-    const userId = readHeader(request.headers, "x-user-id") ?? "default-user";
+    const userId = request.auth?.userId ?? "default-user";
     return settingsService.getUserPreferences(userId);
   });
 
@@ -69,20 +76,19 @@ export function registerSettingsRoutes(
         details: parsed.error.flatten(),
       });
     }
-    const userId = readHeader(request.headers, "x-user-id") ?? "default-user";
+    const userId = request.auth?.userId ?? "default-user";
     return reply
       .type("application/json")
       .send(settingsService.updateUserPreferences(userId, parsed.data));
   });
 
   app.post("/api/settings/preferences/reset", async (request) => {
-    const userId = readHeader(request.headers, "x-user-id") ?? "default-user";
+    const userId = request.auth?.userId ?? "default-user";
     return settingsService.resetUserPreferences(userId);
   });
 
   app.get("/api/settings/workspace", async (request) => {
-    const workspaceId =
-      readHeader(request.headers, "x-workspace-id") ?? "default";
+    const workspaceId = request.auth?.workspaceId ?? "default";
     return settingsService.getWorkspaceSettings(workspaceId);
   });
 
@@ -95,20 +101,21 @@ export function registerSettingsRoutes(
         details: parsed.error.flatten(),
       });
     }
-    const workspaceId =
-      readHeader(request.headers, "x-workspace-id") ?? "default";
-    const actorId = readHeader(request.headers, "x-user-id") ?? "admin";
+    const workspaceId = request.auth?.workspaceId ?? "default";
+    const actorId = request.auth?.userId ?? "system";
     return reply.type("application/json").send(
       settingsService.updateWorkspaceSettings(workspaceId, parsed.data, {
         actorId,
-        actorRole: "admin",
+        actorRole: request.auth?.role ?? "admin",
       }),
     );
   });
 
   app.get(
     "/api/settings/infrastructure",
-    async (): Promise<InfrastructureReport> => {
+    async (request, reply): Promise<InfrastructureReport | undefined> => {
+      if (!(await enforceDiagnosticRateLimit(request, reply, options.limiter)))
+        return undefined;
       const nowIso = new Date().toISOString();
       const services: InfrastructureServiceItem[] = [];
 
@@ -235,21 +242,28 @@ export function registerSettingsRoutes(
     },
   );
 
-  app.get("/api/settings/about", async (): Promise<SystemAbout> => {
-    return {
-      name: "MeetStack",
-      version: apiPackage.version,
-      environment: featureAccess.getEnvironment(),
-      mode: "Local-First Event OS",
-      uptime: process.uptime(),
-      nodeVersion: process.version,
-      architecture: process.arch,
-      platform: process.platform,
-      licenses: ["MIT (Workspace)", "Apache-2.0 / ISC / BSD (Dependencies)"],
-    };
-  });
+  app.get(
+    "/api/settings/about",
+    async (request, reply): Promise<SystemAbout | undefined> => {
+      if (!(await enforceDiagnosticRateLimit(request, reply, options.limiter)))
+        return undefined;
+      return {
+        name: "MeetStack",
+        version: apiPackage.version,
+        environment: featureAccess.getEnvironment(),
+        mode: "Local-First Event OS",
+        uptime: process.uptime(),
+        nodeVersion: process.version,
+        architecture: process.arch,
+        platform: process.platform,
+        licenses: ["MIT (Workspace)", "Apache-2.0 / ISC / BSD (Dependencies)"],
+      };
+    },
+  );
 
   app.get("/api/settings/audit", async (request, reply) => {
+    if (!(await enforceDiagnosticRateLimit(request, reply, options.limiter)))
+      return;
     if (!requireAdmin(request, reply)) return;
     const featureEvents = featureAccess.getHistory().map((ev) => ({
       id: ev.id,

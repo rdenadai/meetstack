@@ -15,6 +15,13 @@ export function registerCrmRoutes(app: FastifyInstance, service: CrmService) {
           .join("; "),
       });
     }
+    if (err?.statusCode === 429) {
+      return reply.code(429).send({
+        statusCode: 429,
+        error: "Too Many Requests",
+        message: err.message || "Rate limit exceeded",
+      });
+    }
     return reply.code(500).send({ message: "Erro interno no CRM" });
   });
 

@@ -10,6 +10,7 @@ import {
   WorkspaceSettingsSchema,
 } from "@meetstack/contracts";
 import { SettingsRegistry } from "./settings-registry.js";
+import { writeJsonFileAtomic } from "../persistence/atomic-json-store.js";
 
 export interface SettingsAuditEntry {
   id: string;
@@ -86,28 +87,12 @@ export class SettingsService {
 
   private persistToDisk(): void {
     if (!this.persistencePath) return;
-    fs.mkdirSync(path.dirname(this.persistencePath), { recursive: true });
     const payload: PersistedSettingsState = {
       preferencesByUser: Object.fromEntries(this.preferencesByUser.entries()),
       workspaceSettings: Object.fromEntries(this.workspaceSettings.entries()),
       auditEntries: this.auditEntries.slice(-500),
     };
-    const temporaryPath = `${this.persistencePath}.${process.pid}.tmp`;
-    try {
-      fs.writeFileSync(
-        temporaryPath,
-        JSON.stringify(payload, null, 2),
-        "utf-8",
-      );
-      fs.renameSync(temporaryPath, this.persistencePath);
-    } catch (error) {
-      try {
-        fs.unlinkSync(temporaryPath);
-      } catch {
-        // The temporary file may not have been created.
-      }
-      throw error;
-    }
+    writeJsonFileAtomic(this.persistencePath, payload);
   }
 
   getUserPreferences(userId = "default-user"): UserPreferences {

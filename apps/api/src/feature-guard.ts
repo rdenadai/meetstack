@@ -5,37 +5,27 @@ import type {
   FeatureResolutionContext,
 } from "@meetstack/core/server";
 
-function readHeader(
-  headers: Record<string, string | string[] | undefined>,
-  name: string,
-): string | undefined {
-  const val = headers[name];
-  if (Array.isArray(val)) return val[0];
-  return typeof val === "string" && val.trim().length > 0
-    ? val.trim()
-    : undefined;
-}
-
+/**
+ * Derives feature resolution context strictly from server-verified IAM session
+ * (`request.auth`). Client-supplied `x-user-role`, `x-user-id`, `x-workspace-id`
+ * and `x-internal-tester` headers are NEVER trusted in any environment (F-002).
+ */
 export function extractFeatureContext(
   request: FastifyRequest,
   options: { operation?: string; isActiveSession?: boolean } = {},
 ): FeatureResolutionContext {
-  const workspaceId =
-    readHeader(request.headers, "x-workspace-id") ?? "default";
-  const userId = readHeader(request.headers, "x-user-id") ?? "anonymous";
-  const role = readHeader(request.headers, "x-user-role") ?? "user";
+  const auth = request.auth;
 
   const internalAllowlist = (process.env.MEETSTACK_INTERNAL_TESTERS ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 
-  // Never trust client cookies or query parameters for internal tester elevation.
+  const userId = auth?.userId ?? "anonymous";
+  const role = auth?.role ?? "user";
+  const workspaceId = auth?.workspaceId ?? "default";
   const isInternalTester =
-    role === "internal_tester" ||
-    internalAllowlist.includes(userId) ||
-    (readHeader(request.headers, "x-internal-tester") === "true" &&
-      (process.env.NODE_ENV !== "production" || role === "admin"));
+    Boolean(auth?.userId) && internalAllowlist.includes(auth!.userId);
 
   return {
     workspaceId,
@@ -219,15 +209,19 @@ export function matchApiRouteToFeature(
 
   if (
     urlPath.startsWith("/api/wordcloud") ||
-    urlPath.startsWith("/api/word-cloud-sessions")
+    urlPath.startsWith("/api/word-clouds") ||
+    urlPath.startsWith("/api/word-cloud-sessions") ||
+    urlPath.startsWith("/api/public/word-cloud-sessions")
   ) {
     const isSessionInteraction =
       (urlPath.startsWith("/api/wordcloud/sessions/") ||
-        urlPath.startsWith("/api/word-cloud-sessions/")) &&
+        urlPath.startsWith("/api/word-cloud-sessions/") ||
+        urlPath.startsWith("/api/public/word-cloud-sessions/")) &&
       !(
         method === "POST" &&
         (urlPath === "/api/wordcloud/sessions" ||
-          urlPath === "/api/word-cloud-sessions")
+          urlPath === "/api/word-cloud-sessions" ||
+          urlPath === "/api/public/word-cloud-sessions")
       );
     return { featureKey: "word_cloud", isActiveSession: isSessionInteraction };
   }
@@ -240,7 +234,8 @@ export function registerGlobalFeatureApiGuard(
   featureAccess: FeatureAccessService,
 ): void {
   app.addHook("preHandler", async (request, reply) => {
-    const urlPath = request.url.split("?")[0] ?? request.url;
+    const urlPath =
+      request.routeOptions.url ?? request.url.split("?")[0] ?? request.url;
     const match = matchApiRouteToFeature(request.method, urlPath);
     if (!match) return;
 
