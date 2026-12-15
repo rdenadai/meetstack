@@ -74,9 +74,9 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$file" in
-              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
+              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
                 ;;
-              apps/*|modules/*|packages/*|e2e/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
+              apps/*|modules/*|packages/*|e2e/*|infra/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
                 TOUCHES_RUNTIME="true"
                 DOCS_PATHS_ONLY="false"
                 ;;
