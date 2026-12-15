@@ -1,0 +1,162 @@
+ M .env.example
+ M .github/workflows/ci-reusable.yml
+ M AGENTS.md
+ M Makefile
+ M apps/api/Dockerfile
+ M apps/api/package.json
+ M apps/api/src/admin-auth.ts
+ M apps/api/src/crm-routes.ts
+ M apps/api/src/env.ts
+ M apps/api/src/feature-guard.ts
+ M apps/api/src/feature-routes.ts
+ M apps/api/src/index.ts
+ M apps/api/src/interaction-routes.ts
+ M apps/api/src/mascot-racer-routes.ts
+ M apps/api/src/module-settings-routes.ts
+ M apps/api/src/presentation-import-routes.ts
+ M apps/api/src/presentation-routes.ts
+ M apps/api/src/quiz-routes.ts
+ M apps/api/src/raffle-routes.ts
+ M apps/api/src/realtime.ts
+ M apps/api/src/server.ts
+ M apps/api/src/settings-routes.ts
+ M apps/api/src/storage-routes.ts
+ M apps/api/src/word-cloud-routes.ts
+ M apps/api/test/api.test.ts
+ M apps/api/test/env.test.ts
+ M apps/api/test/health-status.test.ts
+ M apps/api/test/hybrid-infrastructure.test.ts
+ M apps/api/test/layer1-hardening-load.test.ts
+ M apps/api/test/module-management.test.ts
+ M apps/api/test/module-settings.test.ts
+ M apps/api/test/presentation-import.test.ts
+ M apps/api/test/presentation.test.ts
+ M apps/api/test/quiz-v2-routes.test.ts
+ M apps/api/test/raffle-postgres.test.ts
+ M apps/api/test/raffle.test.ts
+ M apps/api/test/session-security.test.ts
+ M apps/api/test/settings-experience.test.ts
+ M apps/api/test/storage-routes-gaps.test.ts
+ M apps/api/test/storage.test.ts
+ M apps/web/Dockerfile
+ M apps/web/nginx.conf
+ M apps/web/package.json
+ M apps/web/src/App.tsx
+ M apps/web/src/components/CatalogView.tsx
+ M apps/web/src/components/FeatureGuard.tsx
+ M apps/web/src/components/ModuleManagerView.tsx
+ M apps/web/src/components/SettingsView.tsx
+ M apps/web/src/components/Sidebar.tsx
+ M apps/web/src/components/settings/SettingsAdminPanels.tsx
+ M apps/web/src/i18n/locales/en/common.json
+ M apps/web/src/i18n/locales/en/settings.json
+ M apps/web/src/i18n/locales/pt-BR/common.json
+ M apps/web/src/i18n/locales/pt-BR/settings.json
+ M apps/web/src/layouts/DashboardLayout.tsx
+ D docker-compose.yml
+ M docs/architecture/session-security.md
+ M e2e/live-engagement-v22.spec.ts
+ M e2e/live-quiz-v2.spec.ts
+ M e2e/live-quiz-v21-responsive.spec.ts
+ M eslint.config.js
+ M modules/live-interactions/src/application/quiz-management-service.ts
+ M modules/live-interactions/src/application/quiz-session-service.ts
+ M modules/live-interactions/src/application/word-cloud-service.ts
+ M modules/live-interactions/src/index.ts
+ M modules/live-interactions/src/presentation/QuizBuilder.tsx
+ M modules/live-interactions/src/presentation/QuizDashboard.tsx
+ M modules/live-interactions/src/presentation/QuizResultsView.tsx
+ M modules/live-interactions/src/presentation/QuizSessionLobby.tsx
+ M modules/live-interactions/src/presentation/QuizShell.tsx
+ M modules/live-interactions/src/presentation/WordCloudBuilder.tsx
+ M modules/live-interactions/src/presentation/WordCloudControlRoom.tsx
+ M modules/live-interactions/src/presentation/WordCloudDashboard.tsx
+ M modules/live-interactions/src/presentation/WordCloudParticipantView.tsx
+ M modules/live-interactions/src/presentation/WordCloudResultsView.tsx
+ M modules/live-interactions/src/presentation/WordCloudShell.tsx
+ M modules/live-interactions/src/presentation/WordCloudStageView.tsx
+ M modules/live-interactions/src/presentation/client.ts
+ M modules/live-interactions/src/presentation/quiz-client.ts
+ M modules/live-interactions/src/presentation/word-cloud-client.ts
+ M modules/live-presentations/src/application/live-presentation-service.ts
+ M modules/live-presentations/src/presentation/DeckManager.tsx
+ M modules/live-presentations/src/presentation/DeckPreparationView.tsx
+ M modules/live-presentations/src/presentation/RemoteControlView.tsx
+ M modules/live-presentations/src/presentation/SlidevRenderer.tsx
+ M modules/live-presentations/src/presentation/StageView.tsx
+ M modules/live-presentations/src/presentation/client.ts
+ M modules/live-raffle/src/presentation/HostPanel.tsx
+ M modules/live-raffle/src/presentation/StagePanel.tsx
+ M modules/live-raffle/src/presentation/client.ts
+ M modules/mascot-racer/src/presentation/MascotRacerShell.tsx
+ M package.json
+ M packages/contracts/src/features.ts
+ M packages/contracts/src/index.ts
+ M packages/core/drizzle/meta/_journal.json
+ M packages/core/package.json
+ M packages/core/src/db/schema.ts
+ M packages/core/src/features/feature-access-service.ts
+A  packages/core/src/iam/repository.ts
+ M packages/core/src/server.ts
+ M packages/ui/src/index.ts
+ M playwright.config.ts
+ M pnpm-lock.yaml
+?? .github/agents/
+?? .github/hooks/
+?? .github/skills/
+?? .prettierignore
+?? RBAC_AUDIT_REPORT.md
+?? RELATORIO_FINAL.md
+?? apps/api/src/auth-middleware.ts
+?? apps/api/src/auth-routes.ts
+?? apps/api/src/authorization-middleware.ts
+?? apps/api/src/rbac-routes.ts
+?? apps/api/src/security/
+?? apps/api/test/engagement-access.test.ts
+?? apps/api/test/helpers/
+?? apps/api/test/phase1b1-security-hardening.test.ts
+?? apps/api/test/phase1b2-identity-auth.test.ts
+?? apps/api/test/phase1b2-postgres-integration.test.ts
+?? apps/api/test/phase1b3-postgres-rbac.test.ts
+?? apps/api/test/phase1b3-rbac-authorization.test.ts
+?? apps/web/src/components/AccessNotice.tsx
+?? apps/web/src/components/AuthCompactUser.tsx
+?? apps/web/src/components/GlobalLoginModal.tsx
+?? apps/web/src/components/ProfileDropdown.tsx
+?? apps/web/src/components/settings/AccessControlToggle.tsx
+?? audit-results-pt.md
+?? audit-results.md
+?? audit-summary-1b3r2.txt
+?? baseline-analysis.md
+?? debug_storage.mjs
+?? docs/agents/
+?? docs/evolution/
+?? docs/releases/
+?? e2e/access-control-settings.spec.ts
+?? e2e/helpers/engagement.ts
+?? e2e/phase1b1-security.spec.ts
+?? infra/
+?? memory/
+?? modules/live-interactions/src/presentation/EngagementAccess.tsx
+?? modules/live-interactions/src/presentation/engagement-http.ts
+?? packages/contracts/src/iam.ts
+?? packages/core/drizzle/0009_iam_identity.sql
+?? packages/core/drizzle/0010_rbac_permissions.sql
+?? packages/core/src/iam/authorization.ts
+?? packages/core/src/iam/errors.ts
+?? packages/core/src/iam/index.ts
+?? packages/core/src/iam/password.ts
+?? packages/core/src/iam/rbac-catalog.ts
+?? packages/core/src/iam/rbac-repository.ts
+?? packages/core/src/iam/rbac-service.ts
+?? packages/core/src/iam/service.ts
+?? packages/core/src/iam/smtp-mailer.ts
+?? packages/ui/src/studio-fetch.ts
+?? scripts/admin-recover.mjs
+?? scripts/benchmark/
+?? scripts/extract_wrestler_details.py
+?? scripts/extract_wwe_wrestlers.py
+?? scripts/pintoleiro_scraper.py
+?? scripts/skills/
+?? skills-lock.json
+?? test_roles_verify.ts

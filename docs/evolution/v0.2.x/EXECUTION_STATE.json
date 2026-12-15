@@ -1,0 +1,57 @@
+{
+  "program": "MeetStack v0.2.x — Foundation, Security, Identity & Stability Program",
+  "updated_at": "2026-12-11T20:50:00Z",
+  "baseline": {
+    "branch": "main",
+    "commit": "d5a9c505238ffadd5ac907e0ac35657b4b540f9e",
+    "root_package_version": "0.1.2",
+    "subpackage_and_ui_version": "0.1.0",
+    "latest_git_tag": "v0.1.2",
+    "test_files_count": 86,
+    "http_routes_inventoried": 244,
+    "socket_namespaces": 4,
+    "socket_events_c2s": 19,
+    "socket_events_s2c": 58,
+    "postgres_tables": 35,
+    "drizzle_migrations": "0000-0009"
+  },
+  "current_phase": "1B.2",
+  "phase_1a_classification": "GO_WITH_RESERVATIONS",
+  "phase_1b1_classification": "GO_WITH_RESERVATIONS",
+  "phase_1b2_classification": "GO_WITH_RESERVATIONS",
+  "phase_status": {
+    "1A": "COMPLETED_WITH_RESERVATIONS",
+    "1B.1": "COMPLETED_WITH_RESERVATIONS",
+    "1B.2": "COMPLETED_WITH_RESERVATIONS",
+    "1B.3": "COMPLETED",
+    "1B.4": "COMPLETED_WITH_RESERVATIONS",
+    "1C": "PENDING",
+    "1D": "PENDING",
+    "1E": "PENDING",
+    "1F": "PENDING"
+  },
+  "agents": {
+    "antigravity": {
+      "facade_id": "a1@wal-desktop",
+      "model": "Gemini 4 Neon (Medium)",
+      "state": "COMPLETED",
+      "role": "orchestrator_iam_implementation_validation_docs"
+    },
+    "opencode": {
+      "facade_id": "a5@wal-desktop",
+      "model": "Muse Ember 1.1 Free (OpenCode)",
+      "policy": "FREE_ONLY",
+      "state": "COMPLETED",
+      "role": "independent_readonly_audit_phase_1b2"
+    }
+  },
+  "findings_summary": {
+    "closed_in_1b1_and_1b20": 14,
+    "partial_waiting_1b3": 2,
+    "open_future_phases": 5,
+    "partially_confirmed_future": 2,
+    "false_positive": 1,
+    "not_tested_runtime_load": 1
+  },
+  "next_authorized_action": "Await explicit maintainer authorization to begin Phase 1B.3 (RBAC & Permissions); do not commit, push, merge, or expose publicly"
+}

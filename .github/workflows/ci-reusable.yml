@@ -101,6 +101,20 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_postgres
+          POSTGRES_DB: meetstack_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meetstack_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,6 +155,8 @@ jobs:
 
       - name: Unit & Integration Tests (including SemVer & Realtime)
         if: needs.detect-changes.outputs.docs_only != 'true'
+        env:
+          MEETSTACK_TEST_DATABASE_URL: postgresql://postgres:ci_test_postgres@127.0.0.1:5432/meetstack_test
         run: |
           mkdir -p reports
           pnpm test 2>&1 | tee reports/unit-tests.log
@@ -187,7 +203,6 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
         run: |
           docker compose \
             --profile local-db \
@@ -222,7 +237,6 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
           DATABASE_MODE: local
           REDIS_MODE: local
           STORAGE_MODE: local
@@ -255,7 +269,6 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
         run: |
           docker compose \
             --profile local-db \

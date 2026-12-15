@@ -4,6 +4,25 @@ Este documento estabelece as regras e restrições obrigatórias para agentes de
 
 ---
 
+## Diretrizes de Orquestração e Eficiência
+
+- Utilize obrigatoriamente o **Facade Code** para orquestrar, delegar e coordenar os agentes disponíveis.
+- Utilize modelos mais robustos para planejamento, raciocínio complexo, decisões arquiteturais, segurança e investigação de problemas.
+- Utilize modelos mais simples e econômicos para tarefas operacionais, leitura de arquivos, buscas, alterações pontuais e execução de comandos.
+- Distribua as tarefas conforme a complexidade e a capacidade de cada agente, otimizando tokens, tempo e recursos.
+- Seja direto, objetivo e pragmático. Evite análises repetitivas, planejamento excessivo e trabalho desnecessário.
+- Respeite rigorosamente o escopo solicitado. Altere somente o necessário para atender à demanda.
+- Não implemente funcionalidades adicionais, refatorações, melhorias visuais ou mudanças arquiteturais não solicitadas.
+- Reutilize componentes, serviços, padrões e soluções existentes. Evite reinventar mecanismos já funcionais.
+- Não repita atividades já concluídas e validadas por outros agentes.
+- Execute testes proporcionais ao impacto das alterações, ampliando a validação quando houver riscos de segurança ou regressões.
+- Caso identifique problemas fora do escopo, registre-os como sugestões, sem corrigi-los automaticamente.
+- Não avance para etapas ou implementações não autorizadas.
+
+**Princípio fundamental:** faça o que foi solicitado, da maneira mais simples, segura e eficiente possível. Evite overengineering, scope creep e desperdício de recursos.
+
+---
+
 ## 1. Princípios Inegociáveis de Arquitetura
 
 1. **Modularidade Real (Isolamento de Domínio):**
