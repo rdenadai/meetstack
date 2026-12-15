@@ -43,4 +43,4 @@ The RC container images (`meetstack-r6-api:0.2.0-rc` and `meetstack-r6-web:0.2.0
 | `tsconfig.base.json`  | `001d281a17594dd180cf2b3c43b6b2d112dd00f8` | `001d281a17594dd180cf2b3c43b6b2d112dd00f8` | IDENTICAL |
 | `turbo.json`          | `7aef5d8217d24df8ea6acb1c71c23aa3c3ac0095` | `7aef5d8217d24df8ea6acb1c71c23aa3c3ac0095` | IDENTICAL |
 
-Because 100% of application/package/module/lockfile build inputs are byte-for-byte identical, `meetstack-r6-api:0.2.0-rc` (`5db6605fe35d`) and `meetstack-r6-web:0.2.0-rc` (`fc652f68d67b`) are provably equivalent to a rebuild from the final commit.
+Because 100% of application/package/module/lockfile build inputs are byte-for-byte identical, `meetstack-r6-api:0.2.0-rc` (`5db6605fe35d`) and `meetstack-r6-web:0.2.0-rc` (`fc652f68d67b`) have identical runtime build inputs (`apps/`, `packages/`, `modules/`, lockfile) to `HEAD` (only adjacent CI workflows, `infra/docker-compose.yml`, and R6 docs changed since `45a793f`).

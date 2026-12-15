@@ -3,7 +3,7 @@
 - **RC Build Commit:** `45a793fc87ff887d4a6e5440ef76861b911121f9`
 - **RC Build Tree Hash:** `375cb40b2245a40874ffbfd25a3ecc99343cb200`
 - **Lockfile SHA-256 (`pnpm-lock.yaml`):** `8e2bcbd67d6e5d69c473699ad19df0bba364ad94b112bef6f2ff888bfca5d887`
-- **Build-Input Equivalence:** Verified byte-for-byte identical between `45a793f` and final `release/v0.2.0` `HEAD` (see `git-consolidation.md`).
+- **Build-Input Equivalence:** Runtime build inputs (`apps/`, `packages/`, `modules/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `turbo.json`) unchanged between `45a793f` and final `release/v0.2.0` `HEAD`; only CI workflows, `infra/docker-compose.yml`, and R6 docs changed (see `git-consolidation.md`).
 
 ## Container Image IDs & Digests
 
