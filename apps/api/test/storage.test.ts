@@ -47,13 +47,49 @@ async function setup() {
     storageRepository: repository,
   });
   apps.push(app);
-  const session = (
-    await app.inject({
-      method: "POST",
-      url: "/api/raffle/sessions",
-      payload: { title: "Storage test" },
-    })
-  ).json();
+
+  // Bootstrap first admin user to obtain authentication token
+  const bootstrapResponse = await app.inject({
+    method: "POST",
+    url: "/api/auth/bootstrap",
+    payload: {
+      name: "Admin Test",
+      email: "admin@test.local",
+      password: "admin-password-123",
+    },
+  });
+  expect(bootstrapResponse.statusCode).toBe(201);
+  const bootstrap = bootstrapResponse.json();
+  const authHeader = {
+    authorization: `Bearer ${bootstrap.csrfToken}`,
+  };
+
+  // Login to obtain session cookie
+  const loginResponse = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: {
+      email: "admin@test.local",
+      password: "admin-password-123",
+    },
+    headers: authHeader,
+  });
+  expect(loginResponse.statusCode).toBe(200);
+  const login = loginResponse.json();
+  const cookie = loginResponse.headers["set-cookie"];
+  const adminAuth = {
+    cookie: Array.isArray(cookie) ? cookie[0] : cookie,
+    "x-csrf-token": login.csrfToken,
+  };
+
+  // Create raffle session with authentication
+  const sessionResponse = await app.inject({
+    method: "POST",
+    url: "/api/raffle/sessions",
+    payload: { title: "Storage test" },
+    headers: adminAuth,
+  });
+  const session = sessionResponse.json();
   const auth = { authorization: `Bearer ${session.hostToken}` };
   const upload = (payload = png, headers = auth, contentType = "image/png") =>
     app.inject({
@@ -62,16 +98,26 @@ async function setup() {
       headers: { ...headers, "content-type": contentType },
       payload,
     });
-  return { app, storage, repository, session, auth, upload, objects };
+  return {
+    app,
+    storage,
+    repository,
+    session,
+    auth,
+    adminAuth,
+    upload,
+    objects,
+  };
 }
 
 describe("storage routes", () => {
   it("accepts presentation session hosts but rejects deck tokens and bounds chunked uploads", async () => {
-    const { app, storage } = await setup();
+    const { app, storage, adminAuth } = await setup();
     const deck = (
       await app.inject({
         method: "POST",
         url: "/api/presentations/decks",
+        headers: adminAuth,
         payload: {
           title: "Images",
           slides: [{ id: "first", title: "Image", order: 0 }],
@@ -82,7 +128,10 @@ describe("storage routes", () => {
       await app.inject({
         method: "POST",
         url: "/api/presentations/sessions",
-        headers: { authorization: `Bearer ${deck.hostToken}` },
+        headers: {
+          ...adminAuth,
+          authorization: `Bearer ${deck.hostToken}`,
+        },
         payload: { deckId: deck.id },
       })
     ).json();
@@ -202,12 +251,13 @@ describe("storage routes", () => {
   });
 
   it("rejects unauthenticated, foreign host, unsafe MIME, spoofed bytes and oversized uploads", async () => {
-    const { app, upload, auth, session, storage } = await setup();
+    const { app, upload, auth, adminAuth, session, storage } = await setup();
     expect((await upload(png, {} as typeof auth)).statusCode).toBe(401);
     const foreign = (
       await app.inject({
         method: "POST",
         url: "/api/raffle/sessions",
+        headers: adminAuth,
         payload: { title: "Another host" },
       })
     ).json();
@@ -241,8 +291,16 @@ describe("storage routes", () => {
   });
 
   it("retains deletion tombstones on S3 failure and reconciles only the authorized session", async () => {
-    const { app, upload, auth, session, storage, repository, objects } =
-      await setup();
+    const {
+      app,
+      upload,
+      auth,
+      adminAuth,
+      session,
+      storage,
+      repository,
+      objects,
+    } = await setup();
     const first = (await upload()).json();
     const second = (await upload()).json();
     objects.delete((await repository.find(second.id))!.key);
@@ -260,7 +318,7 @@ describe("storage routes", () => {
     const result = await app.inject({
       method: "POST",
       url: "/api/storage/reconcile",
-      headers: auth,
+      headers: { ...adminAuth, authorization: `Bearer ${session.hostToken}` },
       payload: { tool: "live-raffle", sessionCode: session.code },
     });
     expect(result.json()).toMatchObject({
@@ -278,11 +336,57 @@ describe("storage routes", () => {
     );
     expect((await upload()).statusCode).toBe(503);
     expect(objects.size).toBe(0);
+    // Disabled storage: same flow on a bare app (no storage adapter) with real
+    // credentials so the request passes the global authorization guard and
+    // reaches the handler, which refuses with 503 from storage().
     const app = buildServer();
     apps.push(app);
+    const bootstrapResponse = await app.inject({
+      method: "POST",
+      url: "/api/auth/bootstrap",
+      payload: {
+        name: "Admin Bare",
+        email: "bare@test.local",
+        password: "bare-password-123",
+      },
+    });
+    expect(bootstrapResponse.statusCode).toBe(201);
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "bare@test.local", password: "bare-password-123" },
+      headers: {
+        authorization: `Bearer ${bootstrapResponse.json().csrfToken}`,
+      },
+    });
+    expect(loginResponse.statusCode).toBe(200);
+    const login = loginResponse.json();
+    const bareAdminAuth = {
+      cookie: Array.isArray(loginResponse.headers["set-cookie"])
+        ? (loginResponse.headers["set-cookie"] as string[])[0]
+        : (loginResponse.headers["set-cookie"] as string),
+      "x-csrf-token": login.csrfToken,
+    };
+    const bareSession = (
+      await app.inject({
+        method: "POST",
+        url: "/api/raffle/sessions",
+        payload: { title: "Bare storage" },
+        headers: bareAdminAuth,
+      })
+    ).json();
     expect(
-      (await app.inject({ method: "POST", url: "/api/storage/upload" }))
-        .statusCode,
+      (
+        await app.inject({
+          method: "POST",
+          url: `/api/storage/upload?tool=live-raffle&sessionCode=${bareSession.code}&filename=image.png`,
+          headers: {
+            authorization: `Bearer ${bareSession.hostToken}`,
+            "content-type": "image/png",
+          },
+          payload: png,
+        })
+      ).statusCode,
     ).toBe(503);
   });
 });

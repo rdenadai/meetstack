@@ -1,3 +1,4 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { STORAGE_MAX_BYTES } from "@meetstack/contracts";
@@ -56,13 +57,18 @@ async function setup() {
     storageRepository: repository,
   });
   apps.push(app);
-  const session = (
-    await app.inject({
+  const admin = await bootstrapAdminSession(app);
+  async function createSession(title: string) {
+    const response = await app.inject({
       method: "POST",
       url: "/api/raffle/sessions",
-      payload: { title: "Storage gap test" },
-    })
-  ).json();
+      headers: admin.headers,
+      payload: { title },
+    });
+    expect(response.statusCode).toBe(201);
+    return response.json();
+  }
+  const session = await createSession("Storage gap test");
   const auth = { authorization: `Bearer ${session.hostToken}` };
   const upload = (
     payload: Buffer | Readable = png,
@@ -79,7 +85,16 @@ async function setup() {
       },
       payload,
     });
-  return { app, storage, repository, session, auth, upload };
+  return {
+    app,
+    storage,
+    repository,
+    session,
+    auth,
+    upload,
+    createSession,
+    admin,
+  };
 }
 
 function seededFile(id: string, sessionCode: string): StorageFile {
@@ -207,7 +222,8 @@ describe("storage deletion visibility", () => {
     ).toBe(404);
     expect((await app.inject({ url: file.url })).statusCode).toBe(404);
     expect(
-      (await app.inject({ url: `${file.url}/presigned` })).statusCode,
+      (await app.inject({ url: `${file.url}/presigned`, headers: auth }))
+        .statusCode,
     ).toBe(404);
   });
 
@@ -342,11 +358,11 @@ describe("storage input validation", () => {
   });
 
   it("rejects unexpected reconcile fields", async () => {
-    const { app, session, auth } = await setup();
+    const { app, session, auth, admin } = await setup();
     const response = await app.inject({
       method: "POST",
       url: "/api/storage/reconcile",
-      headers: auth,
+      headers: { ...admin.headers, ...auth },
       payload: {
         tool: "live-raffle",
         sessionCode: session.code,
@@ -359,15 +375,9 @@ describe("storage input validation", () => {
 
 describe("storage ownership and range handling", () => {
   it("forbids another host from signing or deleting a file", async () => {
-    const { app, upload } = await setup();
+    const { app, upload, createSession } = await setup();
     const file = (await upload()).json();
-    const stranger = (
-      await app.inject({
-        method: "POST",
-        url: "/api/raffle/sessions",
-        payload: { title: "Other host" },
-      })
-    ).json();
+    const stranger = await createSession("Other host");
     const foreign = { authorization: `Bearer ${stranger.hostToken}` };
     expect(
       (await app.inject({ url: `${file.url}/presigned`, headers: foreign }))

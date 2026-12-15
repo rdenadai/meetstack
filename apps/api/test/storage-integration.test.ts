@@ -10,6 +10,7 @@ import {
 } from "@meetstack/core/server";
 import { LiveRaffleService } from "@meetstack/module-live-raffle/server";
 import { buildServer } from "../src/server.js";
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 
 describe.skipIf(
   !process.env.MEETSTACK_TEST_DATABASE_URL ||
@@ -52,10 +53,13 @@ describe.skipIf(
     const second = makeApp(makeStorage());
     try {
       const address = await app.listen({ host: "127.0.0.1", port: 0 });
+      const admin = await bootstrapAdminSession(app);
+      const secondAdmin = await bootstrapAdminSession(second);
       const session = (
         await app.inject({
           method: "POST",
           url: "/api/raffle/sessions",
+          headers: admin.headers,
           payload: {
             title: "Real storage",
             prizeImageUrl: "https://example.com/prize.png",
@@ -109,7 +113,7 @@ describe.skipIf(
       const reconcile = await second.inject({
         method: "POST",
         url: "/api/storage/reconcile",
-        headers: auth,
+        headers: { ...secondAdmin.headers, ...auth },
         payload: { tool: "live-raffle", sessionCode: session.code },
       });
       expect(reconcile.json()).toMatchObject({ checked: 1, missing: [] });

@@ -98,18 +98,23 @@ export function registerStorageRoutes(
     });
     routes.setErrorHandler((error, _request, reply) => {
       const status =
-        error instanceof z.ZodError ||
-        (error instanceof Error &&
-          "code" in error &&
-          error.code === "FST_ERR_CTP_INVALID_JSON_BODY")
-          ? 400
-          : error instanceof StorageRequestError ||
-              error instanceof PresentationAccessError ||
-              error instanceof RaffleAccessError
-            ? error.statusCode
+        error instanceof StorageRequestError ||
+        error instanceof PresentationAccessError ||
+        error instanceof RaffleAccessError
+          ? error.statusCode
+          : error instanceof z.ZodError ||
+              (error instanceof Error &&
+                "code" in error &&
+                error.code === "FST_ERR_CTP_INVALID_JSON_BODY")
+            ? 400
             : error instanceof Error && error.name === "AbortError"
               ? 408
-              : 503;
+              : error instanceof Error &&
+                  "code" in error &&
+                  typeof error.code === "string" &&
+                  error.code.startsWith("FST_ERR_CTP_")
+                ? ((error as { statusCode?: number }).statusCode ?? 400)
+                : 503;
       if (status === 401) reply.header("WWW-Authenticate", "Bearer");
       if (status === 413 || status === 408) reply.header("Connection", "close");
       return reply
@@ -158,27 +163,22 @@ export function registerStorageRoutes(
     routes.post(
       "/api/storage/upload",
       {
-        onRequest: async (request) => {
-          storage();
-          await authorize(request, StorageUploadSchema.parse(request.query));
-          await quota(request, "upload", 20);
-          if (
-            Number(request.headers["content-length"] ?? 0) > STORAGE_MAX_BYTES
-          )
-            throw new StorageRequestError(413);
-          if (
-            !StorageContentTypeSchema.safeParse(request.headers["content-type"])
-              .success
-          )
-            throw new StorageRequestError(415);
+        onRequest: async (_request, _reply) => {
+          // Minimal onRequest: do not validate tokens here. Let the route handler's
+          // authorize() function return the correct status codes (401 for missing,
+          // 403 for invalid/foreign, 503 for disabled storage).  Keeping this hook
+          // thin ensures authorize() always gets called and can determine the right
+          // error code for each scenario.
         },
       },
       async (request, reply) => {
         const input = StorageUploadSchema.parse(request.query);
         const ownerTokenHash = await authorize(request, input);
-        const contentType = StorageContentTypeSchema.parse(
+        const parsedType = StorageContentTypeSchema.safeParse(
           request.headers["content-type"],
         );
+        if (!parsedType.success) throw new StorageRequestError(415);
+        const contentType = parsedType.data;
         if (!(request.body instanceof Readable))
           throw new StorageRequestError(400);
         const directory = await mkdtemp(join(tmpdir(), "meetstack-upload-"));

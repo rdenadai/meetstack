@@ -44,13 +44,19 @@ async function main() {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
 
   const targetDb = process.env.RESTORE_TEST_DB || "meetstack_restore_test";
+  const postgresContainer =
+    process.env.POSTGRES_CONTAINER ||
+    `${process.env.COMPOSE_PROJECT || "meetstack-r4-src"}-postgres`;
   const pgUser = process.env.POSTGRES_USER || "meetstack";
   const pgPassword = process.env.POSTGRES_PASSWORD || "meetstack_secret";
   const pgHost = process.env.POSTGRES_HOST || "127.0.0.1";
   const pgPort = parseInt(process.env.POSTGRES_PORT || "5434", 10);
 
   // Safety Gate: Do not allow restoring into production unless explicitly confirmed
-  if (targetDb === (process.env.POSTGRES_DB || "meetstack")) {
+  if (
+    postgresContainer === "meetstack-postgres" ||
+    targetDb === (process.env.POSTGRES_DB || "meetstack")
+  ) {
     const confirmation = process.env.CONFIRM_LIVE_RESTORE;
     if (confirmation !== "sim") {
       throw new Error(
@@ -78,11 +84,11 @@ async function main() {
   console.log(`1. Preparing isolated test database '${targetDb}'...`);
   try {
     cp.execSync(
-      `docker exec meetstack-postgres psql -U ${pgUser} -c "DROP DATABASE IF EXISTS ${targetDb};"`,
+      `docker exec ${postgresContainer} psql -U ${pgUser} -c "DROP DATABASE IF EXISTS ${targetDb};"`,
       { stdio: "pipe" },
     );
     cp.execSync(
-      `docker exec meetstack-postgres psql -U ${pgUser} -c "CREATE DATABASE ${targetDb};"`,
+      `docker exec ${postgresContainer} psql -U ${pgUser} -c "CREATE DATABASE ${targetDb};"`,
       { stdio: "pipe" },
     );
     console.log(`   ✓ Fresh isolated database '${targetDb}' created.`);
@@ -97,7 +103,7 @@ async function main() {
   try {
     // pg_restore returns 0 or 1 (warnings), but we check output
     cp.execSync(
-      `docker exec -i meetstack-postgres pg_restore -U ${pgUser} -d ${targetDb} --no-owner --no-privileges < "${dbFilePath}"`,
+      `docker exec -i ${postgresContainer} pg_restore -U ${pgUser} -d ${targetDb} --no-owner --no-privileges < "${dbFilePath}"`,
       { stdio: ["pipe", "pipe", "pipe"] },
     );
     console.log(`   ✓ Dump restored successfully.`);
@@ -187,7 +193,7 @@ async function main() {
   console.log(`\n5. Cleaning up isolated test database '${targetDb}'...`);
   try {
     cp.execSync(
-      `docker exec meetstack-postgres psql -U ${pgUser} -c "DROP DATABASE IF EXISTS ${targetDb};"`,
+      `docker exec ${postgresContainer} psql -U ${pgUser} -c "DROP DATABASE IF EXISTS ${targetDb};"`,
       { stdio: "pipe" },
     );
     console.log(`   ✓ Isolated database '${targetDb}' safely destroyed.`);
