@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { engagementFixture } from "./helpers/engagement.js";
 
 const STORAGE_KEY = "meetstack_user_prefs";
 
@@ -12,85 +13,113 @@ async function keepLocalPreferences(page: Page): Promise<void> {
   );
 }
 
-test.describe("Presentation beta import modes", () => {
-  test("hides link and Slidev imports by default", async ({ page }) => {
-    await keepLocalPreferences(page);
+test.describe(
+  "Presentation beta import modes",
+  { tag: "@mocked-functional" },
+  () => {
+    test.beforeEach(async ({ context }) => {
+      await context.route("**/socket.io/**", (route) => route.abort());
+    });
+    const fixture = engagementFixture();
+    test.beforeAll(() => fixture.start());
+    test.afterAll(() => fixture.close());
 
-    await page.goto("/tools/live-presentations");
-    await page
-      .getByRole("button", { name: "Nova apresentação" })
-      .first()
-      .click();
+    test("hides link and Slidev imports by default", async ({
+      context,
+      page,
+    }) => {
+      await fixture.forward(context);
+      await keepLocalPreferences(page);
+      await page.goto("/tools/live-presentations");
+      await fixture.login(page);
+      await page
+        .getByRole("button", { name: "Nova apresentação" })
+        .first()
+        .click();
 
-    await expect(
-      page.getByRole("button", { name: /Enviar arquivo/i }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: /Colar link/i })).toHaveCount(
-      0,
-    );
-    await expect(page.getByRole("button", { name: /^Slidev/i })).toHaveCount(0);
-  });
-
-  test("enabling the setting reveals link and Slidev imports", async ({
-    page,
-  }) => {
-    await keepLocalPreferences(page);
-    // Persist the toggle optimistically so the next navigation keeps it even
-    // when the backing API is unavailable in the preview server.
-    await page.route("**/api/settings/preferences", async (route) => {
-      if (route.request().method() !== "PATCH") {
-        await route.fulfill({ status: 503, body: "" });
-        return;
-      }
-      const patch = route.request().postDataJSON() as Record<string, unknown>;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          defaultRoute: "catalog",
-          sidebarBehavior: "adaptive",
-          confirmDestructiveActions: true,
-          theme: "dark",
-          density: "comfortable",
-          motion: "system",
-          language: "pt-BR",
-          timezone: "America/Sao_Paulo",
-          dateFormat: "DD/MM/YYYY",
-          timeFormat: "24h",
-          highContrast: false,
-          textScale: "md",
-          soundEffects: true,
-          presentationBetaImportModes: false,
-          updatedAt: new Date().toISOString(),
-          ...patch,
+      await expect(
+        page.getByRole("button", { name: /Enviar arquivo/i }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /Colar link/i }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("dialog").getByRole("button", {
+          name: "Slidev Beta",
+          exact: true,
         }),
-      });
+      ).toHaveCount(0);
     });
 
-    await page.goto("/settings/general");
-    const toggle = page.getByTestId("presentation-beta-imports-switch");
-    await expect(toggle).not.toBeChecked();
-    await toggle.click();
-    await expect(toggle).toBeChecked();
+    test("enabling the setting reveals link and Slidev imports", async ({
+      context,
+      page,
+    }) => {
+      await fixture.forward(context);
+      // Persist the toggle optimistically so the next navigation keeps it even
+      // when the backing API is unavailable in the preview server.
+      await page.route("**/api/settings/preferences", async (route) => {
+        if (route.request().method() !== "PATCH") {
+          await route.fulfill({ status: 503, body: "" });
+          return;
+        }
+        const patch = route.request().postDataJSON() as Record<string, unknown>;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            defaultRoute: "catalog",
+            sidebarBehavior: "adaptive",
+            confirmDestructiveActions: true,
+            theme: "dark",
+            density: "comfortable",
+            motion: "system",
+            language: "pt-BR",
+            timezone: "America/Sao_Paulo",
+            dateFormat: "DD/MM/YYYY",
+            timeFormat: "24h",
+            highContrast: false,
+            textScale: "md",
+            soundEffects: true,
+            presentationBetaImportModes: false,
+            updatedAt: new Date().toISOString(),
+            ...patch,
+          }),
+        });
+      });
 
-    await page.goto("/tools/live-presentations");
-    await page
-      .getByRole("button", { name: "Nova apresentação" })
-      .first()
-      .click();
+      await page.goto("/settings/general");
+      await fixture.login(page);
+      const toggle = page.getByTestId("presentation-beta-imports-switch");
+      await expect(toggle).not.toBeChecked();
+      await toggle.click();
+      await expect
+        .poll(() =>
+          page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
+        )
+        .toContain('"presentationBetaImportModes":true');
 
-    await expect(
-      page.getByRole("button", { name: /Enviar arquivo/i }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /Colar link/i }),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Slidev/i })).toBeVisible();
+      await page.goto("/tools/live-presentations");
+      await page
+        .getByRole("button", { name: "Nova apresentação" })
+        .first()
+        .click();
 
-    const persisted = await page.evaluate(
-      (key) => window.localStorage.getItem(key),
-      STORAGE_KEY,
-    );
-    expect(persisted).toContain('"presentationBetaImportModes":true');
-  });
-});
+      await expect(
+        page.getByRole("button", { name: /Enviar arquivo/i }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /Colar link/i }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Slidev Beta", exact: true }),
+      ).toBeVisible();
+
+      const persisted = await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        STORAGE_KEY,
+      );
+      expect(persisted).toContain('"presentationBetaImportModes":true');
+    });
+  },
+);

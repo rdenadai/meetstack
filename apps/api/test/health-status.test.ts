@@ -1,3 +1,4 @@
+import apiPackage from "../package.json" with { type: "json" };
 import { describe, expect, it, vi } from "vitest";
 import { S3StorageAdapter } from "@meetstack/core/server";
 import { buildServer } from "../src/server.js";
@@ -12,7 +13,7 @@ describe("Health endpoint status reporting", () => {
       expect(body).toMatchObject({
         status: "ok",
         service: "meetstack-api",
-        version: "0.1.0",
+        version: apiPackage.version,
         database: "in-memory",
         redis: "in-memory",
         storage: "off",
@@ -37,7 +38,7 @@ describe("Health endpoint status reporting", () => {
       });
       try {
         const response = await app.inject("/health");
-        expect(response.statusCode).toBe(200);
+        expect(response.statusCode).toBe(503);
         expect(response.json()).toMatchObject({
           status: "degraded",
           database: "unavailable",
@@ -59,7 +60,7 @@ describe("Health endpoint status reporting", () => {
     });
     try {
       const response = await app.inject("/health");
-      expect(response.statusCode).toBe(200);
+      expect(response.statusCode).toBe(503);
       expect(response.json()).toMatchObject({
         status: "degraded",
         database: "in-memory",

@@ -1,29 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildServer } from "../src/server.js";
-
-const ADMIN_TOKEN = "test-admin-token-with-sufficient-entropy";
-const admin = {
-  authorization: `Bearer ${ADMIN_TOKEN}`,
-  "x-user-role": "admin",
-  "x-user-id": "admin-1",
-  "x-workspace-id": "default",
-};
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 
 describe("module settings", () => {
   let app: FastifyInstance;
-  const originalAdminToken = process.env.MEETSTACK_ADMIN_TOKEN;
+  let admin: Record<string, string>;
   beforeEach(async () => {
     process.env.NODE_ENV = "test";
-    process.env.MEETSTACK_ADMIN_TOKEN = ADMIN_TOKEN;
     app = buildServer();
     await app.ready();
+    admin = (await bootstrapAdminSession(app)).headers;
   });
   afterEach(async () => {
     await app.close();
-    if (originalAdminToken === undefined)
-      delete process.env.MEETSTACK_ADMIN_TOKEN;
-    else process.env.MEETSTACK_ADMIN_TOKEN = originalAdminToken;
   });
 
   it("keeps the admin endpoint protected and exposes only registered settings", async () => {
@@ -110,7 +100,7 @@ describe("module settings", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/presentations/import?title=Blocked",
-      headers: { "content-type": "application/pdf" },
+      headers: { ...admin, "content-type": "application/pdf" },
       payload: Buffer.from("%PDF-test"),
     });
     expect(response.statusCode).toBe(403);

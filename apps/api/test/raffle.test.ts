@@ -31,10 +31,47 @@ function setup() {
 }
 
 async function create(app: ReturnType<typeof buildServer>) {
+  // Bootstrap first admin user to obtain authentication token
+  const bootstrapResponse = await app.inject({
+    method: "POST",
+    url: "/api/auth/bootstrap",
+    payload: {
+      name: "Admin Test",
+      email: "admin@test.local",
+      password: "admin-password",
+    },
+  });
+  // 409 means the admin already exists on this app; login below still works.
+  expect([201, 409]).toContain(bootstrapResponse.statusCode);
+  const bootstrap = bootstrapResponse.json();
+  const authHeader = {
+    authorization: `Bearer ${bootstrap.csrfToken}`,
+  };
+
+  // Login to obtain session cookie
+  const loginResponse = await app.inject({
+    method: "POST",
+    url: "/api/auth/login",
+    payload: {
+      email: "admin@test.local",
+      password: "admin-password",
+    },
+    headers: authHeader,
+  });
+  expect(loginResponse.statusCode).toBe(200);
+  const login = loginResponse.json();
+  const cookie = loginResponse.headers["set-cookie"];
+  const auth = {
+    cookie: Array.isArray(cookie) ? cookie[0] : cookie,
+    "x-csrf-token": login.csrfToken,
+  };
+
+  // Create raffle session with authentication
   const response = await app.inject({
     method: "POST",
     url: "/api/raffle/sessions",
     payload: { title: "Live meetup" },
+    headers: auth,
   });
   expect(response.statusCode).toBe(201);
   return response.json<{ id: string; code: string; hostToken: string }>();
@@ -60,6 +97,7 @@ describe("Live Raffle HTTP", () => {
     const session = await create(app);
     const foreign = await create(app);
     for (const route of [
+      { method: "GET" as const, path: "history", payload: undefined },
       { method: "GET" as const, path: "admin", payload: undefined },
       {
         method: "POST" as const,
@@ -142,7 +180,9 @@ describe("Live Raffle HTTP", () => {
       "roundNumber",
     ]);
     expect(Date.parse(draw.revealAt) - Date.parse(draw.drawnAt)).toBe(5000);
-    expect((await app.inject(`${base}/history`)).json()).toEqual({
+    expect(
+      (await app.inject({ url: `${base}/history`, headers })).json(),
+    ).toEqual({
       rounds: [],
     });
     expect(
@@ -171,7 +211,9 @@ describe("Live Raffle HTTP", () => {
     expect(reveal.json().winners).toEqual([
       { id: participant.id, name: "Alice" },
     ]);
-    expect((await app.inject(`${base}/history`)).json().rounds).toHaveLength(1);
+    expect(
+      (await app.inject({ url: `${base}/history`, headers })).json().rounds,
+    ).toHaveLength(1);
     expect(
       (
         await app.inject(`${base}/result?participantId=${participant.id}`)
@@ -192,7 +234,7 @@ describe("Live Raffle HTTP", () => {
         })
       ).statusCode,
     ).toBe(400);
-    for (let index = 0; index < 59; index++)
+    for (let index = 0; index < 299; index++)
       await app.inject({ method: "POST", url, payload: { name: "Alice" } });
     const blocked = await app.inject({
       method: "POST",

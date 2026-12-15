@@ -1,43 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildServer } from "../src/server.js";
-
-const ADMIN_TOKEN = "test-admin-token-with-sufficient-entropy";
-const ADMIN_HEADERS = {
-  authorization: `Bearer ${ADMIN_TOKEN}`,
-  "x-user-role": "admin",
-  "x-user-id": "admin-1",
-  "x-workspace-id": "default",
-};
+import {
+  bootstrapAdminSession,
+  createAndLoginRoleUser,
+} from "./helpers/auth-test-helper.js";
 
 describe("Module Management & Feature Flag API", () => {
   let app: FastifyInstance;
+  let adminHeaders: Record<string, string>;
+  let adminUserId: string;
   const originalNodeEnv = process.env.NODE_ENV;
-  const originalAdminToken = process.env.MEETSTACK_ADMIN_TOKEN;
 
   beforeEach(async () => {
     process.env.NODE_ENV = "test";
-    process.env.MEETSTACK_ADMIN_TOKEN = ADMIN_TOKEN;
     app = buildServer();
     await app.ready();
+    const admin = await bootstrapAdminSession(app);
+    adminHeaders = admin.headers;
+    adminUserId = admin.userId;
   });
 
   afterEach(async () => {
     await app.close();
     if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = originalNodeEnv;
-    if (originalAdminToken === undefined)
-      delete process.env.MEETSTACK_ADMIN_TOKEN;
-    else process.env.MEETSTACK_ADMIN_TOKEN = originalAdminToken;
   });
 
-  it("requires a valid bearer token in production and does not trust role headers", async () => {
-    await app.close();
-    process.env.NODE_ENV = "production";
-    process.env.MEETSTACK_ADMIN_TOKEN = ADMIN_TOKEN;
-    app = buildServer();
-    await app.ready();
-
+  it("requires an authenticated IAM admin session and never trusts forged role headers", async () => {
     const roleOnly = await app.inject({
       method: "GET",
       url: "/api/admin/modules",
@@ -48,38 +38,52 @@ describe("Module Management & Feature Flag API", () => {
       },
     });
     expect(roleOnly.statusCode).toBe(401);
-    expect(roleOnly.headers["www-authenticate"]).toBe("Bearer");
     expect(roleOnly.json()).toMatchObject({
-      code: "ADMIN_REQUIRED",
+      code: "UNAUTHORIZED",
       requestId: expect.any(String),
     });
 
     const authorized = await app.inject({
       method: "GET",
       url: "/api/admin/modules",
-      headers: {
-        ...ADMIN_HEADERS,
-        authorization: `Bearer ${ADMIN_TOKEN}`,
-      },
+      headers: adminHeaders,
     });
     expect(authorized.statusCode).toBe(200);
   });
 
   it("blocks non-admin access to admin feature endpoints", async () => {
+    const viewer = await createAndLoginRoleUser(
+      app,
+      {
+        cookie: adminHeaders.cookie ?? "",
+        csrfToken: adminHeaders["x-csrf-token"] ?? "",
+        headers: adminHeaders,
+        userId: adminUserId,
+        email: "admin@meetstack.test",
+        role: "admin",
+      },
+      {
+        name: "Regular Viewer",
+        email: "viewer-mm@meetstack.test",
+        password: "ViewerPass#2026!",
+        role: "viewer",
+      },
+    );
     const res = await app.inject({
       method: "GET",
       url: "/api/admin/modules",
-      headers: { "x-user-role": "user" },
+      headers: viewer.headers,
     });
-    expect(res.statusCode).toBe(401);
-    expect(res.json().code).toBe("ADMIN_REQUIRED");
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("PERMISSION_DENIED");
   });
 
   it("sanitizes /api/me/capabilities and enforces CRM disablement, internal mode, workspace override, and rollback", async () => {
-    // 1. Initially CRM is disabled by default
+    // 1. Initially CRM is disabled by default (blocked by feature guard even for admin)
     const crmRes0 = await app.inject({
       method: "GET",
       url: "/api/crm/contacts",
+      headers: adminHeaders,
     });
     expect(crmRes0.statusCode).toBe(403);
 
@@ -87,7 +91,7 @@ describe("Module Management & Feature Flag API", () => {
     const enableRes = await app.inject({
       method: "PATCH",
       url: "/api/admin/features/crm/configuration",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { availabilityMode: "ENABLED", reason: "Enable CRM test" },
     });
     expect(enableRes.statusCode).toBe(200);
@@ -95,6 +99,7 @@ describe("Module Management & Feature Flag API", () => {
     const crmRes1 = await app.inject({
       method: "GET",
       url: "/api/crm/contacts",
+      headers: adminHeaders,
     });
     expect(crmRes1.statusCode).toBe(200);
 
@@ -102,15 +107,16 @@ describe("Module Management & Feature Flag API", () => {
     const disableRes = await app.inject({
       method: "PATCH",
       url: "/api/admin/features/crm/configuration",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { availabilityMode: "DISABLED", reason: "Disable CRM test" },
     });
     expect(disableRes.statusCode).toBe(200);
 
-    // 3. CRM API is blocked for normal users
+    // 3. CRM API is blocked when disabled
     const crmBlocked = await app.inject({
       method: "GET",
       url: "/api/crm/contacts",
+      headers: adminHeaders,
     });
     expect(crmBlocked.statusCode).toBe(403);
     expect(crmBlocked.json().code).toBe("FEATURE_DISABLED");
@@ -125,57 +131,57 @@ describe("Module Management & Feature Flag API", () => {
     expect(caps.features.crm.allowed).toBe(false);
     expect(JSON.stringify(caps)).not.toContain("internalTesters");
 
-    // 5. Switch CRM to INTERNAL with tester allowlist
+    // 5. Switch CRM to INTERNAL with adminUserId in allowlist
     const internalRes = await app.inject({
       method: "PATCH",
       url: "/api/admin/features/crm/configuration",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: {
         availabilityMode: "INTERNAL",
-        internalTesters: ["qa-tester"],
+        internalTesters: [adminUserId],
         reason: "Internal QA",
       },
     });
     expect(internalRes.statusCode).toBe(200);
 
-    // Normal user & spoofed query param are blocked
+    // Spoofed headers without session are rejected (401)
     const spoofRes = await app.inject({
       method: "GET",
       url: "/api/crm/contacts?internalTester=true",
-      headers: { "x-user-id": "regular-user", "x-user-role": "user" },
+      headers: { "x-user-id": adminUserId, "x-user-role": "admin" },
     });
-    expect(spoofRes.statusCode).toBe(403);
-    expect(spoofRes.json().code).toBe("FEATURE_INTERNAL_ONLY");
+    expect(spoofRes.statusCode).toBe(401);
 
-    // Authorized internal tester succeeds
+    // Authorized internal tester with real IAM session succeeds
     const testerRes = await app.inject({
       method: "GET",
       url: "/api/crm/contacts",
-      headers: { "x-user-id": "qa-tester", "x-user-role": "user" },
+      headers: adminHeaders,
     });
     expect(testerRes.statusCode).toBe(200);
 
-    // 6. Workspace override enables CRM for acme
-    const wsRes = await app.inject({
+    // 6. Only the server-bound workspace accepts overrides
+    const foreign = await app.inject({
       method: "PATCH",
       url: "/api/admin/workspaces/acme/features/crm",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { availabilityMode: "ENABLED", reason: "Pilot acme" },
     });
-    expect(wsRes.statusCode).toBe(200);
-
-    const acmeRes = await app.inject({
-      method: "GET",
-      url: "/api/crm/contacts",
-      headers: { "x-workspace-id": "acme", "x-user-id": "regular-user" },
+    expect(foreign.statusCode).toBe(403);
+    expect(foreign.json().code).toBe("WORKSPACE_FORBIDDEN");
+    const wsRes = await app.inject({
+      method: "PATCH",
+      url: "/api/admin/workspaces/default/features/crm",
+      headers: adminHeaders,
+      payload: { availabilityMode: "ENABLED", reason: "Pilot default" },
     });
-    expect(acmeRes.statusCode).toBe(200);
+    expect(wsRes.statusCode).toBe(200);
 
     // 7. Rollback restores previous state
     const rollbackRes = await app.inject({
       method: "POST",
       url: "/api/admin/features/crm/rollback",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { reason: "Revert to previous" },
     });
     expect(rollbackRes.statusCode).toBe(200);
@@ -185,7 +191,7 @@ describe("Module Management & Feature Flag API", () => {
     const res = await app.inject({
       method: "PATCH",
       url: "/api/admin/features/settings/configuration",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { availabilityMode: "DISABLED" },
     });
     expect(res.statusCode).toBe(403);
@@ -196,10 +202,14 @@ describe("Module Management & Feature Flag API", () => {
     await app.inject({
       method: "PATCH",
       url: "/api/admin/features/live_engagement/configuration",
-      headers: ADMIN_HEADERS,
+      headers: adminHeaders,
       payload: { availabilityMode: "DISABLED" },
     });
-    const quizRes = await app.inject({ method: "GET", url: "/api/quizzes" });
+    const quizRes = await app.inject({
+      method: "GET",
+      url: "/api/quizzes",
+      headers: adminHeaders,
+    });
     expect(quizRes.statusCode).toBe(403);
     expect(quizRes.json().code).toBe("FEATURE_PARENT_DISABLED");
     expect(quizRes.json().blockedByKey).toBe("live_engagement");

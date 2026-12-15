@@ -1,3 +1,4 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { createHash } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import {
@@ -54,6 +55,7 @@ describe.skipIf(!connectionString)(
       const created = await first.app.inject({
         method: "POST",
         url: "/api/raffle/sessions",
+        headers: (await bootstrapAdminSession(first.app)).headers,
         payload: { title: "Persistent meetup", maxWinnersPerDraw: 2 },
       });
       expect(created.statusCode).toBe(201);
@@ -122,7 +124,9 @@ describe.skipIf(!connectionString)(
           })
         ).statusCode,
       ).toBe(409);
-      expect((await first.app.inject(`${base}/history`)).json()).toEqual({
+      expect(
+        (await first.app.inject({ url: `${base}/history`, headers })).json(),
+      ).toEqual({
         rounds: [],
       });
       await first.app.close();
@@ -142,7 +146,9 @@ describe.skipIf(!connectionString)(
           Math.max(0, Date.parse(draw.revealAt) - Date.now()) + 30,
         ),
       );
-      expect((await second.app.inject(`${base}/history`)).json()).toEqual({
+      expect(
+        (await second.app.inject({ url: `${base}/history`, headers })).json(),
+      ).toEqual({
         rounds: [],
       });
       expect(
@@ -161,7 +167,8 @@ describe.skipIf(!connectionString)(
       await second.app.close();
       const third = instance();
       expect(
-        (await third.app.inject(`${base}/history`)).json().rounds,
+        (await third.app.inject({ url: `${base}/history`, headers })).json()
+          .rounds,
       ).toHaveLength(1);
       expect(
         (

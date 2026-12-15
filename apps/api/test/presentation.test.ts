@@ -1,3 +1,4 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import { InMemorySessionStore } from "@meetstack/core";
@@ -33,9 +34,11 @@ function setup() {
 }
 
 async function create(app: ReturnType<typeof buildServer>) {
+  const admin = await bootstrapAdminSession(app);
   const deckResponse = await app.inject({
     method: "POST",
     url: "/api/presentations/decks",
+    headers: admin.headers,
     payload: {
       title: "MeetStack live",
       slides: [
@@ -63,7 +66,7 @@ async function create(app: ReturnType<typeof buildServer>) {
     method: "POST",
     url: "/api/presentations/sessions",
     payload: { deckId: deck.id },
-    headers: { authorization: `Bearer ${deck.hostToken}` },
+    headers: { ...admin.headers, authorization: `Bearer ${deck.hostToken}` },
   });
   expect(sessionResponse.statusCode).toBe(201);
   const session = sessionResponse.json<{
@@ -74,6 +77,7 @@ async function create(app: ReturnType<typeof buildServer>) {
   expect(session.hostToken).toMatch(/^[a-f0-9]{64}$/);
   return {
     ...session,
+    admin,
     deck,
     base: `/api/presentations/${session.code}`,
     headers: { authorization: `Bearer ${session.hostToken}` },
@@ -134,7 +138,14 @@ describe("Live Presentations HTTP and Socket.IO", () => {
     ]) {
       expect((await app.inject(route)).statusCode).toBe(401);
       expect(
-        (await app.inject({ ...route, headers: foreign.headers })).statusCode,
+        (
+          await app.inject({
+            ...route,
+            headers: route.url.includes("/decks/")
+              ? { ...session.admin.headers, ...foreign.headers }
+              : foreign.headers,
+          })
+        ).statusCode,
       ).toBe(403);
     }
     for (const path of ["public", "deck"]) {

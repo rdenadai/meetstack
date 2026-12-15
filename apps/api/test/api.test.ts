@@ -1,3 +1,4 @@
+import apiPackage from "../package.json" with { type: "json" };
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { FastifyInstance } from "fastify";
 import { buildServer } from "../src/server.js";
@@ -5,12 +6,40 @@ import { ModuleRegistry, SessionService } from "@meetstack/core";
 
 describe("MeetStack API - Endpoints & Healthcheck", () => {
   let app: FastifyInstance;
+  let adminAuth: Record<string, string>;
 
   beforeAll(async () => {
     const registry = new ModuleRegistry();
     const sessionService = new SessionService();
     app = buildServer({ registry, sessionService });
     await app.ready();
+
+    // IAM bootstrap + login to obtain session cookie + CSRF token.
+    const bootstrapResponse = await app.inject({
+      method: "POST",
+      url: "/api/auth/bootstrap",
+      payload: {
+        name: "Admin Test",
+        email: "admin@test.local",
+        password: "admin-password-123",
+      },
+    });
+    expect([201, 409]).toContain(bootstrapResponse.statusCode);
+    const loginResponse = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: { email: "admin@test.local", password: "admin-password-123" },
+      headers: {
+        authorization: `Bearer ${bootstrapResponse.json().csrfToken}`,
+      },
+    });
+    expect(loginResponse.statusCode).toBe(200);
+    const login = loginResponse.json();
+    const cookie = loginResponse.headers["set-cookie"];
+    adminAuth = {
+      cookie: Array.isArray(cookie) ? cookie[0] : cookie,
+      "x-csrf-token": login.csrfToken,
+    };
   });
 
   afterAll(async () => {
@@ -27,7 +56,7 @@ describe("MeetStack API - Endpoints & Healthcheck", () => {
     const body = JSON.parse(response.payload);
     expect(body.status).toBe("ok");
     expect(body.service).toBe("meetstack-api");
-    expect(body.version).toBe("0.1.0");
+    expect(body.version).toBe(apiPackage.version);
     expect(body.database).toBe("in-memory");
     expect(body.uptime).toBeTypeOf("number");
     expect(body.timestamp).toBeDefined();
@@ -99,6 +128,7 @@ describe("MeetStack API - Endpoints & Healthcheck", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/sessions",
+      headers: adminAuth,
       payload: {
         toolId: "live-raffle",
         title: "Sorteio Meetup",
@@ -128,6 +158,7 @@ describe("MeetStack API - Endpoints & Healthcheck", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/sessions",
+      headers: adminAuth,
       payload: {
         toolId: "unregistered-tool",
       },

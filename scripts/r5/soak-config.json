@@ -1,0 +1,52 @@
+{
+  "targetAllowlist": ["http://127.0.0.1:3502", "http://localhost:3502"],
+  "webAllowlist": ["http://127.0.0.1:3500", "http://localhost:3500"],
+  "origin": "http://localhost:3500",
+  "containers": [
+    "meetstack-r5-api",
+    "meetstack-r5-postgres",
+    "meetstack-r5-redis",
+    "meetstack-r5-rustfs",
+    "meetstack-r5-web"
+  ],
+  "participants": 100,
+  "participantsPerModule": 20,
+  "seed": 20261215,
+  "thinkTimeMs": { "min": 250, "max": 1250 },
+  "budgets": {
+    "httpP50Ms": 100,
+    "httpP95Ms": 300,
+    "httpP99Ms": 1000,
+    "maxErrorRatePct": 0.5,
+    "realtimeP95Ms": 500,
+    "realtimeP99Ms": 1500,
+    "minRealtimeDeliveryPct": 95,
+    "maxPostWarmupMemGrowthPct": 20
+  },
+  "profiles": {
+    "smoke": {
+      "warmupMs": 4000,
+      "rampUpMs": 4000,
+      "steadyStateMs": 12000,
+      "rampDownMs": 3000,
+      "cooldownMs": 3000,
+      "heartbeatIntervalMs": 3000,
+      "browserProfileEveryTicks": 4
+    },
+    "nominal": {
+      "warmupMs": 300000,
+      "rampUpMs": 120000,
+      "steadyStateMs": 7200000,
+      "rampDownMs": 120000,
+      "cooldownMs": 300000,
+      "heartbeatIntervalMs": 15000,
+      "browserProfileEveryTicks": 40
+    }
+  },
+  "safeStop": {
+    "maxCpuPct": 90,
+    "consecutiveCpuBreaches": 3,
+    "maxMemGrowthMbPerMin": 50,
+    "maxErrorRatePct": 2
+  }
+}

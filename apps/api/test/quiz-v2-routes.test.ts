@@ -1,11 +1,14 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { buildServer } from "../src/server.js";
 
 describe("Quiz 2.0 REST API Integration", () => {
   const app = buildServer();
+  let admin: Awaited<ReturnType<typeof bootstrapAdminSession>>;
 
   beforeAll(async () => {
     await app.ready();
+    admin = await bootstrapAdminSession(app);
   });
 
   afterAll(async () => {
@@ -17,6 +20,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const createRes = await app.inject({
       method: "POST",
       url: "/api/quizzes",
+      headers: admin.headers,
       payload: { title: "Integration Quiz", description: "API test" },
     });
     expect(createRes.statusCode).toBe(201);
@@ -26,6 +30,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const addQRes = await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/questions`,
+      headers: admin.headers,
       payload: {
         type: "single_choice",
         title: "2 + 2?",
@@ -44,6 +49,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const pubRes = await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/publish`,
+      headers: admin.headers,
     });
     expect(pubRes.statusCode).toBe(200);
     expect(JSON.parse(pubRes.payload).status).toBe("published");
@@ -52,6 +58,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const sessRes = await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/sessions`,
+      headers: admin.headers,
     });
     expect(sessRes.statusCode).toBe(201);
     const { sessionId, joinCode, hostToken } = JSON.parse(sessRes.payload);
@@ -117,7 +124,7 @@ describe("Quiz 2.0 REST API Integration", () => {
       method: "GET",
       url: `/api/quiz-sessions/${sessionId}/analytics`,
     });
-    expect(suspenseAnalyticsRes.statusCode).toBe(403);
+    expect(suspenseAnalyticsRes.statusCode).toBe(401);
 
     // 9c. Unauthorized podium action fails with 403; authorized skip completes ceremony
     const unauthPodium = await app.inject({
@@ -137,10 +144,11 @@ describe("Quiz 2.0 REST API Integration", () => {
     expect(skippedState.podiumState.ceremonyCompleted).toBe(true);
     expect(skippedState.podiumState.revealedRanks).toContain(1);
 
-    // 10. Analytics & CSV export (available publicly once ceremony reveals champion)
+    // 10. Analytics & CSV export (available to host once ceremony reveals champion)
     const analyticsRes = await app.inject({
       method: "GET",
       url: `/api/quiz-sessions/${sessionId}/analytics`,
+      headers: { authorization: `Bearer ${hostToken}` },
     });
     expect(analyticsRes.statusCode).toBe(200);
     const analytics = JSON.parse(analyticsRes.payload);
@@ -150,6 +158,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const csvRes = await app.inject({
       method: "GET",
       url: `/api/quiz-sessions/${sessionId}/export?format=leaderboard-csv`,
+      headers: { authorization: `Bearer ${hostToken}` },
     });
     expect(csvRes.statusCode).toBe(200);
     expect(csvRes.payload).toContain("Alice,500");
@@ -159,12 +168,14 @@ describe("Quiz 2.0 REST API Integration", () => {
     const createRes = await app.inject({
       method: "POST",
       url: "/api/quizzes",
+      headers: admin.headers,
       payload: { title: "Archived API Test Quiz" },
     });
     const quiz = JSON.parse(createRes.payload);
     await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/questions`,
+      headers: admin.headers,
       payload: {
         type: "single_choice",
         title: "Q1?",
@@ -177,12 +188,14 @@ describe("Quiz 2.0 REST API Integration", () => {
     await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/archive`,
+      headers: admin.headers,
     });
 
     // Default listing excludes archived quizzes
     const defaultList = await app.inject({
       method: "GET",
       url: "/api/quizzes",
+      headers: admin.headers,
     });
     const defaultItems = JSON.parse(defaultList.payload).items as Array<{
       id: string;
@@ -193,6 +206,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const archList = await app.inject({
       method: "GET",
       url: "/api/quizzes?status=archived",
+      headers: admin.headers,
     });
     const archItems = JSON.parse(archList.payload).items as Array<{
       id: string;
@@ -203,6 +217,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const startArch = await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/sessions`,
+      headers: admin.headers,
     });
     expect(startArch.statusCode).toBe(409);
 
@@ -210,10 +225,12 @@ describe("Quiz 2.0 REST API Integration", () => {
     await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/restore`,
+      headers: admin.headers,
     });
     const started = await app.inject({
       method: "POST",
       url: `/api/quizzes/${quiz.id}/sessions`,
+      headers: admin.headers,
     });
     expect(started.statusCode).toBe(201);
     const { sessionId, joinCode, hostToken } = JSON.parse(started.payload);
@@ -236,24 +253,25 @@ describe("Quiz 2.0 REST API Integration", () => {
       method: "GET",
       url: `/api/quiz-sessions/${sessionId}/analytics`,
     });
-    expect(unauthAnalytics.statusCode).toBe(403);
+    expect(unauthAnalytics.statusCode).toBe(401);
 
     const unauthRecover = await app.inject({
       method: "POST",
       url: `/api/quiz-sessions/${sessionId}/recover`,
     });
-    expect(unauthRecover.statusCode).toBe(403);
+    expect(unauthRecover.statusCode).toBe(401);
 
     const unauthClose = await app.inject({
       method: "POST",
       url: `/api/quiz-sessions/${sessionId}/force-close`,
       payload: { mode: "finish" },
     });
-    expect(unauthClose.statusCode).toBe(403);
+    expect(unauthClose.statusCode).toBe(401);
 
     const activeList = await app.inject({
       method: "GET",
       url: "/api/quiz-sessions?status=active",
+      headers: admin.headers,
     });
     expect(
       (JSON.parse(activeList.payload) as Array<{ sessionId: string }>).some(
@@ -272,6 +290,7 @@ describe("Quiz 2.0 REST API Integration", () => {
     const activeAfter = await app.inject({
       method: "GET",
       url: "/api/quiz-sessions?status=active",
+      headers: admin.headers,
     });
     expect(
       (JSON.parse(activeAfter.payload) as Array<{ sessionId: string }>).some(

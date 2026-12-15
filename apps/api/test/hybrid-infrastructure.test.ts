@@ -1,3 +1,4 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { describe, expect, it, vi } from "vitest";
 import { RedisCache, S3StorageAdapter } from "@meetstack/core/server";
 import { buildServer } from "../src/server.js";
@@ -9,10 +10,17 @@ describe("Hybrid infrastructure integration", () => {
       strictMode: true,
     });
     const app = buildServer({ cache });
+    const online = new RedisCache();
+    const startup = vi
+      .spyOn(cache, "rateLimit")
+      .mockImplementation(online.rateLimit.bind(online));
     try {
+      const admin = await bootstrapAdminSession(app);
+      startup.mockRestore();
       const response = await app.inject({
         method: "POST",
         url: "/api/raffle/sessions",
+        headers: admin.headers,
         payload: { title: "Test" },
       });
       expect(response.statusCode).toBe(503);
