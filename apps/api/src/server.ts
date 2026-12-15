@@ -537,7 +537,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
       payload: {
         status: isReady ? "ok" : "degraded",
         service: "meetstack-api",
-        version: "0.1.2",
+        version: "0.2.0",
         database: databaseStatus,
         redis: redisStatus,
         storage: storageStatus,
@@ -553,7 +553,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     app.get("/health/live", { config: { rateLimit: false } }, async () => ({
       status: "ok",
       service: "meetstack-api",
-      version: "0.1.2",
+      version: "0.2.0",
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
     }));
