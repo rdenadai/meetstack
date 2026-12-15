@@ -2,6 +2,27 @@
 
 All notable changes to MeetStack are documented in this file following Semantic Versioning.
 
+## [0.2.0] - 2026-12-15 — Foundation & Hardening
+
+### Added
+- **Identity, Authentication & RBAC (`@meetstack/core`, `@meetstack/api`, `@meetstack/web`)**: Bootstrap admin flow (`MEETSTACK_BOOTSTRAP_TOKEN`), scrypt password hashing, HTTP-only `__Host-meetstack_session` / `meetstack_session` cookies, CSRF Origin + `x-csrf-token` enforcement, role-based access control (migrations `0009_iam_identity.sql`, `0010_rbac_permissions.sql`), last-admin concurrency protection, and `scripts/admin-recover.mjs`.
+- **Atomic Persistence & Recovery Bundle v2.0.0**: `AtomicJsonStore` with temp-file + `fsync` + atomic rename + restrictive permissions across all 7 durable JSON stores, coordinated `scripts/backup.ts`, `scripts/backup-verify.ts`, `scripts/restore.ts`, and `scripts/migrate-local-state.ts`.
+- **R1–R5 Validation & Soak Harnesses**: Isolated Compose profiles (`infra/docker-compose.*.yml`), `scripts/r2-e2e.mjs` (81-test A/B campaign runner), `scripts/r5/run-soak-120m.mjs`, and `e2e/real-integration/` suites.
+
+### Changed
+- **Compose Consolidation**: Moved root `docker-compose.yml` to `infra/docker-compose.yml` alongside `dev`, `prod`, `validation`, and `r5` profiles.
+- **Realtime & Rate-Limiting Hardening**: `CriticalRateLimiter` (`10,000` capacity, `429 + Retry-After`), `@fastify/rate-limit` (`1200/min`), and strict `TRUST_PROXY` validation.
+
+### Fixed
+- **CI/CD Hygiene**: Resolved 5 `actionlint`/ShellCheck warnings in `.github/workflows/ci-reusable.yml` and `.github/workflows/security.yml`.
+- **E2E & Module Stability**: Resolved Live Presentations, Live Raffle, Live Quiz, Word Cloud, and Mascot Racer persistence/auth/i18n regressions across Campaigns A & B (81/81).
+
+### Security
+- **Container & Supply Chain**: `meetstack-r6-api:0.2.0-rc` and `meetstack-r6-web:0.2.0-rc` scanned with Trivy `0.77.0` (0 CVEs, 0 secrets); CycloneDX & SPDX SBOMs generated.
+
+### Upgrade Notes
+- **v0.1.2 → v0.2.0**: Requires a maintenance window. Create a pre-upgrade backup, run `scripts/migrate-local-state.ts` before removing legacy containers, apply Drizzle migrations (`0009`–`0010`), and run IAM bootstrap if upgrading from a pre-IAM instance.
+
 ## [0.1.2] - 2026-12-09 — TypeScript 6, Node.js 26 Active LTS & Governance Hardening
 
 ### Changed
