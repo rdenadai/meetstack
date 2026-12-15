@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -34,9 +35,10 @@ function formatPct(rate: number): string {
 
 export function QuizResultsView({
   sessionId,
-  hostToken: _hostToken,
+  hostToken,
   onBack,
 }: QuizResultsViewProps) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["quiz", "common"]);
   const [analytics, setAnalytics] = useState<QuizSessionAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,7 +49,7 @@ export function QuizResultsView({
     const load = async () => {
       setLoading(true);
       try {
-        const data = await quizApi.getAnalytics(sessionId);
+        const data = await quizApi.getAnalytics(sessionId, hostToken);
         if (!active) return;
         setAnalytics(data);
         setError(null);
@@ -69,7 +71,7 @@ export function QuizResultsView({
     return () => {
       active = false;
     };
-  }, [sessionId]);
+  }, [sessionId, hostToken]);
 
   if (loading) {
     return (
@@ -149,17 +151,18 @@ export function QuizResultsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {exportItems.map((item) => (
-            <a
-              key={item.format}
-              href={`/api/quiz-sessions/${sessionId}/export?format=${item.format}`}
-              download
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card text-foreground text-xs font-medium hover:bg-muted transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {item.label}
-            </a>
-          ))}
+          {can("results.export") &&
+            exportItems.map((item) => (
+              <a
+                key={item.format}
+                href={`/api/quiz-sessions/${sessionId}/export?format=${item.format}`}
+                download
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card text-foreground text-xs font-medium hover:bg-muted transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {item.label}
+              </a>
+            ))}
         </div>
       </div>
 

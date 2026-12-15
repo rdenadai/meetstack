@@ -1,3 +1,4 @@
+import { studioFetch } from "@meetstack/ui";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -106,7 +107,7 @@ export function DeckManager({ onSessionStarted }: DeckManagerProps) {
         const uploadUrl = `/api/storage/upload?tool=live-presentations&sessionCode=${encodeURIComponent(
           activeSession.code,
         )}&filename=${encodeURIComponent(file.name)}`;
-        const res = await fetch(uploadUrl, {
+        const res = await studioFetch(uploadUrl, {
           method: "POST",
           headers: {
             "Content-Type": file.type || "image/png",

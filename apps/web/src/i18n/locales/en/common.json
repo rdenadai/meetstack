@@ -1,4 +1,78 @@
 {
+  "engagement": {
+    "join": "Join session",
+    "loading": "Loading…",
+    "login": "Sign in to access this tool.",
+    "change": "Change your password to continue.",
+    "denied": "You do not have permission to perform this action.",
+    "unavailable": "The service is unavailable. Try again.",
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "changeFailed": "Check your password and the new password requirements.",
+    "loginFailed": "Sign-in failed. Check your credentials.",
+    "update": "Update password",
+    "enter": "Sign in"
+  },
+  "authGate": {
+    "required": "Authentication required",
+    "login": "Sign in to my account",
+    "back": "Back to overview",
+    "management": "Management environment access"
+  },
+  "workspace": {
+    "eyebrow": "Event Operating System",
+    "welcome": "Welcome to MeetStack.",
+    "nextEvent": "Your next event starts here.",
+    "intro": "Create interactive experiences, connect people and transform your events.",
+    "yourWorkspace": "Your workspace",
+    "signInDescription": "Sign in to create and manage your activities.",
+    "signIn": "Sign in to my account",
+    "explore": "Explore the tools",
+    "exploreDescription": "Discover what you can do with MeetStack.",
+    "overview": "Overview",
+    "hello": "Hello",
+    "welcomeNeutral": "Welcome to your workspace.",
+    "greeting": "Let's prepare your next live experience.",
+    "availableTools": "Available tools",
+    "recentActivity": "Recent activity",
+    "activityUnavailable": "A consolidated source is not available yet",
+    "quickActions": "What are we doing today?",
+    "recentTitle": "Recent activity",
+    "noActivity": "No recent activity",
+    "noActivityDescription": "Your next activities will appear here.",
+    "errorTitle": "We could not load the workspace",
+    "errorDescription": "Check your connection and try again.",
+    "tools": {
+      "live-presentations": {
+        "title": "Live presentations",
+        "description": "Present slides and control your sessions in real time."
+      },
+      "live-raffle": {
+        "title": "Live draws",
+        "description": "Run interactive draws with your audience."
+      },
+      "live-quiz": {
+        "title": "Live quiz",
+        "description": "Create competitions with questions and rankings."
+      },
+      "word-cloud": {
+        "title": "Word cloud",
+        "description": "Turn opinions into live visualizations."
+      },
+      "mascot-racer": {
+        "title": "Mascot Racer",
+        "description": "Run draws through gamified races."
+      }
+    },
+    "quick": {
+      "live-presentations": "New presentation",
+      "live-raffle": "Create draw",
+      "live-quiz": "Create quiz",
+      "word-cloud": "New word cloud",
+      "mascot-racer": "Create race"
+    }
+  },
   "save": "Save",
   "cancel": "Cancel",
   "close": "Close",

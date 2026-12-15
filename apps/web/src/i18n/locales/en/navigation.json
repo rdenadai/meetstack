@@ -49,5 +49,9 @@
       "subtitle": "System preferences, diagnostics and infrastructure status",
       "category": "System"
     }
-  }
+  },
+  "collapseTools": "Hide tools",
+  "expandTools": "Show tools",
+  "userLoggedIn": "Usuário",
+  "access:default": "default"
 }

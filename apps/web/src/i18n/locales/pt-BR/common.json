@@ -1,4 +1,78 @@
 {
+  "engagement": {
+    "join": "Participar da sessão",
+    "loading": "Carregando…",
+    "login": "Entre na sua conta para acessar esta ferramenta.",
+    "change": "Altere sua senha para continuar.",
+    "denied": "Você não tem permissão para realizar esta ação.",
+    "unavailable": "Serviço indisponível. Tente novamente.",
+    "email": "E-mail",
+    "password": "Senha",
+    "newPassword": "Nova senha",
+    "changeFailed": "Verifique a senha atual e os requisitos da nova senha.",
+    "loginFailed": "Não foi possível entrar. Confira suas credenciais.",
+    "update": "Alterar senha",
+    "enter": "Entrar"
+  },
+  "authGate": {
+    "required": "Autenticação necessária",
+    "login": "Entrar na minha conta",
+    "back": "Voltar à visão geral",
+    "management": "Acesso ao ambiente de gerenciamento"
+  },
+  "workspace": {
+    "eyebrow": "Event Operating System",
+    "welcome": "Bem-vindo ao MeetStack.",
+    "nextEvent": "Seu próximo evento começa aqui.",
+    "intro": "Crie experiências interativas, conecte pessoas e transforme seus eventos.",
+    "yourWorkspace": "Seu espaço de trabalho",
+    "signInDescription": "Entre para criar e gerenciar suas atividades.",
+    "signIn": "Acessar minha conta",
+    "explore": "Explore as ferramentas",
+    "exploreDescription": "Descubra o que você pode fazer com o MeetStack.",
+    "overview": "Visão geral",
+    "hello": "Olá",
+    "welcomeNeutral": "Bem-vindo ao seu workspace.",
+    "greeting": "Vamos preparar sua próxima experiência ao vivo?",
+    "availableTools": "Ferramentas disponíveis",
+    "recentActivity": "Atividades recentes",
+    "activityUnavailable": "Fonte consolidada ainda não disponível",
+    "quickActions": "O que vamos fazer hoje?",
+    "recentTitle": "Atividades recentes",
+    "noActivity": "Nenhuma atividade recente",
+    "noActivityDescription": "Suas próximas atividades aparecerão aqui.",
+    "errorTitle": "Não foi possível carregar o workspace",
+    "errorDescription": "Verifique a conexão e tente novamente.",
+    "tools": {
+      "live-presentations": {
+        "title": "Apresentações ao vivo",
+        "description": "Apresente slides e controle suas sessões em tempo real."
+      },
+      "live-raffle": {
+        "title": "Sorteios ao vivo",
+        "description": "Realize sorteios interativos com sua audiência."
+      },
+      "live-quiz": {
+        "title": "Quiz ao vivo",
+        "description": "Crie competições com perguntas e rankings."
+      },
+      "word-cloud": {
+        "title": "Nuvem de palavras",
+        "description": "Transforme opiniões em visualizações ao vivo."
+      },
+      "mascot-racer": {
+        "title": "Mascot Racer",
+        "description": "Realize sorteios através de corridas gamificadas."
+      }
+    },
+    "quick": {
+      "live-presentations": "Nova apresentação",
+      "live-raffle": "Criar sorteio",
+      "live-quiz": "Criar quiz",
+      "word-cloud": "Nova nuvem de palavras",
+      "mascot-racer": "Criar corrida"
+    }
+  },
   "save": "Salvar",
   "cancel": "Cancelar",
   "close": "Fechar",

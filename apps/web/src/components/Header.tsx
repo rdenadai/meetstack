@@ -1,4 +1,4 @@
-import { Moon, Sun, Menu } from "lucide-react";
+import { Moon, Sun, Menu, PanelLeft, ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../context/ThemeContext.js";
 import { useUserPreferences } from "../context/UserPreferencesContext.js";
@@ -10,7 +10,7 @@ interface HeaderProps {
   onOpenMobileMenu?: () => void;
 }
 
-export function Header({ onOpenMobileMenu }: HeaderProps) {
+export function Header({ currentRoute, onOpenMobileMenu }: HeaderProps) {
   const { resolvedTheme } = useTheme();
   const { updatePreferences } = useUserPreferences();
   const { t } = useTranslation(["common", "navigation"]);
@@ -23,20 +23,55 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
   const toggleTheme = () =>
     updatePreferences({ theme: resolvedTheme === "dark" ? "light" : "dark" });
 
+  const breadcrumbs = getBreadcrumbs(currentRoute, t);
+  const handleSidebarTrigger = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      onOpenMobileMenu?.();
+    } else {
+      window.dispatchEvent(new Event("meetstack:toggle-sidebar"));
+    }
+  };
+
   return (
     <header className="h-14 border-b border-border bg-card/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
       {/* Mobile Menu Trigger (preserved on narrow screens) */}
-      <div className="flex items-center">
+      <div className="flex min-w-0 items-center gap-3">
         {onOpenMobileMenu && (
           <button
             type="button"
-            onClick={onOpenMobileMenu}
-            className="md:hidden p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            onClick={handleSidebarTrigger}
+            className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             aria-label={t("navigation:openMenu", "Abrir menu de navegação")}
           >
-            <Menu className="w-4 h-4" />
+            <Menu className="w-4 h-4 md:hidden" />
+            <PanelLeft className="hidden h-4 w-4 md:block" />
           </button>
         )}
+        <span className="h-5 w-px bg-border" aria-hidden="true" />
+        <nav
+          aria-label={t("navigation:breadcrumbs", "Breadcrumbs")}
+          className="min-w-0 truncate text-sm"
+        >
+          {breadcrumbs.map((item, index) => (
+            <span key={`${item}-${index}`}>
+              {index > 0 && (
+                <ChevronRight
+                  className="mx-1 inline h-3.5 w-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              <span
+                className={
+                  index === breadcrumbs.length - 1
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground"
+                }
+              >
+                {item}
+              </span>
+            </span>
+          ))}
+        </nav>
       </div>
 
       {/* Minimalist Right Controls: Language Selector and Theme Toggle */}
@@ -59,6 +94,35 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
       </div>
     </header>
   );
+}
+
+function getBreadcrumbs(
+  currentRoute: NavRoute | undefined,
+  t: (key: string, fallback: string) => string,
+) {
+  const moduleRoutes: Partial<Record<NavRoute, string>> = {
+    "live-presentations": t(
+      "navigation:livePresentations",
+      "Apresentações ao vivo",
+    ),
+    "live-quiz": t("navigation:liveQuiz", "Quiz ao vivo"),
+    "word-cloud": t("navigation:wordCloud", "Nuvem de palavras"),
+    raffle: t("navigation:liveRaffle", "Sorteios ao vivo"),
+    "live-raffle": t("navigation:liveRaffle", "Sorteios ao vivo"),
+    "mascot-racer": t("navigation:mascotRacer", "Mascot Racer"),
+    crm: t("navigation:crm", "CRM"),
+  };
+  if (currentRoute === "docs") return [t("navigation:docs", "Documentação")];
+  const root =
+    currentRoute === "settings"
+      ? t("navigation:settings", "Configurações")
+      : t("navigation:overview", "Visão geral");
+  return moduleRoutes[currentRoute ?? "catalog"]
+    ? [
+        t("navigation:liveEngagement", "Engajamento ao vivo"),
+        moduleRoutes[currentRoute ?? "catalog"]!,
+      ]
+    : [root];
 }
 
 export default Header;

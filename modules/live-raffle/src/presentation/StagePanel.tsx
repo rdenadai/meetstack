@@ -162,6 +162,7 @@ export function StagePanel({ sessionCode: initialCode }: StagePanelProps) {
 
     async function initSession() {
       let confirmedCode = activeCode;
+      let confirmedToken = hostTokenState;
       let validSession = false;
 
       // 1. Verify existing session if code exists
@@ -187,6 +188,7 @@ export function StagePanel({ sessionCode: initialCode }: StagePanelProps) {
           });
           if (created && created.code) {
             confirmedCode = created.code;
+            confirmedToken = created.hostToken;
             if (typeof window !== "undefined") {
               localStorage.setItem(
                 "meetstack_host_session",
@@ -213,9 +215,12 @@ export function StagePanel({ sessionCode: initialCode }: StagePanelProps) {
       }
 
       // 3. Load history for confirmed session
-      if (confirmedCode && isMounted) {
+      if (confirmedCode && confirmedToken && isMounted) {
         try {
-          const hist = await raffleApi.getHistory(confirmedCode);
+          const hist = await raffleApi.getHistory(
+            confirmedCode,
+            confirmedToken,
+          );
           if (hist?.rounds && isMounted) {
             setHistoryRounds(hist.rounds);
             const allWinners: WinnerItem[] = [];

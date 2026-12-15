@@ -49,5 +49,9 @@
       "subtitle": "Preferências do sistema, diagnóstico e estado da infraestrutura",
       "category": "Sistema"
     }
-  }
+  },
+  "collapseTools": "Ocultar ferramentas",
+  "expandTools": "Mostrar ferramentas",
+  "userLoggedIn": "Usuário",
+  "access:default": "default"
 }

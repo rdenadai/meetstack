@@ -1,3 +1,4 @@
+import { studioFetch } from "@meetstack/ui";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -231,7 +232,9 @@ export function MascotRacerShell() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/mascot-racer/races?includeArchived=true");
+      const res = await studioFetch(
+        "/api/mascot-racer/races?includeArchived=true",
+      );
       if (res.ok) {
         const data = (await res.json()) as { races: RaceRecord[] };
         setRaces(data.races ?? []);
@@ -249,7 +252,7 @@ export function MascotRacerShell() {
   }, []);
 
   const handleStartSession = useCallback(async (raceId: string) => {
-    const res = await fetch(
+    const res = await studioFetch(
       `/api/mascot-racer/races/${encodeURIComponent(raceId)}/session`,
     );
     if (!res.ok) {
@@ -290,7 +293,7 @@ export function MascotRacerShell() {
     if (viewMode !== "session" || !activeSession?.code || !hostToken) return;
     const id = window.setInterval(async () => {
       try {
-        const res = await fetch(
+        const res = await studioFetch(
           `/api/mascot-racer/sessions/${activeSession.code}/admin`,
           { headers: { Authorization: `Bearer ${hostToken}` } },
         );
@@ -322,7 +325,7 @@ export function MascotRacerShell() {
         ? `/api/mascot-racer/races/${editingId}`
         : "/api/mascot-racer/races";
       const method = editingId ? "PATCH" : "POST";
-      const res = await fetch(url, {
+      const res = await studioFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -345,7 +348,9 @@ export function MascotRacerShell() {
   };
 
   const handleDuplicate = async (id: string) => {
-    await fetch(`/api/mascot-racer/races/${id}/duplicate`, { method: "POST" });
+    await studioFetch(`/api/mascot-racer/races/${id}/duplicate`, {
+      method: "POST",
+    });
     await loadData();
   };
 
@@ -353,7 +358,7 @@ export function MascotRacerShell() {
     setError(null);
     try {
       const nextActive = Boolean(race.archived);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/mascot-racer/races/${encodeURIComponent(race.id)}/status`,
         {
           method: "POST",
@@ -379,7 +384,7 @@ export function MascotRacerShell() {
     setDeleting(true);
     setError(null);
     try {
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/mascot-racer/races/${encodeURIComponent(deleteTarget.id)}`,
         { method: "DELETE" },
       );
@@ -414,7 +419,7 @@ export function MascotRacerShell() {
     body?: Record<string, unknown>,
   ) => {
     if (!activeSession || !hostToken) return;
-    const res = await fetch(
+    const res = await studioFetch(
       `/api/mascot-racer/sessions/${activeSession.code}/${endpoint}`,
       {
         method: "POST",
@@ -441,7 +446,7 @@ export function MascotRacerShell() {
 
   const handleRemoveParticipant = async (participantId: string) => {
     if (!activeSession || !hostToken) return;
-    const res = await fetch(
+    const res = await studioFetch(
       `/api/mascot-racer/sessions/${activeSession.code}/participants/${encodeURIComponent(participantId)}`,
       {
         method: "DELETE",

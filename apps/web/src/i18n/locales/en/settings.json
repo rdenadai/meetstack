@@ -31,7 +31,7 @@
     "accessibility": "Accessibility",
     "workspace": "General information",
     "modules": "Modules & features",
-    "infrastructure": "Infrastructure",
+    "infrastructure": "System information",
     "security": "Security",
     "audit": "Audit log",
     "about": "About MeetStack"
@@ -180,6 +180,23 @@
     "workspaceIsolation": "Workspace Isolation",
     "workspaceIsolationDesc": "Workspace overrides cannot bypass global blocks or Kill Switches.",
     "enforced": "Enforced"
+  },
+  "access": {
+    "title": "Access control",
+    "desc": "Turn on public access for each tool. Changes take effect immediately.",
+    "public": "Public",
+    "restricted": "Login required",
+    "switch": "Public access to {{tool}}",
+    "loadError": "Could not load access policies.",
+    "reason": {
+      "enabled": "Visitors can open the tool without signing in.",
+      "disabled": "Only authorized users can open the tool after signing in."
+    },
+    "presentations": "Live Presentations",
+    "draws": "Live Raffle",
+    "mascot_racer": "Mascot Racer",
+    "quiz": "Live Quiz",
+    "word_cloud": "Word Cloud"
   },
   "audit": {
     "search": "Filter by module, action, or user...",

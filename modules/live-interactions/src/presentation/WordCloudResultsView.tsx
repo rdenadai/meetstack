@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Download } from "lucide-react";
@@ -15,18 +16,42 @@ export function WordCloudResultsView({
   sessionId: string;
   onBack: () => void;
 }) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["wordCloud", "common"]);
   const [analytics, setAnalytics] = useState<WordCloudAnalytics | null>(null);
   const [mode, setMode] = useState<WordCloudVisualizationMode>("classic");
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    void wordCloudApi.getAnalytics(sessionId).then(setAnalytics);
-  }, [sessionId]);
+    let active = true;
+    setFailed(false);
+    void wordCloudApi.getAnalytics(sessionId).then(
+      (data) => {
+        if (active) setAnalytics(data);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [sessionId, attempt]);
+  if (failed)
+    return (
+      <div className="p-8 text-center">
+        <p role="alert">{t("common:engagement.unavailable")}</p>
+        <button onClick={() => setAttempt((n) => n + 1)}>
+          {t("common:retry")}
+        </button>
+      </div>
+    );
 
   if (!analytics) {
     return (
       <div className="p-8 text-center text-sm text-muted-foreground">
-        Carregando resultados da nuvem...
+        {t("common:engagement.loading")}
       </div>
     );
   }
@@ -52,27 +77,33 @@ export function WordCloudResultsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <a
-            href={`/api/word-cloud-sessions/${sessionId}/export?format=terms-csv`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>CSV Termos</span>
-          </a>
-          <a
-            href={`/api/word-cloud-sessions/${sessionId}/export?format=responses-csv`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>CSV Respostas</span>
-          </a>
-          <a
-            href={`/api/word-cloud-sessions/${sessionId}/export?format=json`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>JSON</span>
-          </a>
+          {can("results.export") && (
+            <a
+              href={`/api/word-cloud-sessions/${sessionId}/export?format=terms-csv`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV Termos</span>
+            </a>
+          )}
+          {can("results.export") && (
+            <a
+              href={`/api/word-cloud-sessions/${sessionId}/export?format=responses-csv`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV Respostas</span>
+            </a>
+          )}
+          {can("results.export") && (
+            <a
+              href={`/api/word-cloud-sessions/${sessionId}/export?format=json`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-medium"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>JSON</span>
+            </a>
+          )}
         </div>
       </div>
 
@@ -128,7 +159,7 @@ export function WordCloudResultsView({
         <WordCloudVisualization
           terms={analytics.terms}
           mode={mode}
-          showExportButtons
+          showExportButtons={can("results.export")}
           exportFilename={`wordcloud-${analytics.joinCode}`}
         />
       </div>

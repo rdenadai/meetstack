@@ -86,7 +86,10 @@ export function HostPanel({
       try {
         const snap = await raffleApi.getPublicState(session.code);
         setSnapshot(snap);
-        const hist = await raffleApi.getHistory(session.code);
+        const hist = await raffleApi.getHistory(
+          session.code,
+          session.hostToken,
+        );
         setHistory(hist.rounds);
       } catch (err: unknown) {
         console.error("Erro ao sincronizar estado:", err);
@@ -202,6 +205,9 @@ export function HostPanel({
         session.hostToken,
         nextRound,
         winnerCount,
+      );
+      setSnapshot((current) =>
+        current ? { ...current, state: "drawing" } : current,
       );
       setCountdown(5);
     } catch (err: unknown) {
@@ -362,7 +368,7 @@ export function HostPanel({
                 ? "Inscrições Abertas"
                 : "Inscrições Fechadas"}
             </span>
-            {snapshot?.state === "drawing" && (
+            {(snapshot?.state === "drawing" || countdown !== null) && (
               <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center gap-1 animate-pulse">
                 <Timer className="w-3 h-3" /> Sorteando
               </span>

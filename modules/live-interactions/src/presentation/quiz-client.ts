@@ -13,19 +13,7 @@ import type {
   QuizValidationIssue,
 } from "@meetstack/contracts";
 
-function getBaseUrl(): string {
-  if (typeof window !== "undefined") return "";
-  return "http://localhost:3002";
-}
-
-async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getBaseUrl()}${url}`, init);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Erro HTTP ${res.status}`);
-  }
-  return res.json();
-}
+import { reqJson } from "./engagement-http.js";
 
 export function getStoredParticipantSession(joinCode: string): {
   sessionId: string;
@@ -364,8 +352,13 @@ export const quizApi = {
     );
   },
 
-  getAnalytics(sessionId: string): Promise<QuizSessionAnalytics> {
-    return reqJson(`/api/quiz-sessions/${sessionId}/analytics`);
+  getAnalytics(
+    sessionId: string,
+    hostToken?: string,
+  ): Promise<QuizSessionAnalytics> {
+    return reqJson(`/api/quiz-sessions/${sessionId}/analytics`, {
+      headers: hostToken ? { Authorization: `Bearer ${hostToken}` } : undefined,
+    });
   },
 
   getPublicByCode(joinCode: string): Promise<QuizPublicStateV2> {

@@ -27,6 +27,7 @@ import {
   Switch,
   Textarea,
   cn,
+  studioFetch,
 } from "@meetstack/ui";
 import type {
   InfrastructureReport,
@@ -40,12 +41,10 @@ import { AccentColorPicker } from "./AccentColorPicker.js";
 import { useUserPreferences } from "../../context/UserPreferencesContext.js";
 import { useWorkspaceSettings } from "../../context/WorkspaceSettingsContext.js";
 import { formatRegionalDateTime } from "../../lib/regional-format.js";
+import { AccessControlRows } from "./AccessControlToggle.js";
 
 const ADMIN_HEADERS = {
   "Content-Type": "application/json",
-  "x-workspace-id": "default",
-  "x-user-id": "admin",
-  "x-user-role": "admin",
 };
 
 function formatUptime(seconds: number): string {
@@ -99,7 +98,7 @@ export function WorkspaceSettingsPanel() {
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/settings/workspace", {
+      const res = await studioFetch("/api/settings/workspace", {
         method: "PATCH",
         headers: ADMIN_HEADERS,
         body: JSON.stringify({
@@ -321,6 +320,17 @@ export function InfrastructureCenterPanel() {
 
   return (
     <div className="space-y-6" data-testid="settings-infrastructure-panel">
+      <div>
+        <h2 className="text-xl font-semibold text-foreground">
+          {t("settings:systemInformation.title", "Informações do sistema")}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(
+            "settings:systemInformation.description",
+            "Acompanhe a infraestrutura, a versão e o estado operacional da sua instalação.",
+          )}
+        </p>
+      </div>
       {/* Header Summary */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card/60">
         <div className="flex items-center gap-3">
@@ -536,6 +546,7 @@ export function InfrastructureCenterPanel() {
 
 export function SecurityAdminPanel() {
   const { t } = useTranslation("settings");
+
   return (
     <div className="space-y-6" data-testid="settings-security-panel">
       <SettingsSection
@@ -598,6 +609,13 @@ export function SecurityAdminPanel() {
             {t("settings:security.enforced", "Imposto")}
           </Badge>
         </SettingsRow>
+      </SettingsSection>
+      <SettingsSection
+        title={t("settings:access.title")}
+        description={t("settings:access.desc")}
+        scope="SYSTEM"
+      >
+        <AccessControlRows />
       </SettingsSection>
     </div>
   );

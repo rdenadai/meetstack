@@ -11,19 +11,7 @@ import type {
   WordCloudVisualizationMode,
 } from "@meetstack/contracts";
 
-function getBaseUrl(): string {
-  if (typeof window !== "undefined") return "";
-  return "http://localhost:3002";
-}
-
-async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getBaseUrl()}${url}`, init);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || `Erro HTTP ${res.status}`);
-  }
-  return res.json();
-}
+import { reqJson } from "./engagement-http.js";
 
 export function getStoredWordCloudParticipant(joinCode: string): {
   sessionId: string;
@@ -268,11 +256,16 @@ export const wordCloudApi = {
   getPublicState(
     sessionId: string,
     participantId?: string,
+    participantToken?: string,
   ): Promise<WordCloudPublicState> {
     const qs = participantId
       ? `?participantId=${encodeURIComponent(participantId)}`
       : "";
-    return reqJson(`/api/public/word-cloud-sessions/${sessionId}/state${qs}`);
+    return reqJson(`/api/public/word-cloud-sessions/${sessionId}/state${qs}`, {
+      headers: participantToken
+        ? { Authorization: `Bearer ${participantToken}` }
+        : undefined,
+    });
   },
 
   submitResponse(

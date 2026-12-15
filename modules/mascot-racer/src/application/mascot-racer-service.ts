@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeJsonFileAtomic } from "@meetstack/core/server";
 import {
   ALL_MASCOT_PALETTES,
   ALL_MASCOT_SPECIES,
@@ -28,6 +29,11 @@ export interface RaffleServicePort {
     input: unknown,
   ): Promise<{ id: string; name: string; totalParticipants: number }>;
   admin(code: string, hostToken: string): Promise<unknown>;
+  draw(
+    code: string,
+    hostToken: string,
+    input: unknown,
+  ): Promise<{ roundNumber: number; drawnAt: string; revealAt: string }>;
   reveal(
     code: string,
     hostToken: string,
@@ -114,6 +120,7 @@ export class MascotRacerService {
     string,
     ReturnType<typeof setTimeout>
   >();
+  private readonly transitionLocks = new Map<string, Promise<boolean>>();
   private readonly persistencePath: string | null;
   private realtimeHook?: (
     code: string,
@@ -121,6 +128,11 @@ export class MascotRacerService {
     state: RaceSessionPublicState,
   ) => void;
   private raffleService: RaffleServicePort | null = null;
+  private lastPersistedSnapshot: {
+    races: Map<string, RaceRecord>;
+    mascots: Map<string, CustomMascot>;
+    sessionsByCode: Map<string, InternalRaceSession>;
+  } | null = null;
 
   constructor(
     persistencePath?: string | null,
@@ -175,6 +187,9 @@ export class MascotRacerService {
     );
     console.log("[constructor] About to recoverActiveReadyChecks");
     this.recoverActiveReadyChecks();
+    if (this.persistencePath) {
+      this.lastPersistedSnapshot = this.captureSnapshot();
+    }
     console.log(
       "[constructor] After recoverActiveReadyChecks, timers:",
       Array.from(this.readyCheckTimers.keys()),
@@ -248,13 +263,12 @@ export class MascotRacerService {
           } as RaffleProtocol[T]["output"];
         }
         case "draw": {
-          // Draw sets up the draw (CSRNG winner selection). The repository sets
-          // revealAt = now + 5000ms. Tests that need the reveal should advance
-          // timers explicitly via vi.advanceTimersByTime() after the draw.
-          // The repository's executeDraw returns { roundNumber, drawnAt, revealAt }
-          // without winnerParticipantIds in the return value; winners are revealed
-          // later via revealRace/ensureRevealed. Return an empty array that satisfies
-          // the RaffleProtocol output shape; actual winners come from revealRace.
+          const drawInput = input as RaffleProtocol["draw"]["input"];
+          await this.raffleService.draw(drawInput.code, drawInput.hostToken, {
+            roundNumber: drawInput.roundNumber,
+            count: drawInput.count,
+          });
+          // Winners remain sealed until the authoritative reveal transition.
           return {
             winners: [] as const,
           } as RaffleProtocol[T]["output"];
@@ -376,31 +390,81 @@ export class MascotRacerService {
     }
   }
 
+  private persistWithRollback(mutate: () => void): void {
+    if (!this.persistencePath) {
+      mutate();
+      return;
+    }
+    const racesSnapshot = new Map(this.races);
+    const mascotsSnapshot = new Map(this.mascots);
+    const sessionsSnapshot = new Map<string, InternalRaceSession>();
+    for (const [code, s] of this.sessionsByCode.entries()) {
+      const { realtimeHook, ...rest } = s;
+      const cloned = structuredClone(rest) as InternalRaceSession;
+      if (realtimeHook) cloned.realtimeHook = realtimeHook;
+      sessionsSnapshot.set(code, cloned);
+    }
+    mutate();
+    try {
+      this.persistToDisk();
+    } catch (error) {
+      this.races.clear();
+      for (const [k, v] of racesSnapshot.entries()) this.races.set(k, v);
+      this.mascots.clear();
+      for (const [k, v] of mascotsSnapshot.entries()) this.mascots.set(k, v);
+      this.sessionsByCode.clear();
+      for (const [k, v] of sessionsSnapshot.entries())
+        this.sessionsByCode.set(k, v);
+      throw error;
+    }
+  }
+
+  private captureSnapshot() {
+    const races = new Map(this.races);
+    const mascots = new Map(this.mascots);
+    const sessionsByCode = new Map<string, InternalRaceSession>();
+    for (const [code, s] of this.sessionsByCode.entries()) {
+      const { realtimeHook, ...rest } = s;
+      const cloned = structuredClone(rest) as InternalRaceSession;
+      if (realtimeHook) cloned.realtimeHook = realtimeHook;
+      sessionsByCode.set(code, cloned);
+    }
+    return { races, mascots, sessionsByCode };
+  }
+
+  private restoreSnapshot(snapshot: {
+    races: Map<string, RaceRecord>;
+    mascots: Map<string, CustomMascot>;
+    sessionsByCode: Map<string, InternalRaceSession>;
+  }): void {
+    this.races.clear();
+    for (const [k, v] of snapshot.races.entries()) this.races.set(k, v);
+    this.mascots.clear();
+    for (const [k, v] of snapshot.mascots.entries()) this.mascots.set(k, v);
+    this.sessionsByCode.clear();
+    for (const [k, v] of snapshot.sessionsByCode.entries())
+      this.sessionsByCode.set(k, v);
+  }
+
   private persistToDisk(): void {
     if (!this.persistencePath) return;
+    const sessions = Array.from(this.sessionsByCode.values()).map(
+      ({ realtimeHook: _hook, ...rest }) => rest,
+    );
+    const payload: PersistedRacerStore = {
+      races: Array.from(this.races.values()),
+      mascots: Array.from(this.mascots.values()),
+      sessions,
+      demoSeeded: true,
+    };
     try {
-      fs.mkdirSync(path.dirname(this.persistencePath), { recursive: true });
-      const sessions = Array.from(this.sessionsByCode.values()).map(
-        ({ realtimeHook: _hook, ...rest }) => rest,
-      );
-      const payload: PersistedRacerStore = {
-        races: Array.from(this.races.values()),
-        mascots: Array.from(this.mascots.values()),
-        sessions,
-        demoSeeded: true,
-      };
-      console.log(
-        "[persistToDisk] About to write payload sessions:",
-        JSON.stringify(payload.sessions, null, 2),
-      );
-      fs.writeFileSync(
-        this.persistencePath,
-        JSON.stringify(payload, null, 2),
-        "utf-8",
-      );
-      console.log("[persistToDisk] Wrote to", this.persistencePath);
-    } catch {
-      // Non-fatal persistence error.
+      writeJsonFileAtomic(this.persistencePath, payload);
+      this.lastPersistedSnapshot = this.captureSnapshot();
+    } catch (error) {
+      if (this.lastPersistedSnapshot) {
+        this.restoreSnapshot(this.lastPersistedSnapshot);
+      }
+      throw error;
     }
   }
 
@@ -567,8 +631,9 @@ export class MascotRacerService {
       createdAt: now,
       updatedAt: now,
     };
-    this.races.set(record.id, record);
-    this.persistToDisk();
+    this.persistWithRollback(() => {
+      this.races.set(record.id, record);
+    });
     return record;
   }
 
@@ -589,8 +654,9 @@ export class MascotRacerService {
       activeSessionCode: current.activeSessionCode ?? null,
       updatedAt: new Date().toISOString(),
     };
-    this.races.set(id, next);
-    this.persistToDisk();
+    this.persistWithRollback(() => {
+      this.races.set(id, next);
+    });
     return this.enrichRaceRecord(next);
   }
 
@@ -967,6 +1033,22 @@ export class MascotRacerService {
   private async syncTimeTransitions(
     session: InternalRaceSession,
   ): Promise<boolean> {
+    const inFlight = this.transitionLocks.get(session.code);
+    if (inFlight) return inFlight;
+
+    const transition = this.syncTimeTransitionsInternal(session);
+    this.transitionLocks.set(session.code, transition);
+    void transition.finally(() => {
+      if (this.transitionLocks.get(session.code) === transition) {
+        this.transitionLocks.delete(session.code);
+      }
+    });
+    return transition;
+  }
+
+  private async syncTimeTransitionsInternal(
+    session: InternalRaceSession,
+  ): Promise<boolean> {
     const now = Date.now();
     let changed = false;
 
@@ -999,6 +1081,10 @@ export class MascotRacerService {
       session.stateVersion += 1;
       this.persistToDisk();
       changed = true;
+    }
+    if (changed && session.status === "revealed") {
+      const state = await this.buildPublicState(session);
+      this.realtimeHook?.(session.code, "racer:state", state);
     }
     return changed;
   }

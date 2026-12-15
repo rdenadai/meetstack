@@ -11,6 +11,7 @@ import type {
   UpdateUserPreferencesInput,
   UserPreferences,
 } from "@meetstack/contracts";
+import { studioFetch } from "@meetstack/ui";
 import { useTheme } from "./ThemeContext.js";
 import { setLanguage } from "../i18n/index.js";
 
@@ -172,7 +173,7 @@ export function UserPreferencesProvider({
       setPreferences(optimistic);
       setSaveStatus("saving");
       try {
-        const res = await fetch("/api/settings/preferences", {
+        const res = await studioFetch("/api/settings/preferences", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(patch),
@@ -186,8 +187,10 @@ export function UserPreferencesProvider({
         }
       } catch {
         if (seq === requestSeqRef.current) {
-          preferencesRef.current = previous;
-          setPreferences(previous);
+          // Preferences are local-first. Preserve the optimistic value when
+          // optional server persistence is unavailable.
+          preferencesRef.current = optimistic;
+          setPreferences(optimistic);
           setSaveStatus("error");
         }
       }
@@ -198,7 +201,7 @@ export function UserPreferencesProvider({
   const resetPreferences = useCallback(async () => {
     setSaveStatus("saving");
     try {
-      const res = await fetch("/api/settings/preferences/reset", {
+      const res = await studioFetch("/api/settings/preferences/reset", {
         method: "POST",
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

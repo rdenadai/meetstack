@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { NavRoute } from "./components/Sidebar.js";
-import { CatalogView } from "./components/CatalogView.js";
+import { TOOL_FEATURE_MAP, type NavRoute } from "./components/Sidebar.js";
+import { WorkspaceHome } from "./components/WorkspaceHome.js";
 import { DocsView } from "./components/DocsView.js";
 import { SettingsView } from "./components/SettingsView.js";
 import { DashboardLayout } from "./layouts/DashboardLayout.js";
@@ -40,7 +40,10 @@ import {
   useUserPreferences,
 } from "./context/UserPreferencesContext.js";
 import { WorkspaceSettingsProvider } from "./context/WorkspaceSettingsContext.js";
-import { RouteFeatureBoundary } from "./components/FeatureGuard.js";
+import {
+  RouteFeatureBoundary,
+  ToolAccessBoundary,
+} from "./components/FeatureGuard.js";
 
 export function App() {
   return (
@@ -78,6 +81,8 @@ function AppContent() {
       if (path.includes("docs")) return "docs";
       if (path.includes("settings") || path.includes("configuracoes"))
         return "settings";
+      if (path.includes("workspace") || path.includes("overview"))
+        return "catalog";
     }
     return "catalog";
   });
@@ -227,10 +232,8 @@ function AppContent() {
     const featureByRoute: Partial<Record<NavRoute, string>> = {
       catalog: "catalog",
       crm: "crm",
-      "live-presentations": "presentations",
-      "live-quiz": "interactions",
-      "word-cloud": "interactions",
-      raffle: "draws",
+      ...TOOL_FEATURE_MAP,
+      raffle: TOOL_FEATURE_MAP["live-raffle"],
     };
     const rawPreferred = preferences.defaultRoute;
     const preferredRoute: NavRoute =
@@ -403,7 +406,9 @@ function AppContent() {
 
     return (
       <RemoteLayout>
-        <RemoteControlView sessionCode={sessionCode} />
+        <RouteFeatureBoundary featureKey="presentations">
+          <RemoteControlView sessionCode={sessionCode} />
+        </RouteFeatureBoundary>
       </RemoteLayout>
     );
   }
@@ -477,10 +482,12 @@ function AppContent() {
       const tok =
         new URLSearchParams(window.location.search).get("token") || "";
       return (
-        <InteractionRemoteView
-          code={iRemote[1].toUpperCase()}
-          hostToken={tok}
-        />
+        <RouteFeatureBoundary featureKey="quiz">
+          <InteractionRemoteView
+            code={iRemote[1].toUpperCase()}
+            hostToken={tok}
+          />
+        </RouteFeatureBoundary>
       );
     }
     const iSession = p.match(
@@ -499,25 +506,31 @@ function AppContent() {
           featureKey="catalog"
           onNavigateHome={() => handleNavigate("catalog")}
         >
-          <CatalogView onNavigate={handleNavigate} />
+          <WorkspaceHome onNavigate={handleNavigate} />
         </RouteFeatureBoundary>
       )}
 
       {currentRoute === "live-presentations" && (
         <RouteFeatureBoundary
-          featureKey="presentations"
+          featureKey={TOOL_FEATURE_MAP["live-presentations"]!}
           onNavigateHome={() => handleNavigate("catalog")}
         >
-          <PresentationShell
-            betaImportModes={preferences.presentationBetaImportModes}
-            enabledFormats={preferences.presentationEnabledFormats}
-          />
+          <ToolAccessBoundary
+            featureKey={TOOL_FEATURE_MAP["live-presentations"]!}
+            permission="presentations.read"
+            onBack={() => handleNavigate("catalog")}
+          >
+            <PresentationShell
+              betaImportModes={preferences.presentationBetaImportModes}
+              enabledFormats={preferences.presentationEnabledFormats}
+            />
+          </ToolAccessBoundary>
         </RouteFeatureBoundary>
       )}
 
       {currentRoute === "live-quiz" && (
         <RouteFeatureBoundary
-          featureKey="interactions"
+          featureKey={TOOL_FEATURE_MAP["live-quiz"]!}
           onNavigateHome={() => handleNavigate("catalog")}
         >
           <QuizShell />
@@ -526,7 +539,7 @@ function AppContent() {
 
       {currentRoute === "word-cloud" && (
         <RouteFeatureBoundary
-          featureKey="interactions"
+          featureKey={TOOL_FEATURE_MAP["word-cloud"]!}
           onNavigateHome={() => handleNavigate("catalog")}
         >
           <WordCloudShell />
@@ -546,19 +559,31 @@ function AppContent() {
         currentRoute === "sorteio" ||
         currentRoute === "live-raffle") && (
         <RouteFeatureBoundary
-          featureKey="draws"
+          featureKey={TOOL_FEATURE_MAP["live-raffle"]!}
           onNavigateHome={() => handleNavigate("catalog")}
         >
-          <RaffleShell />
+          <ToolAccessBoundary
+            featureKey={TOOL_FEATURE_MAP["live-raffle"]!}
+            permission="raffle.manage"
+            onBack={() => handleNavigate("catalog")}
+          >
+            <RaffleShell />
+          </ToolAccessBoundary>
         </RouteFeatureBoundary>
       )}
 
       {currentRoute === "mascot-racer" && (
         <RouteFeatureBoundary
-          featureKey="mascot_racer"
+          featureKey={TOOL_FEATURE_MAP["mascot-racer"]!}
           onNavigateHome={() => handleNavigate("catalog")}
         >
-          <MascotRacerShell />
+          <ToolAccessBoundary
+            featureKey={TOOL_FEATURE_MAP["mascot-racer"]!}
+            permission="racer.manage"
+            onBack={() => handleNavigate("catalog")}
+          >
+            <MascotRacerShell />
+          </ToolAccessBoundary>
         </RouteFeatureBoundary>
       )}
 

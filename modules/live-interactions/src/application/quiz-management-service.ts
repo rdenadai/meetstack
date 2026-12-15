@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFileAtomic } from "@meetstack/core/server";
 import {
   QuizDefinitionSchema,
   QuizQuestionV2Schema,
@@ -21,6 +21,7 @@ import {
 import { InteractionError } from "./live-interaction-service.js";
 
 export interface QuizListFilter {
+  ownerId?: string;
   workspaceId?: string;
   search?: string;
   status?: QuizStatus | "all" | "active";
@@ -43,7 +44,10 @@ export interface QuizListResult {
 }
 
 export interface SessionStatsLookup {
-  getStats(): {
+  getStats(
+    workspaceId?: string,
+    ownerId?: string,
+  ): {
     activeSessions: number;
     interruptedSessions: number;
     completedSessions: number;
@@ -89,15 +93,17 @@ export class QuizManagementService {
 
   private saveToDisk() {
     if (!this.storageFilePath) return;
+    writeJsonFileAtomic(this.storageFilePath, [...this.quizzes.values()]);
+  }
+
+  private persistWithRollback(mutate: () => void) {
+    const snapshot = new Map(this.quizzes);
+    mutate();
     try {
-      mkdirSync(dirname(this.storageFilePath), { recursive: true });
-      writeFileSync(
-        this.storageFilePath,
-        JSON.stringify([...this.quizzes.values()], null, 2),
-        "utf8",
-      );
-    } catch {
-      /* ignore disk write failure */
+      this.saveToDisk();
+    } catch (error) {
+      this.quizzes = snapshot;
+      throw error;
     }
   }
 
@@ -127,14 +133,18 @@ export class QuizManagementService {
     };
   }
 
-  getDashboardMetrics(workspaceId = "default"): QuizDashboardMetrics {
+  getDashboardMetrics(
+    workspaceId = "default",
+    ownerId?: string,
+  ): QuizDashboardMetrics {
     const all = [...this.quizzes.values()].filter(
-      (q) => q.workspaceId === workspaceId,
+      (q) =>
+        q.workspaceId === workspaceId && (!ownerId || q.createdBy === ownerId),
     );
     const publishedQuizzes = all.filter((q) => q.status === "published").length;
     const draftQuizzes = all.filter((q) => q.status === "draft").length;
     const archivedQuizzes = all.filter((q) => q.status === "archived").length;
-    const sessionStats = this.sessionLookup?.getStats();
+    const sessionStats = this.sessionLookup?.getStats(workspaceId, ownerId);
     return {
       totalQuizzes: all.length,
       availableQuizzes: publishedQuizzes + draftQuizzes,
@@ -151,7 +161,11 @@ export class QuizManagementService {
   listQuizzes(filter: QuizListFilter = {}): QuizListResult {
     const workspaceId = filter.workspaceId ?? "default";
     let list = [...this.quizzes.values()]
-      .filter((q) => q.workspaceId === workspaceId)
+      .filter(
+        (q) =>
+          q.workspaceId === workspaceId &&
+          (!filter.ownerId || q.createdBy === filter.ownerId),
+      )
       .map((q) => this.enrichQuiz(q));
 
     if (filter.status === "active") {
@@ -260,8 +274,9 @@ export class QuizManagementService {
       archivedAt: null,
     });
     quiz.estimatedDurationSeconds = calculateEstimatedDurationSeconds(quiz);
-    this.quizzes.set(id, quiz);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.set(id, quiz);
+    });
     return this.enrichQuiz(quiz);
   }
 
@@ -316,8 +331,9 @@ export class QuizManagementService {
     };
     updated.estimatedDurationSeconds =
       calculateEstimatedDurationSeconds(updated);
-    this.quizzes.set(quizId, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.set(quizId, updated);
+    });
     return this.enrichQuiz(updated);
   }
 
@@ -350,8 +366,9 @@ export class QuizManagementService {
       version: quiz.version + 1,
       updatedAt: this.nowIso(),
     };
-    this.quizzes.set(quizId, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.set(quizId, updated);
+    });
     return this.enrichQuiz(updated);
   }
 
@@ -365,8 +382,9 @@ export class QuizManagementService {
       version: quiz.version + 1,
       updatedAt: now,
     };
-    this.quizzes.set(quizId, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.set(quizId, updated);
+    });
     return this.enrichQuiz(updated);
   }
 
@@ -379,8 +397,9 @@ export class QuizManagementService {
       version: quiz.version + 1,
       updatedAt: this.nowIso(),
     };
-    this.quizzes.set(quizId, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.set(quizId, updated);
+    });
     return this.enrichQuiz(updated);
   }
 
@@ -389,8 +408,9 @@ export class QuizManagementService {
     workspaceId = "default",
   ): { deleted: boolean; archivedInstead: boolean } {
     const quiz = this.requireQuiz(quizId, workspaceId);
-    this.quizzes.delete(quiz.id);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.quizzes.delete(quiz.id);
+    });
     return { deleted: true, archivedInstead: false };
   }
 

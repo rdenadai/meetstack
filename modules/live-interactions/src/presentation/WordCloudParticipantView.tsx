@@ -28,9 +28,13 @@ export function WordCloudParticipantView({ code }: { code: string }) {
           ? await wordCloudApi.getPublicState(
               credentials.sessionId,
               credentials.participantId,
+              credentials.participantToken,
             )
           : await wordCloudApi.getPublicByCode(code);
-        if (active) setState(next);
+        if (active) {
+          setState(next);
+          setError(null);
+        }
       } catch (err: unknown) {
         if (active && !state) {
           setError(

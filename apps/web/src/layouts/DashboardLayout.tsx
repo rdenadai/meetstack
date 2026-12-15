@@ -13,12 +13,13 @@ export function DashboardLayout({
   onNavigate,
   children,
 }: DashboardLayoutProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isStudioImmersive, setIsStudioImmersive] = useState<boolean>(() =>
-    typeof document !== "undefined"
-      ? document.documentElement.dataset.studioImmersive === "true"
-      : false,
-  );
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isStudioImmersive, setIsStudioImmersive] = useState<boolean>(() => {
+    if (typeof document === "undefined") {
+      return false;
+    }
+    return document.documentElement.dataset.studioImmersive === "true";
+  });
 
   useEffect(() => {
     const syncImmersive = (e: Event) => {
@@ -56,8 +57,8 @@ export function DashboardLayout({
         <Sidebar
           currentRoute={currentRoute}
           onNavigate={onNavigate}
-          isMobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
         />
       )}
 
@@ -70,7 +71,7 @@ export function DashboardLayout({
         {!isStudioImmersive && (
           <Header
             currentRoute={currentRoute}
-            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onOpenMobileMenu={() => setMobileOpen(true)}
           />
         )}
 

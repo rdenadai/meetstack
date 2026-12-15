@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFileAtomic } from "@meetstack/core/server";
 import {
   WordCloudActivitySchema,
   WordCloudEvents,
@@ -36,6 +36,7 @@ import {
 import { InteractionError } from "./live-interaction-service.js";
 
 export interface WordCloudListFilter {
+  ownerId?: string;
   workspaceId?: string;
   search?: string;
   status?: QuizStatus | "all";
@@ -248,15 +249,17 @@ export class WordCloudService {
 
   private saveToDisk() {
     if (!this.storageFilePath) return;
+    writeJsonFileAtomic(this.storageFilePath, [...this.activities.values()]);
+  }
+
+  private persistWithRollback(mutate: () => void) {
+    const snapshot = new Map(this.activities);
+    mutate();
     try {
-      mkdirSync(dirname(this.storageFilePath), { recursive: true });
-      writeFileSync(
-        this.storageFilePath,
-        JSON.stringify([...this.activities.values()], null, 2),
-        "utf8",
-      );
-    } catch {
-      /* ignore disk write failure */
+      this.saveToDisk();
+    } catch (error) {
+      this.activities = snapshot;
+      throw error;
     }
   }
 
@@ -352,14 +355,21 @@ export class WordCloudService {
   // Dashboard & Activity CRUD
   // ============================================================================
 
-  getDashboardMetrics(workspaceId = "default"): WordCloudDashboardMetrics {
+  getDashboardMetrics(
+    workspaceId = "default",
+    ownerId?: string,
+  ): WordCloudDashboardMetrics {
     let totalActivities = 0;
     let publishedActivities = 0;
     let draftActivities = 0;
     let archivedActivities = 0;
 
     for (const activity of this.activities.values()) {
-      if (activity.workspaceId !== workspaceId) continue;
+      if (
+        activity.workspaceId !== workspaceId ||
+        (ownerId && activity.createdBy !== ownerId)
+      )
+        continue;
       totalActivities += 1;
       if (activity.status === "published") publishedActivities += 1;
       else if (activity.status === "draft") draftActivities += 1;
@@ -372,7 +382,8 @@ export class WordCloudService {
     let totalParticipations = 0;
 
     for (const s of this.sessions.values()) {
-      if (s.workspaceId !== workspaceId) continue;
+      if (s.workspaceId !== workspaceId || (ownerId && s.createdBy !== ownerId))
+        continue;
       if (s.status === "FINISHED") completedSessions += 1;
       else activeSessions += 1;
       totalResponses += s.responses.length;
@@ -401,7 +412,11 @@ export class WordCloudService {
     const pageSize = Math.min(100, Math.max(1, filter.pageSize ?? 20));
 
     let items = [...this.activities.values()]
-      .filter((a) => a.workspaceId === workspaceId)
+      .filter(
+        (a) =>
+          a.workspaceId === workspaceId &&
+          (!filter.ownerId || a.createdBy === filter.ownerId),
+      )
       .map((a) => this.enrichActivity(a));
 
     if (status && status !== "all") {
@@ -472,8 +487,9 @@ export class WordCloudService {
       archivedAt: null,
     });
 
-    this.activities.set(activity.id, activity);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(activity.id, activity);
+    });
     return activity;
   }
 
@@ -519,8 +535,9 @@ export class WordCloudService {
       updatedAt: this.nowIso(),
     });
 
-    this.activities.set(updated.id, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(updated.id, updated);
+    });
     return this.enrichActivity(updated);
   }
 
@@ -551,8 +568,9 @@ export class WordCloudService {
       archivedAt: null,
     });
 
-    this.activities.set(copy.id, copy);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(copy.id, copy);
+    });
     return copy;
   }
 
@@ -577,8 +595,9 @@ export class WordCloudService {
       archivedAt: null,
       updatedAt: this.nowIso(),
     };
-    this.activities.set(updated.id, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(updated.id, updated);
+    });
     return this.enrichActivity(updated);
   }
 
@@ -594,8 +613,9 @@ export class WordCloudService {
       archivedAt: now,
       updatedAt: now,
     };
-    this.activities.set(updated.id, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(updated.id, updated);
+    });
     return this.enrichActivity(updated);
   }
 
@@ -610,8 +630,9 @@ export class WordCloudService {
       archivedAt: null,
       updatedAt: this.nowIso(),
     };
-    this.activities.set(updated.id, updated);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(updated.id, updated);
+    });
     return this.enrichActivity(updated);
   }
 
@@ -620,8 +641,9 @@ export class WordCloudService {
     workspaceId = "default",
   ): { deleted: boolean; archived: boolean; activity?: WordCloudActivity } {
     this.requireActivity(activityId, workspaceId);
-    this.activities.delete(activityId);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.delete(activityId);
+    });
     return { deleted: true, archived: false };
   }
 
@@ -688,8 +710,9 @@ export class WordCloudService {
       lastRunAt: now,
       updatedAt: now,
     };
-    this.activities.set(updatedActivity.id, updatedActivity);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.activities.set(updatedActivity.id, updatedActivity);
+    });
 
     return {
       sessionId: session.id,
@@ -982,6 +1005,25 @@ export class WordCloudService {
   // Participant Submission & Moderation
   // ============================================================================
 
+  authorizeParticipant(
+    sessionId: string,
+    participantId: string,
+    participantToken?: string,
+  ) {
+    const session = this.requireSession(sessionId);
+    const participant = session.participants.get(participantId);
+    if (!participant) {
+      throw new InteractionError("Participante não encontrado na sessão", 404);
+    }
+    if (
+      !participantToken ||
+      sha256(participantToken) !== participant.tokenHash
+    ) {
+      throw new InteractionError("Token de participante inválido", 401);
+    }
+    return participant;
+  }
+
   submitResponse(
     sessionId: string,
     input: { participantId: string; participantToken?: string; text: string },
@@ -1006,16 +1048,11 @@ export class WordCloudService {
       throw new InteractionError("Tempo de coleta encerrado", 409);
     }
 
-    const participant = session.participants.get(input.participantId);
-    if (!participant) {
-      throw new InteractionError("Participante não encontrado na sessão", 404);
-    }
-    if (
-      !input.participantToken ||
-      sha256(input.participantToken) !== participant.tokenHash
-    ) {
-      throw new InteractionError("Token de participante inválido", 401);
-    }
+    const participant = this.authorizeParticipant(
+      sessionId,
+      input.participantId,
+      input.participantToken,
+    );
     participant.lastSeenAt = now;
 
     const currentQuestion =
@@ -1368,14 +1405,33 @@ export class WordCloudService {
   getPublicState(
     sessionId: string,
     participantId?: string,
+    participantToken?: string,
   ): WordCloudPublicState {
     const session = this.requireSession(sessionId);
+    if (participantId)
+      this.authorizeParticipant(sessionId, participantId, participantToken);
     return this.buildPublicState(session, participantId);
   }
 
   getHostState(sessionId: string, hostToken?: string): WordCloudHostState {
     const session = this.requireHost(sessionId, hostToken);
     return this.buildHostState(session);
+  }
+
+  canReadResults(
+    sessionId: string,
+    workspaceId: string,
+    userId: string | undefined,
+    isAdmin: boolean,
+    hostToken?: string,
+  ): boolean {
+    const session = this.requireSession(sessionId);
+    if (session.workspaceId !== workspaceId) return false;
+    if (hostToken || !userId) {
+      this.requireHost(sessionId, hostToken);
+      return true;
+    }
+    return isAdmin || session.createdBy === userId;
   }
 
   getAnalytics(sessionId: string): WordCloudAnalytics {

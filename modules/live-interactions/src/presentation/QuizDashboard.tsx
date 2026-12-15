@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -92,6 +93,7 @@ export function QuizDashboard({
   onStartSession,
   onOpenResults,
 }: QuizDashboardProps) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["quiz", "common"]);
   const initial = readInitialFilter();
   const [metrics, setMetrics] = useState<QuizDashboardMetrics | null>(null);
@@ -413,34 +415,36 @@ export function QuizDashboard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <input
-            ref={importRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={handleImportFile}
-          />
-          <button
-            type="button"
-            onClick={() => importRef.current?.click()}
-            className="quiz-pressable inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-muted text-sm font-medium text-foreground"
-          >
-            <Upload className="w-4 h-4" />
-            <span>{t("quiz:actions.importQuiz", "Importar")}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setCreateError(null);
-              setNewModalOpen(true);
-            }}
-            className="quiz-pressable inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-sm font-semibold"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t("quiz:actions.newQuiz", "Novo quiz")}</span>
-          </button>
-        </div>
+        {can("quiz.create") && (
+          <div className="flex items-center gap-2 shrink-0">
+            <input
+              ref={importRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={handleImportFile}
+            />
+            <button
+              type="button"
+              onClick={() => importRef.current?.click()}
+              className="quiz-pressable inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-muted text-sm font-medium text-foreground"
+            >
+              <Upload className="w-4 h-4" />
+              <span>{t("quiz:actions.importQuiz", "Importar")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCreateError(null);
+                setNewModalOpen(true);
+              }}
+              className="quiz-pressable inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-sm font-semibold"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t("quiz:actions.newQuiz", "Novo quiz")}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {toast && (
@@ -675,7 +679,11 @@ export function QuizDashboard({
       )}
 
       {/* Content */}
-      {loading ? (
+      {error ? (
+        <button type="button" onClick={() => void loadData()}>
+          {t("common:retry")}
+        </button>
+      ) : loading ? (
         <div className="space-y-2.5">
           {[1, 2, 3].map((i) => (
             <div
@@ -723,27 +731,29 @@ export function QuizDashboard({
               {t("quiz:dashboard.clearFilters", "Limpar filtros")}
             </button>
           ) : (
-            <div className="flex items-center justify-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateError(null);
-                  setNewModalOpen(true);
-                }}
-                className="quiz-pressable inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t("quiz:dashboard.createQuiz", "Criar quiz")}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => importRef.current?.click()}
-                className="quiz-pressable inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-background text-sm font-medium hover:bg-muted"
-              >
-                <Upload className="w-4 h-4" />
-                <span>{t("quiz:actions.importQuiz", "Importar quiz")}</span>
-              </button>
-            </div>
+            can("quiz.create") && (
+              <div className="flex items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateError(null);
+                    setNewModalOpen(true);
+                  }}
+                  className="quiz-pressable inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t("quiz:dashboard.createQuiz", "Criar quiz")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => importRef.current?.click()}
+                  className="quiz-pressable inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-background text-sm font-medium hover:bg-muted"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>{t("quiz:actions.importQuiz", "Importar quiz")}</span>
+                </button>
+              </div>
+            )
           )}
         </div>
       ) : viewMode === "table" ? (
@@ -850,7 +860,8 @@ export function QuizDashboard({
                           className="inline-flex items-center gap-1.5 relative"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {quiz.status === "published" ? (
+                          {quiz.status === "published" &&
+                          can("quiz.operate") ? (
                             <button
                               type="button"
                               onClick={() => onStartSession(quiz.id)}
@@ -938,16 +949,18 @@ export function QuizDashboard({
                                   {t("quiz:actions.rename", "Renomear")}
                                 </span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDuplicate(quiz)}
-                                className="w-full px-3 py-2 hover:bg-muted flex items-center gap-2"
-                              >
-                                <Copy className="w-3.5 h-3.5" />
-                                <span>
-                                  {t("quiz:actions.duplicate", "Duplicar")}
-                                </span>
-                              </button>
+                              {can("quiz.create") && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDuplicate(quiz)}
+                                  className="w-full px-3 py-2 hover:bg-muted flex items-center gap-2"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                  <span>
+                                    {t("quiz:actions.duplicate", "Duplicar")}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleOpenHistory(quiz)}
@@ -961,19 +974,21 @@ export function QuizDashboard({
                                   )}
                                 </span>
                               </button>
-                              <a
-                                href={`/api/quizzes/${quiz.id}/export`}
-                                onClick={() => setOpenMenuId(null)}
-                                className="w-full px-3 py-2 hover:bg-muted flex items-center gap-2"
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                <span>
-                                  {t(
-                                    "quiz:actions.exportJson",
-                                    "Exportar JSON",
-                                  )}
-                                </span>
-                              </a>
+                              {can("results.export") && (
+                                <a
+                                  href={`/api/quizzes/${quiz.id}/export`}
+                                  onClick={() => setOpenMenuId(null)}
+                                  className="w-full px-3 py-2 hover:bg-muted flex items-center gap-2"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                  <span>
+                                    {t(
+                                      "quiz:actions.exportJson",
+                                      "Exportar JSON",
+                                    )}
+                                  </span>
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleArchiveToggle(quiz)}
@@ -1067,7 +1082,7 @@ export function QuizDashboard({
                     >
                       {t("quiz:actions.edit", "Editar")}
                     </button>
-                    {quiz.status === "published" && (
+                    {quiz.status === "published" && can("quiz.operate") && (
                       <button
                         type="button"
                         onClick={() => onStartSession(quiz.id)}
@@ -1363,16 +1378,18 @@ export function QuizDashboard({
                         · {formatDate(s.createdAt)}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHistoryTarget(null);
-                        onOpenResults(s.sessionId, s.quizId);
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium"
-                    >
-                      {t("quiz:dashboard.viewResults", "Ver resultados")}
-                    </button>
+                    {can("quiz.operate") && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryTarget(null);
+                          onOpenResults(s.sessionId, s.quizId);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium"
+                      >
+                        {t("quiz:dashboard.viewResults", "Ver resultados")}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

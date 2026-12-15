@@ -31,7 +31,7 @@
     "accessibility": "Acessibilidade",
     "workspace": "Informações gerais",
     "modules": "Módulos e funcionalidades",
-    "infrastructure": "Infraestrutura",
+    "infrastructure": "Informações do sistema",
     "security": "Segurança",
     "audit": "Auditoria",
     "about": "Sobre o MeetStack"
@@ -180,6 +180,23 @@
     "workspaceIsolation": "Isolamento por Workspace",
     "workspaceIsolationDesc": "Overrides de workspace não podem contornar bloqueios globais nem Kill Switches.",
     "enforced": "Imposto"
+  },
+  "access": {
+    "title": "Controle de acesso",
+    "desc": "Ative o acesso público para cada ferramenta. As alterações são aplicadas imediatamente.",
+    "public": "Público",
+    "restricted": "Login obrigatório",
+    "switch": "Acesso público a {{tool}}",
+    "loadError": "Não foi possível carregar as políticas de acesso.",
+    "reason": {
+      "enabled": "Visitantes podem abrir a ferramenta sem fazer login.",
+      "disabled": "Somente usuários autorizados podem abrir a ferramenta após o login."
+    },
+    "presentations": "Apresentações ao vivo",
+    "draws": "Sorteios ao vivo",
+    "mascot_racer": "Mascot Racer",
+    "quiz": "Quiz ao vivo",
+    "word_cloud": "Nuvem de palavras"
   },
   "audit": {
     "search": "Filtrar por módulo, ação ou usuário...",

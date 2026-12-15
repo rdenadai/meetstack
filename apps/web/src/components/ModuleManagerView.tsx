@@ -18,7 +18,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Badge, Button, Card, Input, cn } from "@meetstack/ui";
+import { Badge, Button, Card, Input, cn, studioFetch } from "@meetstack/ui";
 import type {
   AdminFeatureSummary,
   AvailabilityMode,
@@ -35,10 +35,6 @@ import { formatRegionalDateTime } from "../lib/regional-format.js";
 
 const ADMIN_HEADERS = {
   "Content-Type": "application/json",
-  "x-workspace-id": "default",
-  "x-user-id": "admin",
-  "x-user-role": "admin",
-  authorization: `Bearer ${process.env.MEETSTACK_ADMIN_TOKEN || ""}`,
 };
 
 const AVAILABILITY_MODES: AvailabilityMode[] = [
@@ -171,7 +167,9 @@ export function ModuleManagerView() {
   const fetchModules = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch("/api/admin/modules", { headers: ADMIN_HEADERS });
+      const res = await studioFetch("/api/admin/modules", {
+        headers: ADMIN_HEADERS,
+      });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
           requestId?: string;
@@ -209,10 +207,10 @@ export function ModuleManagerView() {
   const loadDetails = useCallback(async (featureKey: string) => {
     try {
       const [impactRes, historyRes] = await Promise.all([
-        fetch(`/api/admin/features/${featureKey}/impact`, {
+        studioFetch(`/api/admin/features/${featureKey}/impact`, {
           headers: ADMIN_HEADERS,
         }),
-        fetch(`/api/admin/features/${featureKey}/history`, {
+        studioFetch(`/api/admin/features/${featureKey}/history`, {
           headers: ADMIN_HEADERS,
         }),
       ]);
@@ -243,7 +241,7 @@ export function ModuleManagerView() {
     setKillReason("");
     void loadDetails(summary.definition.key);
     if (summary.definition.key === "presentations") {
-      void fetch("/api/admin/modules/presentations/settings", {
+      void studioFetch("/api/admin/modules/presentations/settings", {
         headers: ADMIN_HEADERS,
       })
         .then(async (response) => {
@@ -285,7 +283,7 @@ export function ModuleManagerView() {
       return;
     try {
       setSaving(true);
-      const response = await fetch(
+      const response = await studioFetch(
         "/api/admin/modules/presentations/settings",
         {
           method: "PUT",
@@ -337,7 +335,7 @@ export function ModuleManagerView() {
     try {
       setSaving(true);
       setError(null);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/admin/features/${summary.definition.key}/configuration`,
         {
           method: "PATCH",
@@ -377,7 +375,7 @@ export function ModuleManagerView() {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/admin/features/${selectedSummary.definition.key}/configuration`,
         {
           method: "PATCH",
@@ -419,7 +417,7 @@ export function ModuleManagerView() {
     try {
       setSaving(true);
       setError(null);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/admin/workspaces/${encodeURIComponent(wsIdInput.trim())}/features/${selectedSummary.definition.key}`,
         {
           method: "PATCH",
@@ -456,7 +454,7 @@ export function ModuleManagerView() {
     if (!selectedSummary) return;
     try {
       setSaving(true);
-      await fetch(
+      await studioFetch(
         `/api/admin/workspaces/${encodeURIComponent(workspaceId)}/features/${selectedSummary.definition.key}`,
         {
           method: "PATCH",
@@ -485,7 +483,7 @@ export function ModuleManagerView() {
     try {
       setSaving(true);
       setError(null);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/admin/features/${selectedSummary.definition.key}/kill-switch`,
         {
           method: "POST",
@@ -519,7 +517,7 @@ export function ModuleManagerView() {
     try {
       setSaving(true);
       setError(null);
-      const res = await fetch(
+      const res = await studioFetch(
         `/api/admin/features/${selectedSummary.definition.key}/rollback`,
         {
           method: "POST",

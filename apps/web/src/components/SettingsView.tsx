@@ -100,6 +100,12 @@ export function SettingsView() {
 
   const canManageModules = isAllowed("feature_flags", true);
 
+  // Per-item RBAC visibility for navigation groups
+  // These feature keys map to the PERMISSION_KEYS defined in packages/contracts/src/iam.ts
+  const canManageRoles = isAllowed("roles.manage", false);
+  const canManageSettings = isAllowed("settings.manage", false);
+  const canViewAudit = isAllowed("audit.read", false);
+
   useEffect(() => {
     const onPopState = () => {
       const cat = parseCategoryFromUrl();
@@ -112,7 +118,7 @@ export function SettingsView() {
 
   useEffect(() => {
     fetch("/api/settings/registry", {
-      headers: { "x-user-role": "admin" },
+      credentials: "include",
     })
       .then((res) =>
         res.ok
@@ -123,7 +129,12 @@ export function SettingsView() {
         if (data) setRegistryItems(data.items);
       })
       .catch(() => {});
+  }, []);
 
+  useEffect(() => {
+    if (activeCategory !== "infrastructure" && activeCategory !== "overview") {
+      return;
+    }
     fetch("/api/settings/infrastructure")
       .then((res) =>
         res.ok ? (res.json() as Promise<InfrastructureReport>) : null,
@@ -132,7 +143,7 @@ export function SettingsView() {
         if (data) setInfraSummary(data);
       })
       .catch(() => {});
-  }, []);
+  }, [activeCategory]);
 
   const selectCategory = (
     cat: SettingsCategoryId,
@@ -224,25 +235,25 @@ export function SettingsView() {
             label: t("settings:nav.modules", "Módulos e funcionalidades"),
             icon: Layers,
             testId: "settings-tab-modules",
-            visible: canManageModules,
+            visible: canManageModules || canManageRoles,
           },
           {
             id: "infrastructure",
-            label: t("settings:nav.infrastructure", "Infraestrutura"),
+            label: t("settings:nav.infrastructure", "Informações do sistema"),
             icon: Activity,
-            visible: true,
+            visible: canManageSettings,
           },
           {
             id: "security",
             label: t("settings:nav.security", "Segurança"),
             icon: Shield,
-            visible: true,
+            visible: canManageRoles,
           },
           {
             id: "audit",
             label: t("settings:nav.audit", "Auditoria"),
             icon: History,
-            visible: canManageModules,
+            visible: canManageRoles || canViewAudit,
           },
         ],
       },

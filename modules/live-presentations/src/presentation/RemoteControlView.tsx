@@ -310,7 +310,7 @@ export function RemoteControlView({
         setSlideIndex(pub.currentSlideIndex);
         setStepIndex(pub.currentStepIndex);
         setIsBlackout(pub.isBlackout);
-        const pubDeck = await presentationApi.getPublicDeck(sessionCode);
+        const pubDeck = await presentationApi.getPublicDeck(sessionCode, token);
         if (pubDeck) setDeck(normalizePresentationDeck(pubDeck));
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;

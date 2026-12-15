@@ -36,6 +36,7 @@ export function CapabilitiesProvider({
   const refreshCapabilities = useCallback(async () => {
     try {
       const res = await fetch("/api/me/capabilities", {
+        credentials: "include",
         headers: {
           "x-workspace-id": "default",
         },

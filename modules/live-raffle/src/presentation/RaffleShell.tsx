@@ -99,6 +99,10 @@ export function RaffleShell() {
     }
   }, [draws]);
 
+  useEffect(() => {
+    if (activeHostSession) setMode("live");
+  }, [activeHostSession]);
+
   const liveSessionId = useMemo(() => {
     if (!activeHostSession) return null;
     return activeHostSession.drawId ?? draws[0]?.id ?? null;

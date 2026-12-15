@@ -243,7 +243,7 @@ export function WordCloudControlRoom({
               <div className="flex flex-col items-center text-center space-y-4 py-4">
                 <SessionQRCode
                   sessionCode={state.joinCode}
-                  customUrl={`${origin}/interactions`}
+                  customUrl={joinUrl}
                   size="md"
                   showCode={false}
                   showCopy={false}
