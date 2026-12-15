@@ -23,6 +23,16 @@ const bearer = (request: FastifyRequest) => {
     ?.trim();
   return token && token !== "undefined" && token !== "null" ? token : undefined;
 };
+const hostTokenOf = (request: FastifyRequest) => {
+  const fromBearer = bearer(request);
+  if (fromBearer) return fromBearer;
+  const header = request.headers["x-host-token"];
+  const raw = Array.isArray(header) ? header[0] : header;
+  const trimmed = typeof raw === "string" ? raw.trim() : undefined;
+  return trimmed && trimmed !== "undefined" && trimmed !== "null"
+    ? trimmed
+    : undefined;
+};
 const codeOf = (request: FastifyRequest) =>
   z
     .object({ code: PresentationSocketAuthSchema.shape.code })
@@ -149,8 +159,13 @@ export function registerPresentationRoutes(
     routes.get("/api/presentations/:code/public", (request) =>
       service.publicState(codeOf(request)),
     );
-    routes.get("/api/presentations/:code/deck", (request) =>
-      service.publicDeck(codeOf(request)),
+    routes.get("/api/presentations/:code/deck", (request) => {
+      const code = codeOf(request);
+      const token = hostTokenOf(request);
+      return token ? service.stageDeck(code, token) : service.publicDeck(code);
+    });
+    routes.get("/api/presentations/:code/stage-deck", (request) =>
+      service.stageDeck(codeOf(request), hostTokenOf(request)),
     );
     routes.get("/api/presentations/:code/admin", (request) =>
       service.admin(codeOf(request), bearer(request)),
@@ -213,11 +228,14 @@ export function registerPresentationRoutes(
       async (request, reply) => {
         const code = codeOf(request);
         const token = bearer(request);
-        if (token) {
-          await service.authorize(code, token);
-        }
+        await service.authorize(code, token);
         if (!(await quota(request, reply, `poll-toggle:${code}`, 60))) return;
-        const state = await service.togglePoll(code, request.body, token, true);
+        const state = await service.togglePoll(
+          code,
+          request.body,
+          token,
+          false,
+        );
         realtime.publish(code, state, "poll");
         return { poll: state.poll };
       },
@@ -259,6 +277,7 @@ export function registerPresentationRoutes(
 
     routes.get("/api/presentations/:code/tela.jpg", async (request, reply) => {
       const code = codeOf(request);
+      if (!(await quota(request, reply, `tela:${code}`, 120))) return;
       const shot = service.getShot(code);
       if (!shot) {
         return reply
@@ -267,7 +286,7 @@ export function registerPresentationRoutes(
       }
       return reply
         .header("Content-Type", "image/jpeg")
-        .header("Cache-Control", "public, max-age=3600")
+        .header("Cache-Control", "private, max-age=2")
         .send(shot);
     });
 
@@ -286,8 +305,28 @@ export function registerPresentationRoutes(
     });
 
     // --- Talk in Loop Parity: Metrics & Reporting ---
-    routes.get("/api/presentations/:code/metrics", async (request) => {
+    const authorizeMetrics = async (
+      code: string,
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<boolean> => {
+      if (request.auth && !request.auth.mustChangePassword) return true;
+      const token = hostTokenOf(request);
+      if (token) {
+        await service.authorize(code, token);
+        return true;
+      }
+      void reply.header("WWW-Authenticate", "Bearer").code(401).send({
+        error:
+          "Valid authenticated session or presentation host bearer token required",
+        code: "METRICS_AUTH_REQUIRED",
+      });
+      return false;
+    };
+
+    routes.get("/api/presentations/:code/metrics", async (request, reply) => {
       const code = codeOf(request);
+      if (!(await authorizeMetrics(code, request, reply))) return;
       return service.getMetrics(code);
     });
 
@@ -295,6 +334,7 @@ export function registerPresentationRoutes(
       "/api/presentations/:code/metrics.json",
       async (request, reply) => {
         const code = codeOf(request);
+        if (!(await authorizeMetrics(code, request, reply))) return;
         const metrics = await service.getMetrics(code);
         reply
           .header("Content-Type", "application/json")

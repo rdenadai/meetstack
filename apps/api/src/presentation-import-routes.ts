@@ -23,6 +23,11 @@ import {
   type LivePresentationService,
 } from "@meetstack/module-live-presentations/server";
 import type { CriticalRateLimiter } from "./critical-rate-limiter.js";
+import {
+  assertSafePublicUrl,
+  safeFetchWithRedirectValidation,
+} from "./security/ssrf-guard.js";
+import { extractZipSafely, ZipValidationError } from "./security/zip-guard.js";
 
 const maxBytes = 15 * 1024 * 1024;
 const formats = new Map([
@@ -39,35 +44,8 @@ export async function resolveExternalPresentationUrl(rawUrl: string): Promise<{
   pdfExportUrl?: string;
   titleSuggestion?: string;
 }> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw Object.assign(new Error("URL inválida"), { statusCode: 400 });
-  }
-
-  if (parsed.protocol !== "https:") {
-    throw Object.assign(new Error("Apenas URLs HTTPS são permitidas"), {
-      statusCode: 400,
-    });
-  }
-
+  const parsed = await assertSafePublicUrl(rawUrl);
   const hostname = parsed.hostname.toLowerCase();
-
-  // SSRF prevention: disallow local/private IPs and hosts
-  if (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname.endsWith(".local") ||
-    hostname.endsWith(".internal") ||
-    /^(127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|169\.254\.|192\.168\.|0\.|::1|fe80:)/.test(
-      hostname,
-    )
-  ) {
-    throw Object.assign(new Error("Endereço não permitido"), {
-      statusCode: 403,
-    });
-  }
 
   // 1. Google Slides
   if (hostname === "docs.google.com") {
@@ -107,12 +85,13 @@ export async function resolveExternalPresentationUrl(rawUrl: string): Promise<{
       }
       const safeCanvaShortUrl = `https://canva.link/${encodeURIComponent(slugMatch[1])}`;
       try {
-        const headRes = await fetch(safeCanvaShortUrl, {
-          method: "HEAD",
-          redirect: "follow",
-          signal: AbortSignal.timeout(5000),
-        });
-        const target = new URL(headRes.url);
+        const { finalUrl: target } = await safeFetchWithRedirectValidation(
+          safeCanvaShortUrl,
+          {
+            method: "HEAD",
+            signal: AbortSignal.timeout(5000),
+          },
+        );
         if (
           target.hostname !== "canva.com" &&
           target.hostname !== "www.canva.com"
@@ -147,15 +126,18 @@ export async function resolveExternalPresentationUrl(rawUrl: string): Promise<{
 
     // Verify accessibility of Canva Embed URL
     try {
-      const probeRes = await fetch(
-        `https://www.canva.com/design/${designId}/${viewKey}/view?embed`,
-        {
-          method: "GET",
-          redirect: "follow",
-          signal: AbortSignal.timeout(6000),
-        },
-      );
-      if (probeRes.status === 403 || probeRes.url.includes("/login")) {
+      const { response: probeRes, finalUrl: probeFinalUrl } =
+        await safeFetchWithRedirectValidation(
+          `https://www.canva.com/design/${designId}/${viewKey}/view?embed`,
+          {
+            method: "GET",
+            signal: AbortSignal.timeout(6000),
+          },
+        );
+      if (
+        probeRes.status === 403 ||
+        probeFinalUrl.toString().includes("/login")
+      ) {
         throw Object.assign(
           new Error(
             "Acesso restrito: o design do Canva é privado ou exige login. Para apresentar, altere o compartilhamento para 'Link de visualização pública' ou baixe o PDF no Canva e envie o arquivo.",
@@ -433,14 +415,14 @@ export function registerPresentationImportRoutes(
           if (googleIdMatch && googleIdMatch[1]) {
             const safeGoogleId = encodeURIComponent(googleIdMatch[1]);
             try {
-              const headRes = await fetch(
-                `https://docs.google.com/presentation/d/${safeGoogleId}/export/pdf`,
-                {
-                  method: "GET",
-                  redirect: "follow",
-                  signal: AbortSignal.timeout(15_000),
-                },
-              );
+              const { response: headRes, finalUrl: headFinalUrl } =
+                await safeFetchWithRedirectValidation(
+                  `https://docs.google.com/presentation/d/${safeGoogleId}/export/pdf`,
+                  {
+                    method: "GET",
+                    signal: AbortSignal.timeout(15_000),
+                  },
+                );
               if (headRes.status === 200) {
                 const contentType = headRes.headers.get("content-type") || "";
                 if (
@@ -449,6 +431,12 @@ export function registerPresentationImportRoutes(
                   contentType.includes("binary")
                 ) {
                   const arrayBuf = await headRes.arrayBuffer();
+                  if (arrayBuf.byteLength > maxBytes) {
+                    throw Object.assign(
+                      new Error("PDF exportado excede o limite de 15 MB"),
+                      { statusCode: 413 },
+                    );
+                  }
                   const buf = Buffer.from(arrayBuf);
                   if (buf.subarray(0, 5).toString() === "%PDF-") {
                     exportedPdfBuffer = buf;
@@ -458,15 +446,7 @@ export function registerPresentationImportRoutes(
                 headRes.status === 401 ||
                 headRes.status === 403 ||
                 headRes.status === 404 ||
-                (() => {
-                  try {
-                    return (
-                      new URL(headRes.url).hostname === "accounts.google.com"
-                    );
-                  } catch {
-                    return false;
-                  }
-                })()
+                headFinalUrl.hostname === "accounts.google.com"
               ) {
                 throw Object.assign(
                   new Error(
@@ -667,6 +647,21 @@ export function registerPresentationImportRoutes(
             code: "PRESENTATION_SOURCE_DISABLED",
             message: "Fonte de apresentação desabilitada pelo administrador",
           });
+        const slidevQuota = await limiter.consume(
+          `presentation:import:slidev:${request.ip}`,
+          10,
+          300,
+        );
+        if (!slidevQuota.allowed) {
+          return reply
+            .code(429)
+            .header("Retry-After", String(slidevQuota.retryAfterSeconds))
+            .send({
+              code: "IMPORT_RATE_LIMITED",
+              message:
+                "Limite de importações Slidev atingido. Tente novamente em instantes.",
+            });
+        }
         const contentType = String(request.headers["content-type"] || "");
         if (contentType.includes("application/zip")) {
           if (!storage) {
@@ -678,16 +673,21 @@ export function registerPresentationImportRoutes(
           const deckId = randomUUID();
           const workDir = await mkdtemp(join(tmpdir(), "meetstack-slidev-up-"));
           try {
-            const zipPath = join(workDir, "bundle.zip");
             const extractDir = join(workDir, "extracted");
             const rawBody = request.body as Buffer;
-            await writeFile(zipPath, rawBody);
+            try {
+              await extractZipSafely(rawBody, extractDir);
+            } catch (zipErr) {
+              if (zipErr instanceof ZipValidationError) {
+                return reply.code(zipErr.statusCode).send({
+                  code: zipErr.code,
+                  message: zipErr.message,
+                });
+              }
+              throw zipErr;
+            }
 
-            const { execFileSync } = await import("node:child_process");
-            const { mkdirSync, readdirSync, readFileSync } =
-              await import("node:fs");
-            mkdirSync(extractDir, { recursive: true });
-            execFileSync("unzip", ["-q", zipPath, "-d", extractDir]);
+            const { readdirSync, readFileSync } = await import("node:fs");
 
             const manifestPath = join(extractDir, "manifest.json");
             let title = query.title || "Slidev Presentation";
@@ -864,7 +864,9 @@ export function registerPresentationImportRoutes(
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .header(
               "Content-Security-Policy",
-              "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; frame-ancestors *;",
+              ext === "html"
+                ? "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self';"
+                : "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self';",
             )
             .header(
               "Cache-Control",

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { PresentationConflictError } from "@meetstack/core/server";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import type { FastifyInstance } from "fastify";
 import {
   PresentationPlaybackCommandSchema,
@@ -17,33 +17,152 @@ import {
 } from "@meetstack/contracts";
 import type { LivePresentationService } from "@meetstack/module-live-presentations/server";
 import type { LiveRaffleService } from "@meetstack/module-live-raffle/server";
-import type { FeatureAccessService } from "@meetstack/core/server";
+import type {
+  AuthorizationService,
+  AuthPrincipal,
+  FeatureAccessService,
+  IdentityService,
+} from "@meetstack/core/server";
 import type { CriticalRateLimiter } from "./critical-rate-limiter.js";
+import {
+  HOST_SESSION_COOKIE_NAME,
+  parseCookieHeader,
+  SESSION_COOKIE_NAME,
+} from "./auth-middleware.js";
+
+export interface RealtimeAuthOptions {
+  identityService?: IdentityService;
+  authorizationService?: AuthorizationService;
+}
+
+interface SocketIamPrincipal {
+  userId: string;
+  role: string;
+  status: string;
+  sessionId: string;
+  mustChangePassword: boolean;
+  rawToken: string;
+  expiresAt: number;
+}
+
+const realtimeAuthByServer = new WeakMap<Server, RealtimeAuthOptions>();
+
+async function resolveSocketIamPrincipal(
+  authOpts: RealtimeAuthOptions | undefined,
+  headers: Record<string, string | string[] | undefined>,
+): Promise<SocketIamPrincipal | null> {
+  if (!authOpts?.identityService) return null;
+  const cookieHeader = Array.isArray(headers.cookie)
+    ? headers.cookie[0]
+    : headers.cookie;
+  const cookies = parseCookieHeader(cookieHeader);
+  const rawToken =
+    cookies[HOST_SESSION_COOKIE_NAME] || cookies[SESSION_COOKIE_NAME];
+  if (!rawToken) return null;
+  const ctx = await authOpts.identityService.authenticateSession(rawToken);
+  if (!ctx || ctx.user.status !== "active" || ctx.user.mustChangePassword) {
+    throw new Error("Invalid IAM session");
+  }
+  return {
+    userId: ctx.user.id,
+    role: ctx.user.role,
+    status: ctx.user.status,
+    sessionId: ctx.session.id,
+    mustChangePassword: ctx.user.mustChangePassword,
+    rawToken,
+    expiresAt: ctx.session.expiresAt.getTime(),
+  };
+}
+
+async function bindSocketIdentity(
+  socket: Socket,
+  opts: RealtimeAuthOptions | undefined,
+  featureAccess: FeatureAccessService | undefined,
+  featureKey: string,
+  // Legacy raffle and presentation hosts can delegate a scoped token until
+  // an explicit policy is saved. Engagement hosts default to IAM.
+  loginPolicy: "requiresSessionLogin" | "requiresLogin",
+  permission:
+    | "raffle.operate"
+    | "presentations.operate"
+    | "quiz.operate"
+    | "wordcloud.moderate",
+) {
+  // Public audiences and stages do not inherit a host's IAM requirements.
+  if (socket.data.role !== "host") {
+    checkSocketFeature(featureAccess, featureKey);
+    return;
+  }
+  if (!featureAccess) throw new Error("Access policy unavailable");
+  const validate = async () => {
+    const principal = await resolveSocketIamPrincipal(
+      opts,
+      socket.handshake.headers,
+    );
+    if (principal) {
+      const decision = await opts?.authorizationService?.authorize({
+        principal: {
+          ...principal,
+          role: principal.role as AuthPrincipal["role"],
+          status: "active",
+          sessionActive: true,
+          workspaceId: "default",
+        },
+        permission,
+      });
+      if (!decision?.allowed) throw new Error("Permission denied");
+    }
+    return principal;
+  };
+  const iamAuth = await validate();
+  socket.data.iamAuth = iamAuth;
+  const checkAccess = () => {
+    if (
+      !iamAuth &&
+      featureAccess[loginPolicy](featureKey, { workspaceId: "default" })
+    ) {
+      throw new Error("IAM required");
+    }
+    checkSocketFeature(featureAccess, featureKey, iamAuth);
+  };
+  checkAccess();
+  // Hosts can receive private updates without sending packets. Revoke their
+  // room membership as soon as the effective access policy changes.
+  const unsubscribe = featureAccess.subscribeConfigurationChanged((event) => {
+    if (event.featureKey !== featureKey) return;
+    try {
+      checkAccess();
+    } catch {
+      socket.disconnect();
+    }
+  });
+  socket.once("disconnect", unsubscribe);
+  if (!iamAuth) return;
+  socket.use((_packet, next) => {
+    void validate().then(
+      () => next(),
+      () => socket.disconnect(true),
+    );
+  });
+  const expiry = setTimeout(
+    () => socket.disconnect(true),
+    Math.max(0, iamAuth.expiresAt - Date.now()),
+  );
+  expiry.unref();
+  socket.once("disconnect", () => clearTimeout(expiry));
+}
 
 function checkSocketFeature(
   featureAccess: FeatureAccessService | undefined,
   featureKey: string,
-  socket: {
-    handshake: {
-      headers: Record<string, string | string[] | undefined>;
-      auth?: Record<string, unknown>;
-    };
-  },
+  iamAuth?: SocketIamPrincipal | null,
 ) {
   if (!featureAccess) return;
-  const header = (name: string) => {
-    const val = socket.handshake.headers[name];
-    return Array.isArray(val) ? val[0] : val;
-  };
-  const authWorkspace =
-    typeof socket.handshake.auth?.workspaceId === "string"
-      ? socket.handshake.auth.workspaceId
-      : undefined;
   const decision = featureAccess.resolveAccess(featureKey, {
-    workspaceId: header("x-workspace-id") ?? authWorkspace ?? "default",
-    userId: header("x-user-id") ?? "anonymous",
-    role: header("x-user-role") ?? "user",
-    isInternalTester: header("x-internal-tester") === "true",
+    workspaceId: "default",
+    userId: iamAuth?.userId ?? "anonymous",
+    role: iamAuth?.role ?? "user",
+    isInternalTester: false,
     isActiveSession: true,
   });
   if (!decision.allowed) {
@@ -56,36 +175,79 @@ export const raffleRoom = (code: string) => `session:${code}`;
 export function attachRealtime(
   app: FastifyInstance,
   limiter: CriticalRateLimiter,
-  corsOrigin: string | boolean,
+  corsOrigin: string | boolean | ((origin?: string) => boolean),
   featureAccess?: FeatureAccessService,
   raffleService?: LiveRaffleService,
+  authOptions?: RealtimeAuthOptions,
 ) {
+  const allowedOrigins =
+    typeof corsOrigin === "string"
+      ? new Set(
+          corsOrigin
+            .split(",")
+            .map((entry) => entry.trim())
+            .filter(Boolean),
+        )
+      : null;
+
+  const isAllowedOrigin = (origin?: string): boolean => {
+    if (!origin) return true;
+    if (typeof corsOrigin === "function") return corsOrigin(origin);
+    if (corsOrigin === true) return process.env.NODE_ENV !== "production";
+    if (allowedOrigins) {
+      if (allowedOrigins.has("*") && process.env.NODE_ENV !== "production") {
+        return true;
+      }
+      return allowedOrigins.has(origin);
+    }
+    return false;
+  };
+
   const io = new Server<
     Record<string, never>,
     RaffleServerEvents & PresentationServerEvents,
     Record<string, never>,
-    { code: string; role: string }
+    { code: string; role: string; iamAuth?: SocketIamPrincipal | null }
   >(app.server, {
-    cors: { origin: corsOrigin, methods: ["GET", "POST"] },
+    cors: {
+      origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
+      methods: ["GET", "POST"],
+      credentials: true,
+    },
     maxHttpBufferSize: 16384,
     allowRequest: (request, callback) => {
-      const origin = request.headers.origin;
-      callback(
-        null,
-        !origin ||
-          corsOrigin === true ||
-          corsOrigin === "*" ||
-          origin === corsOrigin,
-      );
+      callback(null, isAllowedOrigin(request.headers.origin));
     },
   });
+
+  if (authOptions) {
+    realtimeAuthByServer.set(io, authOptions);
+    // Real-time revocation: disconnect any authenticated sockets belonging to a user
+    // whose roles/permissions changed, account was disabled, or sessions were revoked.
+    authOptions.authorizationService?.onPermissionsChanged((userId) => {
+      for (const nsp of io._nsps.values()) {
+        for (const sock of nsp.sockets.values()) {
+          const iamAuth = (
+            sock.data as { iamAuth?: SocketIamPrincipal | null } | undefined
+          )?.iamAuth;
+          if (iamAuth?.userId === userId) {
+            (
+              sock as unknown as { emit: (ev: string, p: unknown) => void }
+            ).emit("auth:revoked", {
+              reason: "PERMISSIONS_OR_SESSION_CHANGED",
+            });
+            sock.disconnect(true);
+          }
+        }
+      }
+    });
+  }
   io.use((socket, next) => {
     void (async () => {
-      checkSocketFeature(featureAccess, "draws", socket);
       const auth = RaffleSocketAuthSchema.parse(socket.handshake.auth);
       const quota = await limiter.consume(
         `socket:${socket.handshake.address}`,
-        30,
+        300,
         60,
       );
       if (!quota.allowed) throw new Error("Rate limited");
@@ -100,6 +262,14 @@ export function attachRealtime(
         await raffleService.publicState(auth.code);
       }
       socket.data = { code: auth.code, role: auth.role };
+      await bindSocketIdentity(
+        socket,
+        realtimeAuthByServer.get(io),
+        featureAccess,
+        "draws",
+        "requiresSessionLogin",
+        "raffle.operate",
+      );
       next();
     })().catch(() => next(new Error("Acesso à sessão recusado")));
   });
@@ -176,25 +346,35 @@ export function attachPresentationRealtime(
     }
   }
 
+  const authOpts = realtimeAuthByServer.get(io);
+
   namespace.use((socket, next) => {
     void (async () => {
-      checkSocketFeature(featureAccess, "presentations", socket);
       const auth = PresentationSocketAuthSchema.parse(socket.handshake.auth);
       const quota = await limiter.consume(
         `presentation:socket:${socket.handshake.address}`,
-        30,
+        300,
         60,
       );
       if (!quota.allowed) throw new Error("Rate limited");
-      if (auth.role === "host")
+      if (auth.role === "host") {
+        // Verify session ownership before joining the room that receives speaker notes.
         await service.authorize(auth.code, auth.hostToken);
-      else {
+      } else {
         const pub = await service.publicState(auth.code);
         if (!pub.isPresenting) {
           throw new Error("Sessão encerrada");
         }
       }
       socket.data = { code: auth.code, role: auth.role };
+      await bindSocketIdentity(
+        socket,
+        authOpts,
+        featureAccess,
+        "presentations",
+        "requiresSessionLogin",
+        "presentations.operate",
+      );
       next();
     })().catch(() => next(new Error("Acesso à sessão recusado")));
   });
@@ -305,28 +485,91 @@ export function attachPresentationRealtime(
             .catch(() => {});
       });
 
-      // Forward laser/spotlight pointer events to ALL clients in session (stage, audience, remote)
-      socket.on(PresentationEvents.POINTER, (data) => {
+      const verifyHostSocket = async (): Promise<string | null> => {
+        if (role !== "host") return null;
+        const iamAuth = socket.data.iamAuth;
+        if (iamAuth && authOpts?.identityService) {
+          const liveCtx = await authOpts.identityService.authenticateSession(
+            iamAuth.rawToken,
+          );
+          if (
+            !liveCtx ||
+            liveCtx.user.status !== "active" ||
+            liveCtx.user.mustChangePassword
+          ) {
+            socket.disconnect(true);
+            return null;
+          }
+          if (authOpts.authorizationService) {
+            const dec = await authOpts.authorizationService.authorize({
+              principal: {
+                userId: liveCtx.user.id,
+                role: liveCtx.user.role,
+                status: liveCtx.user.status,
+                sessionId: liveCtx.session.id,
+                sessionActive: true,
+                mustChangePassword: liveCtx.user.mustChangePassword,
+              },
+              permission: "presentations.operate",
+              sessionCode: code,
+            });
+            if (!dec.allowed) {
+              socket.disconnect(true);
+              return null;
+            }
+          }
+        }
+        try {
+          const auth = PresentationSocketAuthSchema.parse(
+            socket.handshake.auth,
+          );
+          if (!auth.hostToken) return null;
+          await service.authorize(code, auth.hostToken);
+          return auth.hostToken;
+        } catch {
+          return null;
+        }
+      };
+
+      // Forward laser/spotlight pointer events ONLY from verified host sockets (throttled)
+      const handlePointer = async (
+        data: import("@meetstack/contracts").PresentationPointerData,
+        ack?: (res: unknown) => void,
+      ) => {
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) {
+          if (typeof ack === "function")
+            ack({ error: "Host authorization required" });
+          return;
+        }
+        const quota = await limiter.consume(
+          `presentation:pointer:${code}:${socket.id}`,
+          300,
+          10,
+        );
+        if (!quota.allowed) {
+          if (typeof ack === "function") ack({ error: "Rate limited" });
+          return;
+        }
         namespace.to(room(code)).emit(PresentationEvents.POINTER, data);
-      });
-      socket.on("presentation:pointer", (data) => {
-        namespace.to(room(code)).emit(PresentationEvents.POINTER, data);
+        if (typeof ack === "function") ack({ ok: true });
+      };
+      // PresentationEvents.POINTER === "presentation:pointer" (single registration avoids duplicate quota burn)
+      socket.on(PresentationEvents.POINTER, (data, ack) => {
+        void handlePointer(data, ack);
       });
 
       socket.on(PresentationEvents.REMOTE_KEY, async (data) => {
-        if (role !== "host") return;
+        if (!(await verifyHostSocket())) return;
         const deck = await service.publicDeck(code);
         if (deck.source === "slidev") return;
         namespace.to(room(code)).emit(PresentationEvents.REMOTE_KEY, data);
       });
       socket.on("presentation:navigate", async (data) => {
-        if (role !== "host") return;
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) return;
         try {
-          const updated = await service.navigate(
-            code,
-            data,
-            PresentationSocketAuthSchema.parse(socket.handshake.auth).hostToken,
-          );
+          const updated = await service.navigate(code, data, hostToken);
           namespace
             .to(room(code))
             .except(`${room(code)}:host`)
@@ -342,32 +585,79 @@ export function attachPresentationRealtime(
         }
       });
 
-      socket.on("presentation:blackout", (data: { isBlackout: boolean }) => {
-        namespace.to(room(code)).emit(PresentationEvents.BLACKOUT_TOGGLED, {
-          isBlackout: data.isBlackout,
-        });
-      });
+      socket.on(
+        "presentation:blackout",
+        async (data: { isBlackout: boolean }, ack?: (res: unknown) => void) => {
+          const hostToken = await verifyHostSocket();
+          if (!hostToken) {
+            if (typeof ack === "function")
+              ack({ error: "Host authorization required" });
+            return;
+          }
+          const quota = await limiter.consume(
+            `presentation:blackout:${code}:${socket.id}`,
+            30,
+            60,
+          );
+          if (!quota.allowed) {
+            if (typeof ack === "function") ack({ error: "Rate limited" });
+            return;
+          }
+          try {
+            const updated = await service.blackout(
+              code,
+              { isBlackout: Boolean(data?.isBlackout) },
+              hostToken,
+            );
+            namespace.to(room(code)).emit(PresentationEvents.BLACKOUT_TOGGLED, {
+              isBlackout: updated.isBlackout,
+            });
+            if (typeof ack === "function")
+              ack({ ok: true, isBlackout: updated.isBlackout });
+          } catch {
+            if (typeof ack === "function")
+              ack({ error: "Failed to toggle blackout" });
+          }
+        },
+      );
 
-      // Realtime Poll Toggle & Vote
-      socket.on("presentation:poll_toggle", async (data: { open: boolean }) => {
-        try {
-          const auth = PresentationSocketAuthSchema.parse(
-            socket.handshake.auth,
+      // Realtime Poll Toggle & Vote (host-only for toggle; no client role bypass)
+      socket.on(
+        "presentation:poll_toggle",
+        async (data: { open: boolean }, ack?: (res: unknown) => void) => {
+          const hostToken = await verifyHostSocket();
+          if (!hostToken) {
+            if (typeof ack === "function")
+              ack({ error: "Host authorization required" });
+            return;
+          }
+          const quota = await limiter.consume(
+            `presentation:poll_toggle:${code}:${socket.id}`,
+            30,
+            60,
           );
-          if (auth.role !== "host" && auth.role !== "stage") return;
-          const updated = await service.togglePoll(
-            code,
-            data,
-            auth.hostToken,
-            true,
-          );
-          namespace.to(room(code)).emit(PresentationEvents.POLL_UPDATED, {
-            poll: updated.poll,
-          });
-        } catch {
-          /* ignore */
-        }
-      });
+          if (!quota.allowed) {
+            if (typeof ack === "function") ack({ error: "Rate limited" });
+            return;
+          }
+          try {
+            const updated = await service.togglePoll(
+              code,
+              data,
+              hostToken,
+              false,
+            );
+            namespace.to(room(code)).emit(PresentationEvents.POLL_UPDATED, {
+              poll: updated.poll,
+            });
+            if (typeof ack === "function")
+              ack({ ok: true, poll: updated.poll });
+          } catch {
+            if (typeof ack === "function")
+              ack({ error: "Failed to toggle poll" });
+          }
+        },
+      );
 
       socket.on(
         "presentation:poll_vote",
@@ -846,7 +1136,6 @@ export function attachQuizRealtime(
 
   namespace.use((socket, next) => {
     void (async () => {
-      checkSocketFeature(featureAccess, "quiz", socket);
       const auth = socket.handshake.auth as {
         sessionId?: string;
         role?: "host" | "screen" | "participant";
@@ -854,12 +1143,18 @@ export function attachQuizRealtime(
         participantId?: string;
         participantToken?: string;
       };
-      if (!auth?.sessionId || !auth?.role) {
+      if (
+        typeof auth?.sessionId !== "string" ||
+        !auth.role ||
+        !["host", "screen", "participant"].includes(auth.role) ||
+        (auth.role === "participant" &&
+          (!auth.participantId || !auth.participantToken))
+      ) {
         throw new Error("Missing quiz auth");
       }
       const quota = await limiter.consume(
         `quiz-socket:${socket.handshake.address}`,
-        60,
+        300,
         60,
       );
       if (!quota.allowed) throw new Error("Rate limited");
@@ -876,7 +1171,15 @@ export function attachQuizRealtime(
         quizSession.getPublicState(auth.sessionId);
       }
 
-      socket.data = auth;
+      socket.data = { ...auth, iamAuth: null };
+      await bindSocketIdentity(
+        socket,
+        realtimeAuthByServer.get(io),
+        featureAccess,
+        "quiz",
+        "requiresLogin",
+        "quiz.operate",
+      );
       next();
     })().catch(() => next(new Error("Acesso à sessão de quiz recusado")));
   });
@@ -937,7 +1240,7 @@ export function attachQuizRealtime(
     }
   });
 
-  quizSession.setRealtimeHook((event, session, extra) => {
+  quizSession.setRealtimeHook((event, session) => {
     try {
       const publicState = quizSession.getPublicState(session.id);
       namespace.to(roomScreen(session.id)).emit(event, publicState);
@@ -963,10 +1266,7 @@ export function attachQuizRealtime(
                 sData.participantToken,
               )
             : publicState;
-          s.emit(event, {
-            ...((pState as Record<string, unknown>) || {}),
-            ...(extra ?? {}),
-          });
+          s.emit(event, pState);
         }
       }
     } catch {
@@ -978,6 +1278,11 @@ export function attachQuizRealtime(
 export function attachWordCloudRealtime(
   io: ReturnType<typeof attachRealtime>,
   wordCloudService: {
+    authorizeParticipant(
+      sessionId: string,
+      participantId: string,
+      participantToken?: string,
+    ): unknown;
     getPublicState(sessionId: string, participantId?: string): unknown;
     getHostState(sessionId: string, hostToken?: string): unknown;
     setRealtimeHook(
@@ -999,19 +1304,25 @@ export function attachWordCloudRealtime(
 
   namespace.use((socket, next) => {
     void (async () => {
-      checkSocketFeature(featureAccess, "word_cloud", socket);
       const auth = socket.handshake.auth as {
         sessionId?: string;
         role?: "host" | "screen" | "participant";
         hostToken?: string;
         participantId?: string;
+        participantToken?: string;
       };
-      if (!auth?.sessionId || !auth?.role) {
+      if (
+        typeof auth?.sessionId !== "string" ||
+        !auth.role ||
+        !["host", "screen", "participant"].includes(auth.role) ||
+        (auth.role === "participant" &&
+          (!auth.participantId || !auth.participantToken))
+      ) {
         throw new Error("Missing word cloud auth");
       }
       const quota = await limiter.consume(
         `wc-socket:${socket.handshake.address}`,
-        60,
+        300,
         60,
       );
       if (!quota.allowed) throw new Error("Rate limited");
@@ -1019,9 +1330,24 @@ export function attachWordCloudRealtime(
       if (auth.role === "host") {
         wordCloudService.getHostState(auth.sessionId, auth.hostToken);
       } else {
-        wordCloudService.getPublicState(auth.sessionId, auth.participantId);
+        if (auth.role === "participant" && auth.participantId) {
+          wordCloudService.authorizeParticipant(
+            auth.sessionId,
+            auth.participantId,
+            auth.participantToken,
+          );
+        }
+        wordCloudService.getPublicState(auth.sessionId);
       }
-      socket.data = auth;
+      socket.data = { ...auth, iamAuth: null };
+      await bindSocketIdentity(
+        socket,
+        realtimeAuthByServer.get(io),
+        featureAccess,
+        "word_cloud",
+        "requiresLogin",
+        "wordcloud.moderate",
+      );
       next();
     })().catch(() => next(new Error("Acesso à nuvem de palavras recusado")));
   });
@@ -1047,10 +1373,7 @@ export function attachWordCloudRealtime(
     try {
       const publicState = wordCloudService.getPublicState(session.id);
       namespace.to(roomScreen(session.id)).emit(event, publicState);
-      namespace.to(roomParticipants(session.id)).emit(event, {
-        ...((publicState as Record<string, unknown>) || {}),
-        ...(extra ?? {}),
-      });
+      namespace.to(roomParticipants(session.id)).emit(event, publicState);
       namespace.to(roomHost(session.id)).emit(event, {
         publicState,
         ...(extra ?? {}),

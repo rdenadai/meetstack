@@ -12,11 +12,7 @@ import {
 } from "@meetstack/module-live-interactions/server";
 
 function getWorkspaceId(req: FastifyRequest): string {
-  const header = req.headers["x-workspace-id"];
-  if (typeof header === "string" && header.trim()) {
-    return header.trim().slice(0, 80);
-  }
-  return "default";
+  return req.auth?.workspaceId ?? "default";
 }
 
 function getBearerToken(req: FastifyRequest): string | undefined {
@@ -57,12 +53,45 @@ export function registerWordCloudRoutes(
         .send({ message: "Erro interno no módulo Nuvem de Palavras" });
     });
 
+    app.addHook("preHandler", async (req, reply) => {
+      const { sessionId } = req.params as { sessionId?: string };
+      if (
+        sessionId &&
+        req.method === "GET" &&
+        /\/(results|analytics|leaderboard|export)$/.test(
+          req.routeOptions.url ?? "",
+        ) &&
+        !wordCloudService.canReadResults(
+          sessionId,
+          getWorkspaceId(req),
+          req.auth?.userId,
+          req.auth?.role === "admin",
+          getBearerToken(req),
+        )
+      ) {
+        return reply.code(403).send({ code: "OWNERSHIP_REQUIRED" });
+      }
+
+      const { activityId } = req.params as { activityId?: string };
+      if (!activityId || req.auth?.role === "admin") return;
+      const resource = wordCloudService.getActivity(
+        activityId,
+        getWorkspaceId(req),
+      );
+      if (!req.auth || resource.createdBy !== req.auth.userId) {
+        return reply.code(403).send({ code: "OWNERSHIP_REQUIRED" });
+      }
+    });
+
     // ============================================================================
     // Word Cloud Activities (/api/word-clouds)
     // ============================================================================
 
     app.get("/api/word-clouds/metrics", async (req) => {
-      return wordCloudService.getDashboardMetrics(getWorkspaceId(req));
+      return wordCloudService.getDashboardMetrics(
+        getWorkspaceId(req),
+        req.auth?.role === "admin" ? undefined : req.auth?.userId,
+      );
     });
 
     app.get("/api/word-clouds", async (req) => {
@@ -78,6 +107,7 @@ export function registerWordCloudRoutes(
         .parse(req.query);
       return wordCloudService.listActivities({
         ...query,
+        ownerId: req.auth?.role === "admin" ? undefined : req.auth?.userId,
         workspaceId: getWorkspaceId(req),
       });
     });
@@ -87,13 +117,13 @@ export function registerWordCloudRoutes(
         .object({
           title: z.string().trim().min(1).max(200),
           description: z.string().max(1000).optional(),
-          createdBy: z.string().max(80).optional(),
           settings: WordCloudSettingsSchema.partial().optional(),
           questions: z.array(QuestionInputSchema).optional(),
         })
         .parse(req.body);
       const created = wordCloudService.createActivity({
         ...body,
+        createdBy: req.auth?.userId,
         workspaceId: getWorkspaceId(req),
       });
       return reply.code(201).send(created);
@@ -173,6 +203,7 @@ export function registerWordCloudRoutes(
         .object({ activityId: z.string().min(1) })
         .parse(req.params);
       const created = wordCloudService.createSession(activityId, {
+        createdBy: req.auth?.userId,
         workspaceId: getWorkspaceId(req),
       });
       return reply.code(201).send(created);
@@ -377,15 +408,31 @@ export function registerWordCloudRoutes(
       },
     );
 
-    app.get("/api/public/word-cloud-sessions/:sessionId/state", async (req) => {
-      const { sessionId } = z
-        .object({ sessionId: z.string().min(1) })
-        .parse(req.params);
-      const { participantId } = z
-        .object({ participantId: z.string().optional() })
-        .parse(req.query);
-      return wordCloudService.getPublicState(sessionId, participantId);
-    });
+    app.get(
+      "/api/public/word-cloud-sessions/:sessionId/state",
+      async (req, reply) => {
+        const { sessionId } = z
+          .object({ sessionId: z.string().min(1) })
+          .parse(req.params);
+        const { participantId, participantToken } = z
+          .object({
+            participantId: z.string().optional(),
+            participantToken: z.string().optional(),
+          })
+          .parse(req.query);
+        const resolvedToken = participantToken ?? getBearerToken(req);
+        if (participantId && !resolvedToken) {
+          return reply
+            .code(401)
+            .send({ message: "Token de participante obrigatório." });
+        }
+        return wordCloudService.getPublicState(
+          sessionId,
+          participantId,
+          resolvedToken,
+        );
+      },
+    );
 
     app.post(
       "/api/public/word-cloud-sessions/:sessionId/responses",

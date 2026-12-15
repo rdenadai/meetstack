@@ -14,11 +14,7 @@ import {
 } from "@meetstack/module-live-interactions/server";
 
 function getWorkspaceId(req: FastifyRequest): string {
-  const header = req.headers["x-workspace-id"];
-  if (typeof header === "string" && header.trim()) {
-    return header.trim().slice(0, 80);
-  }
-  return "default";
+  return req.auth?.workspaceId ?? "default";
 }
 
 function getBearerToken(req: FastifyRequest): string | undefined {
@@ -54,12 +50,42 @@ export function registerQuizRoutes(
       return reply.code(500).send({ message: "Erro interno no módulo Quiz" });
     });
 
+    app.addHook("preHandler", async (req, reply) => {
+      const { sessionId } = req.params as { sessionId?: string };
+      if (
+        sessionId &&
+        req.method === "GET" &&
+        /\/(results|analytics|leaderboard|export)$/.test(
+          req.routeOptions.url ?? "",
+        ) &&
+        !quizSession.canReadResults(
+          sessionId,
+          getWorkspaceId(req),
+          req.auth?.userId,
+          req.auth?.role === "admin",
+          getBearerToken(req),
+        )
+      ) {
+        return reply.code(403).send({ code: "OWNERSHIP_REQUIRED" });
+      }
+
+      const { quizId } = req.params as { quizId?: string };
+      if (!quizId || req.auth?.role === "admin") return;
+      const resource = quizManagement.getQuiz(quizId, getWorkspaceId(req));
+      if (!req.auth || resource.createdBy !== req.auth.userId) {
+        return reply.code(403).send({ code: "OWNERSHIP_REQUIRED" });
+      }
+    });
+
     // ============================================================================
     // Quiz Management (/api/quizzes)
     // ============================================================================
 
     app.get("/api/quizzes/metrics", async (req) => {
-      return quizManagement.getDashboardMetrics(getWorkspaceId(req));
+      return quizManagement.getDashboardMetrics(
+        getWorkspaceId(req),
+        req.auth?.role === "admin" ? undefined : req.auth?.userId,
+      );
     });
 
     app.get("/api/quizzes", async (req) => {
@@ -87,6 +113,7 @@ export function registerQuizRoutes(
         query.status === "archived" ? true : explicitIncludeArchived;
       return quizManagement.listQuizzes({
         ...query,
+        ownerId: req.auth?.role === "admin" ? undefined : req.auth?.userId,
         includeArchived,
         workspaceId: getWorkspaceId(req),
       });
@@ -97,7 +124,6 @@ export function registerQuizRoutes(
         .object({
           title: z.string().trim().min(1).max(200),
           description: z.string().max(1000).optional(),
-          createdBy: z.string().max(80).optional(),
           settings: QuizSettingsSchema.partial().optional(),
           rounds: z.array(QuizRoundSchema).optional(),
           questions: z.array(QuizQuestionV2Schema).optional(),
@@ -105,6 +131,7 @@ export function registerQuizRoutes(
         .parse(req.body);
       const created = quizManagement.createQuiz({
         ...body,
+        createdBy: req.auth?.userId,
         workspaceId: getWorkspaceId(req),
       });
       return reply.code(201).send(created);
@@ -114,6 +141,7 @@ export function registerQuizRoutes(
       const created = quizManagement.importQuizJson(
         req.body,
         getWorkspaceId(req),
+        req.auth?.userId,
       );
       return reply.code(201).send(created);
     });
@@ -289,6 +317,7 @@ export function registerQuizRoutes(
     app.post("/api/quizzes/:quizId/sessions", async (req, reply) => {
       const { quizId } = z.object({ quizId: z.string() }).parse(req.params);
       const created = quizSession.createSession(quizId, {
+        createdBy: req.auth?.userId,
         workspaceId: getWorkspaceId(req),
       });
       return reply.code(201).send(created);
@@ -309,6 +338,7 @@ export function registerQuizRoutes(
         })
         .parse(req.query);
       return quizSession.listSessions({
+        ownerId: req.auth?.role === "admin" ? undefined : req.auth?.userId,
         workspaceId: getWorkspaceId(req),
         status: query.status,
         quizId: query.quizId,
@@ -320,8 +350,7 @@ export function registerQuizRoutes(
         .object({ sessionId: z.string() })
         .parse(req.params);
       const token = getBearerToken(req);
-      const adminToken = process.env.MEETSTACK_ADMIN_TOKEN?.trim();
-      const isAdmin = Boolean(adminToken && token === adminToken);
+      const isAdmin = req.auth?.role === "admin";
       return quizSession.recoverSession(sessionId, getWorkspaceId(req), {
         hostToken: token,
         isAdmin,
@@ -336,8 +365,7 @@ export function registerQuizRoutes(
         .object({ mode: z.enum(["finish", "cancel"]).default("finish") })
         .parse(req.body ?? {});
       const token = getBearerToken(req);
-      const adminToken = process.env.MEETSTACK_ADMIN_TOKEN?.trim();
-      const isAdmin = Boolean(adminToken && token === adminToken);
+      const isAdmin = req.auth?.role === "admin";
       return quizSession.forceCloseSession(
         sessionId,
         body.mode,

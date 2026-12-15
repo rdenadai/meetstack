@@ -7,11 +7,7 @@ import {
 import type { CriticalRateLimiter } from "./critical-rate-limiter.js";
 
 function readWorkspaceId(request: FastifyRequest): string {
-  const header = request.headers["x-workspace-id"];
-  if (Array.isArray(header)) return header[0] ?? "default";
-  return typeof header === "string" && header.trim()
-    ? header.trim()
-    : "default";
+  return request.auth?.workspaceId ?? "default";
 }
 
 function bearerToken(request: FastifyRequest): string | undefined {
@@ -25,6 +21,12 @@ export function registerMascotRacerRoutes(
 ) {
   app.register(async (routes) => {
     routes.setErrorHandler((error, _request, reply) => {
+      if (
+        !(error instanceof MascotRacerError) &&
+        !(error instanceof z.ZodError)
+      ) {
+        routes.log.error({ err: error }, "Mascot Racer route failure");
+      }
       if (error instanceof z.ZodError) {
         return reply.code(400).send({
           code: "INVALID_INPUT",
@@ -36,6 +38,16 @@ export function registerMascotRacerRoutes(
         return reply.code(error.statusCode).send({
           code: error.code,
           message: error.message,
+        });
+      }
+      if (
+        error instanceof Error &&
+        "statusCode" in error &&
+        (error as { statusCode?: number }).statusCode === 429
+      ) {
+        return reply.code(429).send({
+          code: "RATE_LIMITED",
+          message: error.message || "Too Many Requests",
         });
       }
       return reply.code(500).send({
