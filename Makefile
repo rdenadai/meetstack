@@ -7,12 +7,15 @@
 SHELL := /bin/bash
 .PHONY: help install dev lint format format-check typecheck test test-integration test-e2e build check \
         db-generate db-migrate docker-build docker-up docker-down docker-logs docker-smoke \
-        docker-clean-volumes infra-up infra-down infra-restart infra-status infra-check storage-smoke \
+        docker-dev docker-prod docker-restart docker-rebuild docker-status docker-logs docker-validate \
+        docker-doctor infra-up infra-down infra-restart infra-status infra-check storage-smoke \
         tunnel-up tunnel-down tunnel-restart tunnel-logs tunnel-status tunnel-url \
         agents-status agents-list agents-check agents-recover orchestration-test \
         demo demo-install demo-record demo-render demo-gif demo-screenshots demo-clean \
         explainer explainer-pt explainer-en explainer-voice explainer-audio explainer-render \
-        explainer-subtitles explainer-preview explainer-validate explainer-clean
+        explainer-subtitles explainer-preview explainer-validate explainer-clean \
+        phase1b1 phase1b2 phase1b3 security-review backup backup-verify restore restore-verify
+
 
 # Colors for terminal output
 COLOR_RESET   := \033[0m
@@ -88,24 +91,23 @@ db-migrate: ## Apply pending database migrations to PostgreSQL
 	pnpm --filter @meetstack/core db:migrate
 
 # ------------------------------------------------------------------------------
-# Backup, Verification & Disaster Recovery
-# ------------------------------------------------------------------------------
-
-backup: ## Create consistent cryptographic backup of PostgreSQL and Object Storage
-	@echo -e "$(COLOR_INFO)[MeetStack] Executing automated backup routine...$(COLOR_RESET)"
-	pnpm tsx scripts/backup.ts
-
-backup-verify: ## Verify integrity and checksums of latest backup without altering state
-	@echo -e "$(COLOR_INFO)[MeetStack] Verifying backup integrity...$(COLOR_RESET)"
-	pnpm tsx scripts/backup-verify.ts
-
-restore-test: ## Run non-destructive restore drill into isolated test database
-	@echo -e "$(COLOR_INFO)[MeetStack] Running isolated restore test...$(COLOR_RESET)"
-	pnpm tsx scripts/restore-test.ts
-
-# ------------------------------------------------------------------------------
 # Docker Containerization & Local-First Hybrid Infrastructure
 # ------------------------------------------------------------------------------
+
+INFRA_DIR := infra
+R1_COMPOSE := docker compose --project-name meetstack-r1 --env-file $(INFRA_DIR)/.env.validation -f $(INFRA_DIR)/docker-compose.yml -f $(INFRA_DIR)/docker-compose.validation.yml
+COMPOSE_PROJECT := meetstack
+
+COMPOSE := docker compose \
+    --project-name $(COMPOSE_PROJECT) \
+    --env-file $(INFRA_DIR)/.env \
+    -f $(INFRA_DIR)/docker-compose.yml
+
+COMPOSE_DEV := $(COMPOSE) \
+    -f $(INFRA_DIR)/docker-compose.dev.yml
+
+COMPOSE_PROD := $(COMPOSE) \
+    -f $(INFRA_DIR)/docker-compose.prod.yml
 
 DATABASE_MODE ?= local
 REDIS_MODE ?= local
@@ -181,14 +183,71 @@ docker-smoke: ## Perform smoke tests against running API and Web containers
 	@curl -sf http://localhost:$(WEB_PORT)/ > /dev/null && echo -e "$(COLOR_SUCCESS)✓ Web root is responding$(COLOR_RESET)" || (echo -e "$(COLOR_DANGER)✗ Web root failed$(COLOR_RESET)" && exit 1)
 	@echo -e "$(COLOR_SUCCESS)[MeetStack] Docker smoke verification complete!$(COLOR_RESET)"
 
-infra-status: ## Display hybrid infrastructure status (connection modes, running containers, volumes)
+docker-dev: ## Start development environment with extra ports for debugging
+	@echo -e "$(COLOR_INFO)[MeetStack] Starting development environment...$(COLOR_RESET)"
+	$(COMPOSE_DEV) up -d
+
+docker-prod: ## Start production environment with hardening
+	@echo -e "$(COLOR_INFO)[MeetStack] Starting production environment...$(COLOR_RESET)"
+	$(COMPOSE_PROD) up -d
+
+docker-restart: ## Restart all Docker services
+	@echo -e "$(COLOR_INFO)[MeetStack] Restarting Docker services...$(COLOR_RESET)"
+	$(COMPOSE) restart
+
+docker-rebuild: ## Rebuild and restart only the Web and API containers
+	@echo -e "$(COLOR_INFO)[MeetStack] Rebuilding Web and API images...$(COLOR_RESET)"
+	$(COMPOSE) build api web
+	@echo -e "$(COLOR_INFO)[MeetStack] Recreating Web and API containers...$(COLOR_RESET)"
+	$(COMPOSE) up -d --no-deps --force-recreate api web
+
+docker-status: ## Display status of running containers
+	@echo -e "$(COLOR_INFO)[MeetStack] Docker container status:$(COLOR_RESET)"
+	docker compose ps
+
+docker-health: ## Check health of all services
+	@echo -e "$(COLOR_INFO)[MeetStack] Checking service health...$(COLOR_RESET)"
+	docker compose ps --filter "health=healthy"
+
+docker-validate: ## Validate compose configuration and environment
+	@echo -e "$(COLOR_INFO)[MeetStack] Validating Docker configuration...$(COLOR_RESET)"
+	@echo "Project: $(COMPOSE_PROJECT)"
+	@echo "Infra dir: $(INFRA_DIR)"
+	@echo "Profiles: $(COMPOSE_PROFILES)"
+	@echo "Env file: $(INFRA_DIR)/.env"
+	@docker compose config
+
+docker-doctor: ## Run doctor script to verify infrastructure setup
 	@npx tsx scripts/infra-status.ts
 
-infra-check: ## Verify live TCP and HTTP connectivity to database, redis, storage, and web
-	@npx tsx scripts/infra-check.ts
+r1-config: ## Render the isolated R1 Compose configuration
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage config
 
-storage-smoke: ## Run end-to-end S3 Object Storage smoke test (RustFS or external S3)
-	@npx tsx scripts/storage-smoke.ts
+r1-up: ## Build and start the disposable R1 validation environment
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage build api web
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage up -d postgres redis rustfs
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage up -d api web
+
+r1-down: ## Stop R1 services while preserving disposable volumes
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage down
+
+r2-up: ## Start the persistent R2 E2E validation environment
+	@node scripts/r2-e2e.mjs
+
+r2-up-clean: ## Recreate the clean R2 E2E validation environment
+	@node scripts/r2-e2e.mjs --clean
+
+r2-test: ## Run the complete Playwright campaign against the isolated environment
+	@node scripts/r2-e2e.mjs --test
+
+r2-test-clean: ## Recreate and run the complete clean R2 E2E campaign
+	@node scripts/r2-e2e.mjs --clean --test
+
+r2-smoke: ## Run the isolated R2 Playwright smoke test
+	@E2E_EXTERNAL_SERVERS=1 E2E_WEB_PORT=3100 E2E_API_PORT=3102 pnpm exec playwright test e2e/r1-infrastructure-smoke.spec.ts
+
+r2-down: ## Stop R2 services while preserving only validation volumes
+	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage down
 
 # ------------------------------------------------------------------------------
 # Cloudflare Tunnel Management
@@ -374,3 +433,31 @@ explainer-en: ## Build complete en-US Product Explainer (voice -> audio -> rende
 
 explainer: explainer-pt explainer-en ## Build both pt-BR and en-US Product Explainer videos, subtitles, and thumbnails
 	@echo -e "$(COLOR_SUCCESS)[MeetStack Explainer] Bilingual Product Explainer pipeline completed!$(COLOR_RESET)"
+
+# ------------------------------------------------------------------------------
+# Phase 1 Security Hardening
+# ------------------------------------------------------------------------------
+
+phase1b1: ## Run Phase 1B1 Security Hardening
+	@npx tsx scripts/phase1b1-security-hardening.ts
+
+phase1b2: ## Run Phase 1B2 Identity Auth
+	@npx tsx scripts/phase1b2-identity-auth.ts
+
+phase1b3: ## Run Phase 1B3 RBAC Authorization
+	@npx tsx scripts/phase1b3-rbac-authorization.ts
+
+security-review: ## Run security review of pending changes
+	@npx tsx scripts/security-review.ts
+
+backup: ## Create a versioned recovery bundle
+	@pnpm exec tsx scripts/backup.ts
+
+backup-verify: ## Verify a recovery bundle
+	@pnpm exec tsx scripts/backup-verify.ts
+
+restore: ## Restore a confirmed recovery bundle
+	@pnpm exec tsx scripts/restore.ts
+
+restore-verify: ## Restore-test a bundle into an isolated database
+	@pnpm exec tsx scripts/restore-test.ts

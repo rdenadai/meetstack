@@ -1,56 +1,77 @@
+
+# syntax=docker/dockerfile:1
+
 # -------------------------------------------------------------
-# Stage 1: Build stage
+# Stage 1: Build and production deployment
 # -------------------------------------------------------------
 FROM node:26-alpine AS builder
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.34.9
 
 WORKDIR /app
 
-# Copy dependency specifications
+RUN npm install -g pnpm@10.34.9
+
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json tsconfig.base.json ./
 COPY packages ./packages
 COPY modules ./modules
 COPY apps/api ./apps/api
 
-# Install workspace dependencies with cache mount
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --store-dir=/pnpm/store
 
-# Build API application and all its workspace dependencies, then create standalone prod deploy
-RUN pnpm exec turbo run build --filter=@meetstack/api... && \
-    pnpm --filter=@meetstack/api --prod --legacy deploy /app/deploy
+RUN pnpm exec turbo run build --filter=@meetstack/api...
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
+    pnpm --store-dir=/pnpm/store --filter=@meetstack/api --prod --legacy deploy /app/deploy && \
+    test -s /app/deploy/dist/index.js
 
 # -------------------------------------------------------------
-# Stage 2: Runtime stage
+# Stage 2: Minimal production runtime
 # -------------------------------------------------------------
 FROM node:26-alpine AS runner
 
 WORKDIR /app
 
-ENV NODE_ENV=production
-ENV PORT=3001
-ENV HOST=0.0.0.0
+ENV NODE_ENV=production \
+    PORT=3001 \
+    HOST=0.0.0.0
 
-# Install runtime utilities, health check and document conversion dependencies,
-# and remove unused global npm/corepack packages to minimize attack surface
+# Presentation conversion only by default.
+# Use libreoffice for the full suite.
+ARG LIBREOFFICE_PACKAGE=libreoffice-impress
+
+# Preserve existing utilities until their runtime usage is audited.
 RUN apk upgrade --no-cache && \
-    apk add --no-cache curl poppler-utils unzip util-linux font-dejavu ca-certificates libreoffice && \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+    apk add --no-cache \
+        curl \
+        poppler-utils \
+        unzip \
+        util-linux \
+        font-dejavu \
+        ca-certificates \
+        "$LIBREOFFICE_PACKAGE" && \
+    command -v soffice && \
+    rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/bin/corepack
 
-# Create unprivileged runtime user
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 -G nodejs nodejs
 
-# Copy standalone production bundle from builder
-COPY --from=builder --chown=nodejs:nodejs /app/deploy ./
+COPY --from=builder --chown=nodejs:nodejs /app/deploy/ ./
+
+RUN mkdir -p /app/feature-state && \
+    chown nodejs:nodejs /app/feature-state
 
 USER nodejs
 
 EXPOSE 3001
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:3001/health || exit 1
+    CMD curl -f http://localhost:3001/health || exit 1
 
 CMD ["node", "dist/index.js"]

@@ -1,25 +1,30 @@
-x-logging: &default-logging
-  driver: "json-file"
-  options:
-    max-size: "10m"
-    max-file: "3"
+# ==============================================================================
+# MeetStack — Docker Compose Infrastructure
+# Local-First Hybrid Architecture
+# Three complementary files: docker-compose.yml (base), docker-compose.dev.yml (overrides),
+# docker-compose.prod.yml (overrides)
+# ==============================================================================
+
+networks:
+  meetstack-network:
+    name: meetstack-network
+    driver: bridge
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: meetstack-postgres
     restart: unless-stopped
-    logging: *default-logging
     profiles:
       - local-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-meetstack}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-meetstack}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - meetstack_postgres_data:/var/lib/postgresql/data
+    networks:
+      - meetstack-network
     healthcheck:
       test:
         [
@@ -35,7 +40,6 @@ services:
     image: redis:7-alpine
     container_name: meetstack-redis
     restart: unless-stopped
-    logging: *default-logging
     profiles:
       - local-redis
     command:
@@ -48,10 +52,10 @@ services:
         "--maxmemory-policy",
         "volatile-lru",
       ]
-    ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
-      - redis_data:/data
+      - meetstack_redis_data:/data
+    networks:
+      - meetstack-network
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -63,23 +67,21 @@ services:
     image: rustfs/rustfs:1.0.6
     container_name: meetstack-rustfs
     restart: unless-stopped
-    logging: *default-logging
     profiles:
       - local-storage
     command: ["/usr/bin/rustfs", "server", "/data"]
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:-meetstack_storage}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:-${RUSTFS_SECRET_KEY}}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: :9000
       RUSTFS_CONSOLE_ENABLE: "true"
       RUSTFS_CONSOLE_ADDRESS: :9001
       RUSTFS_OBS_LOGGER_LEVEL: warn
-    ports:
-      - "127.0.0.1:${S3_PORT:-9000}:9000"
-      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - rustfs_data:/data
+      - meetstack_rustfs_data:/data
+    networks:
+      - meetstack-network
     healthcheck:
       test:
         ["CMD-SHELL", "curl -fsS http://localhost:9000/health/ready || exit 1"]
@@ -90,16 +92,25 @@ services:
 
   api:
     build:
-      context: .
+      context: ..
       dockerfile: apps/api/Dockerfile
     container_name: meetstack-api
+    volumes:
+      - meetstack_api_data:/app/feature-state
     restart: unless-stopped
-    logging: *default-logging
     environment:
-      # Compose is the local-first development stack. Production deployments
-      # must opt in explicitly and configure MEETSTACK_ADMIN_TOKEN.
+      MEETSTACK_FEATURES_STORE: /app/feature-state/features-state.json
+      MEETSTACK_MODULE_SETTINGS_STORE: /app/feature-state/module-settings.json
+      MEETSTACK_SETTINGS_STORE: /app/feature-state/settings-state.json
+      MEETSTACK_RACER_STORE: /app/feature-state/mascot-racer.json
+      MEETSTACK_QUIZ_STORE: /app/feature-state/quizzes.json
+      MEETSTACK_QUIZ_SESSIONS_STORE: /app/feature-state/quiz-sessions.json
+      MEETSTACK_WC_STORE: /app/feature-state/word-clouds.json
+      # Compose is the local-first stack. Administrative access uses IAM/RBAC
+      # sessions established via secure bootstrap (MEETSTACK_BOOTSTRAP_TOKEN).
       NODE_ENV: ${NODE_ENV:-development}
-      MEETSTACK_ADMIN_TOKEN: ${MEETSTACK_ADMIN_TOKEN:-}
+      MEETSTACK_BOOTSTRAP_TOKEN: ${MEETSTACK_BOOTSTRAP_TOKEN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-127.0.0.1,::1}
       PORT: 3001
       HOST: "0.0.0.0"
       DATABASE_MODE: ${DATABASE_MODE:-local}
@@ -118,11 +129,12 @@ services:
       TUNNEL_MODE: ${TUNNEL_MODE:-quick}
       TUNNEL_URL: ${TUNNEL_URL:-}
       TUNNEL_METRICS_URL: ${TUNNEL_METRICS_URL:-http://tunnel:2000}
-      CORS_ORIGIN: "${CORS_ORIGIN:-*}"
+      CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}"
     ports:
       - "${API_PORT:-3002}:3001"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:3001/health || exit 1"]
+      test:
+        ["CMD-SHELL", "curl -fsS http://localhost:3001/health/live || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -137,35 +149,37 @@ services:
       rustfs:
         condition: service_healthy
         required: false
+    networks:
+      - meetstack-network
 
   web:
     build:
-      context: .
+      context: ..
       dockerfile: apps/web/Dockerfile
     container_name: meetstack-web
     restart: unless-stopped
-    logging: *default-logging
     ports:
-      - "${WEB_PORT:-3000}:80"
+      - "${WEB_PORT:-3000}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 3
     depends_on:
       api:
         condition: service_healthy
+    networks:
+      - meetstack-network
 
   tunnel:
     image: cloudflare/cloudflared:2026.10.2
     container_name: meetstack-tunnel
     restart: unless-stopped
-    logging: *default-logging
-    command: ${TUNNEL_COMMAND:-tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://web:80}
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     profiles:
       - tunnel
+    command: ${TUNNEL_COMMAND:-tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://web:8080}
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     ports:
       - "${TUNNEL_METRICS_PORT:-2000}:2000"
     healthcheck:
@@ -179,11 +193,14 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
+    networks:
+      - meetstack-network
 
 volumes:
-  postgres_data:
+  meetstack_api_data:
+  meetstack_postgres_data:
     name: meetstack_postgres_data
-  redis_data:
+  meetstack_redis_data:
     name: meetstack_redis_data
-  rustfs_data:
+  meetstack_rustfs_data:
     name: meetstack_rustfs_data

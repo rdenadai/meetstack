@@ -1,0 +1,23 @@
+# ==============================================================================
+# MeetStack — Docker Compose Development Overrides
+# Additional ports for debugging, hot reload, and development tools
+# ==============================================================================
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6380:6379"
+
+  api:
+    ports:
+      - "3003:3001"
+    environment:
+      NODE_ENV=development
+
+  web:
+    ports:
+      - "3001:8080"
