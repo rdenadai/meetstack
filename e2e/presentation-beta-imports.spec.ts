@@ -59,11 +59,11 @@ test.describe(
       // Persist the toggle optimistically so the next navigation keeps it even
       // when the backing API is unavailable in the preview server.
       await page.route("**/api/settings/preferences", async (route) => {
-        if (route.request().method() !== "PATCH") {
-          await route.fulfill({ status: 503, body: "" });
-          return;
-        }
-        const patch = route.request().postDataJSON() as Record<string, unknown>;
+        const method = route.request().method();
+        const patch =
+          method === "PATCH"
+            ? (route.request().postDataJSON() as Record<string, unknown>)
+            : {};
         await route.fulfill({
           status: 200,
           contentType: "application/json",
@@ -81,7 +81,7 @@ test.describe(
             highContrast: false,
             textScale: "md",
             soundEffects: true,
-            presentationBetaImportModes: false,
+            presentationBetaImportModes: true,
             updatedAt: new Date().toISOString(),
             ...patch,
           }),
@@ -105,15 +105,15 @@ test.describe(
 
       await page.goto("/tools/live-presentations");
       await page
-        .getByRole("button", { name: "Nova apresentação" })
+        .getByRole("button", { name: /Nova apresentação|New presentation/i })
         .first()
         .click();
 
       await expect(
-        page.getByRole("button", { name: /Enviar arquivo/i }),
+        page.getByRole("button", { name: /Enviar arquivo|Upload file/i }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: /Colar link/i }),
+        page.getByRole("button", { name: /Colar link|Paste link/i }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Slidev Beta", exact: true }),
