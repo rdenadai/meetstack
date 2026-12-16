@@ -1,13 +1,17 @@
+import { MascotRacerService } from "@meetstack/module-mascot-racer/server";
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildServer } from "../src/server.js";
 
 describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => {
   let app: FastifyInstance;
+  let admin: Awaited<ReturnType<typeof bootstrapAdminSession>>;
 
   beforeEach(async () => {
     app = buildServer();
     await app.ready();
+    admin = await bootstrapAdminSession(app);
   });
 
   afterEach(async () => {
@@ -18,6 +22,7 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     const createRace = await app.inject({
       method: "POST",
       url: "/api/mascot-racer/races",
+      headers: admin.headers,
       payload: {
         title: "Load Test 300",
         themeId: "robot",
@@ -31,6 +36,7 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     const createSession = await app.inject({
       method: "POST",
       url: `/api/mascot-racer/races/${raceId}/sessions`,
+      headers: admin.headers,
     });
     expect(createSession.statusCode).toBe(201);
     const { code, hostToken } = createSession.json() as {
@@ -138,11 +144,11 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     expect(lateJoin.statusCode).toBe(403);
   });
 
-  it("enforces workspace isolation on Mascot Racer races", async () => {
+  it("ignores forged workspace selectors for authenticated race lists", async () => {
     const createRes = await app.inject({
       method: "POST",
       url: "/api/mascot-racer/races",
-      headers: { "x-workspace-id": "ws-alpha" },
+      headers: admin.headers,
       payload: { title: "Alpha Exclusive", themeId: "space" },
     });
     expect(createRes.statusCode).toBe(201);
@@ -151,13 +157,34 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     const betaList = await app.inject({
       method: "GET",
       url: "/api/mascot-racer/races",
-      headers: { "x-workspace-id": "ws-beta" },
+      headers: { ...admin.headers, "x-workspace-id": "ws-beta" },
     });
     expect(betaList.statusCode).toBe(200);
+    expect(betaList.json().races).toContainEqual(
+      expect.objectContaining({ id: raceId }),
+    );
+    const ownList = await app.inject({
+      url: "/api/mascot-racer/races",
+      headers: admin.headers,
+    });
+    expect(ownList.statusCode).toBe(200);
     expect(
-      (betaList.json().races as Array<{ id: string }>).some(
+      (ownList.json().races as Array<{ id: string }>).some(
         (r) => r.id === raceId,
       ),
+    ).toBe(true);
+  });
+  it("isolates races between distinct server-selected workspaces", () => {
+    const service = new MascotRacerService(null);
+    const race = service.createRace(
+      { title: "Alpha Exclusive", themeId: "space" },
+      "ws-alpha",
+    );
+    expect(
+      service.listRaces("ws-alpha").some((item) => item.id === race.id),
+    ).toBe(true);
+    expect(
+      service.listRaces("ws-beta").some((item) => item.id === race.id),
     ).toBe(false);
   });
 });

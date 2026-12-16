@@ -65,9 +65,11 @@ export function registerRaffleRoutes(
     routes.get("/api/raffle/:code/admin", async (request) =>
       service.admin(paramsSchema.parse(request.params).code, bearer(request)),
     );
-    routes.get("/api/raffle/:code/history", async (request) =>
-      service.history(paramsSchema.parse(request.params).code),
-    );
+    routes.get("/api/raffle/:code/history", async (request) => {
+      const { code } = paramsSchema.parse(request.params);
+      await service.authorize(code, bearer(request));
+      return service.history(code);
+    });
     routes.get("/api/raffle/:code/result", async (request) => {
       const { participantId } = z
         .object({ participantId: z.string().uuid() })
@@ -82,7 +84,7 @@ export function registerRaffleRoutes(
       const { code } = paramsSchema.parse(request.params);
       const quota = await limiter.consume(
         `register:${code}:${request.ip}`,
-        60,
+        300,
         60,
       );
       if (!quota.allowed)

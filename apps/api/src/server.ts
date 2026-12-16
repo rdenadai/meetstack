@@ -21,6 +21,12 @@ import {
   FeatureAccessService,
   SettingsService,
   ModuleSettingsService,
+  IdentityService,
+  InMemoryIdentityRepository,
+  InMemoryRbacRepository,
+  AuthorizationService,
+  RbacService,
+  type RbacRepository,
 } from "@meetstack/core/server";
 import { LivePresentationService } from "@meetstack/module-live-presentations/server";
 import {
@@ -63,6 +69,10 @@ import { registerGlobalFeatureApiGuard } from "./feature-guard.js";
 import { registerFeatureRoutes } from "./feature-routes.js";
 import { registerSettingsRoutes } from "./settings-routes.js";
 import { registerModuleSettingsRoutes } from "./module-settings-routes.js";
+import { isHttpsRequest, registerAuthSessionHook } from "./auth-middleware.js";
+import { registerAuthRoutes } from "./auth-routes.js";
+import { registerGlobalAuthorizationGuard } from "./authorization-middleware.js";
+import { registerRbacRoutes } from "./rbac-routes.js";
 
 export interface ServerOptions {
   registry?: ModuleRegistry;
@@ -81,6 +91,11 @@ export interface ServerOptions {
   settingsService?: SettingsService;
   moduleSettingsService?: ModuleSettingsService;
   raffleService?: LiveRaffleService;
+  identityService?: IdentityService | null;
+  rbacRepository?: RbacRepository | null;
+  authorizationService?: AuthorizationService | null;
+  rbacService?: RbacService | null;
+  identityRepo?: import("@meetstack/core/server").IdentityRepository;
   // Note: if raffleService not provided, it's auto-created in the build function
 }
 
@@ -90,18 +105,205 @@ declare module "fastify" {
     featureAccess: FeatureAccessService;
     moduleSettings: ModuleSettingsService;
     raffle: LiveRaffleService;
+    authorization: AuthorizationService | undefined;
+    rbac: RbacService | undefined;
   }
 }
 
+export const LOGGER_REDACT_PATHS = [
+  "req.headers.authorization",
+  "req.headers.cookie",
+  "req.headers['x-host-token']",
+  "res.headers['set-cookie']",
+  "*.password",
+  "*.token",
+  "*.hostToken",
+  "*.adminToken",
+  "*.secret",
+  "*.secretAccessKey",
+  "*.S3_SECRET_ACCESS_KEY",
+  "*.DATABASE_URL",
+  "*.REDIS_URL",
+] as const;
+
+const DEFAULT_CORS_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:5173",
+];
+
+function extractOrigin(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildCorsOriginAllowlist(
+  corsOrigin?: string | boolean,
+  publicUrlResolver?: PublicUrlResolver,
+): Set<string> | "allow-all" {
+  if (corsOrigin === true && process.env.NODE_ENV !== "production") {
+    return "allow-all";
+  }
+  const allowed = new Set<string>();
+  const rawList =
+    typeof corsOrigin === "string" && corsOrigin.trim().length > 0
+      ? corsOrigin
+      : DEFAULT_CORS_ORIGINS.join(",");
+  for (const entry of rawList.split(",")) {
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    if (trimmed === "*") {
+      // Wildcard only allowed if explicitly set outside production
+      if (process.env.NODE_ENV !== "production") {
+        return "allow-all";
+      }
+      continue;
+    }
+    const parsed = extractOrigin(trimmed);
+    if (parsed) allowed.add(parsed);
+  }
+  for (const envUrl of [
+    process.env.PUBLIC_URL,
+    process.env.LAN_URL,
+    process.env.TUNNEL_URL,
+  ]) {
+    const origin = extractOrigin(envUrl);
+    if (origin) allowed.add(origin);
+  }
+  if (publicUrlResolver) {
+    try {
+      const resolved = publicUrlResolver.resolve("health");
+      const origin = extractOrigin(resolved ?? undefined);
+      if (origin) allowed.add(origin);
+    } catch {
+      /* ignore unsafe/unconfigured public URL */
+    }
+  }
+  return allowed;
+}
+
+const DEFAULT_TRUST_PROXY = ["127.0.0.1", "::1"];
+
+export function resolveTrustProxy(raw?: string): string[] {
+  const value = raw?.trim();
+  if (!value) {
+    return [...DEFAULT_TRUST_PROXY];
+  }
+  const entries = value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(
+      (item) =>
+        item.length > 0 &&
+        item !== "*" &&
+        item.toLowerCase() !== "true" &&
+        item.toLowerCase() !== "false",
+    );
+  return entries.length > 0 ? entries : [...DEFAULT_TRUST_PROXY];
+}
+
 export function buildServer(options: ServerOptions = {}): FastifyInstance {
+  const enableLogger =
+    process.env.NODE_ENV !== "test" &&
+    !process.env.VITEST &&
+    process.env.LOG_LEVEL !== "silent";
   const app = fastify({
-    logger: false,
+    trustProxy: resolveTrustProxy(process.env.TRUST_PROXY),
+    logger: enableLogger
+      ? {
+          level: process.env.LOG_LEVEL || "info",
+          redact: {
+            paths: [...LOGGER_REDACT_PATHS],
+            censor: "[REDACTED]",
+          },
+        }
+      : false,
   });
   app.register(rateLimit, {
-    max: Number(process.env.RATE_LIMIT_MAX || 1000),
+    max: Number(process.env.RATE_LIMIT_MAX || 1200),
     timeWindow: "1 minute",
   });
   app.decorate("storage", options.storage);
+
+  const defaultIdentityRepo =
+    options.identityService === undefined &&
+    process.env.NODE_ENV !== "production"
+      ? new InMemoryIdentityRepository()
+      : undefined;
+  const identityService =
+    options.identityService === null
+      ? undefined
+      : (options.identityService ??
+        (defaultIdentityRepo
+          ? new IdentityService(defaultIdentityRepo, {
+              bootstrapToken: process.env.MEETSTACK_BOOTSTRAP_TOKEN,
+              publicBaseUrl: process.env.PUBLIC_URL || process.env.LAN_URL,
+            })
+          : undefined));
+  const resolvedIdentityRepo =
+    identityService?.getRepository() ?? defaultIdentityRepo;
+  const rbacRepository =
+    options.rbacRepository === null
+      ? undefined
+      : (options.rbacRepository ??
+        (process.env.NODE_ENV === "production"
+          ? undefined
+          : new InMemoryRbacRepository(resolvedIdentityRepo)));
+  const authorizationService =
+    options.authorizationService === null
+      ? undefined
+      : (options.authorizationService ??
+        (rbacRepository
+          ? new AuthorizationService(rbacRepository)
+          : undefined));
+  const rbacService =
+    options.rbacService === null
+      ? undefined
+      : (options.rbacService ??
+        (rbacRepository && resolvedIdentityRepo && authorizationService
+          ? new RbacService(
+              rbacRepository,
+              resolvedIdentityRepo,
+              authorizationService,
+            )
+          : undefined));
+
+  app.decorate("authorization", authorizationService);
+  app.decorate("rbac", rbacService);
+
+  const staticCorsAllowlist = buildCorsOriginAllowlist(
+    options.corsOrigin,
+    options.publicUrlResolver,
+  );
+  const isCorsOriginAllowed = (origin?: string): boolean => {
+    if (!origin) return true;
+    if (staticCorsAllowlist === "allow-all") return true;
+    if (staticCorsAllowlist.has(origin)) return true;
+    if (options.publicUrlResolver) {
+      try {
+        const currentOrigin = extractOrigin(
+          options.publicUrlResolver.resolve("health") ?? undefined,
+        );
+        if (currentOrigin && currentOrigin === origin) return true;
+      } catch {
+        /* ignore unsafe/unconfigured public URL */
+      }
+    }
+    return false;
+  };
+
+  registerAuthSessionHook(app, identityService);
+  registerGlobalAuthorizationGuard(
+    app,
+    authorizationService,
+    isCorsOriginAllowed,
+  );
+  registerRbacRoutes(app, rbacService, authorizationService);
 
   const featureAccess =
     options.featureAccessService ??
@@ -133,20 +335,22 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
         : process.env.MEETSTACK_SETTINGS_STORE ||
           "/tmp/meetstack-data/settings-state.json",
     });
+  const cache = options.cache ?? new RedisCache();
+  const limiter = new CriticalRateLimiter(cache);
   registerSettingsRoutes(app, {
     settingsService,
     featureAccess,
     dbHealthCheck: options.dbHealthCheck,
     redisHealthCheck: options.redisHealthCheck,
     storage: options.storage,
+    limiter,
+    identityRepo: options.identityRepo ?? resolvedIdentityRepo,
   });
 
   const registry = options.registry || defaultModuleRegistry;
   const sessionStore = options.sessionStore ?? new InMemorySessionStore();
   const sessionService =
     options.sessionService || new SessionService(sessionStore);
-  const cache = options.cache ?? new RedisCache();
-  const limiter = new CriticalRateLimiter(cache);
   const presentationService =
     options.presentationService ??
     new LivePresentationService(
@@ -170,10 +374,15 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
   const io = attachRealtime(
     app,
     limiter,
-    options.corsOrigin ?? true,
+    isCorsOriginAllowed,
     featureAccess,
     raffleService,
+    { identityService, authorizationService },
   );
+  registerAuthRoutes(app, identityService, limiter, isCorsOriginAllowed, {
+    rbacRepository,
+    authorizationService,
+  });
   registerRaffleRoutes(app, raffleService, limiter, io);
   registerRaffleProtocolRoutes(app, raffleService, limiter);
   registerPresentationRoutes(
@@ -265,16 +474,45 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
 
   // Security & Middleware
   app.register(helmet, {
-    contentSecurityPolicy: false,
+    hsts: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "blob:"],
+        fontSrc: ["'self'", "data:"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        frameAncestors: ["'self'"],
+      },
+    },
+    frameguard: { action: "sameorigin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  });
+
+  app.addHook("onSend", async (request, reply) => {
+    if (
+      isHttpsRequest(request) &&
+      !reply.getHeader("strict-transport-security")
+    ) {
+      reply.header(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains",
+      );
+    }
   });
 
   app.register(cors, {
-    origin: options.corsOrigin ?? true,
+    origin: (origin, callback) => {
+      callback(null, isCorsOriginAllowed(origin));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    credentials: true,
   });
 
-  // Healthcheck Route
-  app.get("/health", async () => {
+  const computeHealth = async () => {
     let databaseStatus = "in-memory";
     if (options.dbHealthCheck) {
       const isHealthy = await options.dbHealthCheck().catch(() => false);
@@ -293,179 +531,205 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
           .then(() => "healthy")
           .catch(() => "unavailable")
       : "off";
+    const isReady = ![databaseStatus, redisStatus, storageStatus].includes(
+      "unavailable",
+    );
     return {
-      status: [databaseStatus, redisStatus, storageStatus].includes(
-        "unavailable",
-      )
-        ? "degraded"
-        : "ok",
-      service: "meetstack-api",
-      version: "0.1.0",
-      database: databaseStatus,
-      redis: redisStatus,
-      storage: storageStatus,
-      uptime: process.uptime(),
-      timestamp: new Date().toISOString(),
+      isReady,
+      payload: {
+        status: isReady ? "ok" : "degraded",
+        service: "meetstack-api",
+        version: "0.2.0",
+        database: databaseStatus,
+        redis: redisStatus,
+        storage: storageStatus,
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString(),
+      },
     };
-  });
-
-  // Tools Catalog Endpoints
-  app.get("/api/tools", async () => {
-    const tools = registry.list();
-    return {
-      total: tools.length,
-      tools,
-    };
-  });
-
-  app.get<{ Params: { id: string } }>(
-    "/api/tools/:id",
-    async (request, reply) => {
-      const { id } = request.params;
-      try {
-        const tool = registry.getOrThrow(id);
-        return tool;
-      } catch (err) {
-        if (err instanceof ModuleNotFoundError) {
-          return reply.status(404).send({
-            error: "Not Found",
-            message: err.message,
-            code: err.code,
-          });
-        }
-        throw err;
-      }
-    },
-  );
-
-  // Session Management Endpoints
-  app.post("/api/sessions", async (request, reply) => {
-    const parseResult = CreateSessionInputSchema.safeParse(request.body);
-    if (!parseResult.success) {
-      return reply.status(400).send({
-        error: "Bad Request",
-        message: "Invalid session input",
-        details: parseResult.error.format(),
-      });
-    }
-
-    const { toolId } = parseResult.data;
-    if (!registry.has(toolId)) {
-      return reply.status(400).send({
-        error: "Bad Request",
-        message: `Cannot create session: tool "${toolId}" is not registered in the catalog.`,
-        code: "UNREGISTERED_TOOL",
-      });
-    }
-
-    const session = await sessionService.createSession(parseResult.data);
-    return reply.status(201).send(session);
-  });
-
-  // Cloudflare Tunnel & Endpoint Status (with live Quick Tunnel auto-discovery)
-  const discoverQuickTunnel = async (resolver: PublicUrlResolver) => {
-    const mode = resolver.getMode();
-    if (mode !== "quick" && mode !== "auto") return;
-    const metricsBase = (
-      process.env.TUNNEL_METRICS_URL || "http://tunnel:2000"
-    ).replace(/\/+$/, "");
-    for (const url of [
-      `${metricsBase}/quicktunnel`,
-      "http://127.0.0.1:2000/quicktunnel",
-    ]) {
-      try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(1200) });
-        if (!res.ok) continue;
-        const data = (await res.json()) as { hostname?: string };
-        if (
-          typeof data?.hostname === "string" &&
-          /^[a-z0-9-]+\.trycloudflare\.com$/i.test(data.hostname.trim())
-        ) {
-          resolver.setDiscoveredTunnelUrl(`https://${data.hostname.trim()}`);
-          return;
-        }
-      } catch {
-        /* try next candidate */
-      }
-    }
   };
 
-  app.get("/api/tunnel", async () => {
-    const resolver = options.publicUrlResolver ?? new PublicUrlResolver();
-    let info = resolver.getEndpointInfo("AAAAAA");
-    if (!info.url && (info.mode === "quick" || info.mode === "auto")) {
-      await discoverQuickTunnel(resolver);
-      info = resolver.getEndpointInfo("AAAAAA");
-    }
-    return {
-      enabled: info.mode !== "off",
-      mode: info.mode,
-      isPublic: info.isPublic,
-      isLan: info.isLan,
-      tunnelUrl: info.url ? info.url.replace(/\/session\/AAAAAA$/, "") : null,
-      message: info.message,
-    };
-  });
+  // Register core routes after rate-limit plugin is initialized so global rate limiting applies
+  app.after(() => {
+    // Liveness endpoint (always 200 while event loop is alive; avoids restart loops on dependency blips)
+    app.get("/health/live", { config: { rateLimit: false } }, async () => ({
+      status: "ok",
+      service: "meetstack-api",
+      version: "0.2.0",
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+    }));
 
-  app.get<{ Params: { code: string } }>(
-    "/api/sessions/:code",
-    async (request, reply) => {
-      const parsed = SessionSchema.shape.publicCode.safeParse(
-        request.params.code.trim().toUpperCase(),
-      );
-      if (!parsed.success)
-        return reply.code(400).send({ message: "Código de sessão inválido" });
-      const code = parsed.data;
-      const session = await sessionService.getSessionByPublicCode(code);
+    // Readiness endpoint (503 when any configured dependency is unavailable)
+    app.get("/health/ready", async (_req, reply) => {
+      const { isReady, payload } = await computeHealth();
+      return reply.code(isReady ? 200 : 503).send(payload);
+    });
 
-      // If not in sessionService, check raffleService or presentationService
-      if (!session) {
+    // Healthcheck Route (returns 503 on degraded so orchestrators/load balancers detect failures)
+    app.get("/health", async (_req, reply) => {
+      const { isReady, payload } = await computeHealth();
+      return reply.code(isReady ? 200 : 503).send(payload);
+    });
+
+    // Tools Catalog Endpoints
+    app.get("/api/tools", async () => {
+      const tools = registry.list();
+      return {
+        total: tools.length,
+        tools,
+      };
+    });
+
+    app.get<{ Params: { id: string } }>(
+      "/api/tools/:id",
+      async (request, reply) => {
+        const { id } = request.params;
         try {
-          const rSnap = await raffleService.publicState(code);
-          if (rSnap && rSnap.code) {
-            return {
-              id: rSnap.id || code,
-              publicCode: code,
-              toolId: "live-raffle",
-              status: rSnap.state === "completed" ? "completed" : "active",
-              createdAt: new Date().toISOString(),
-            };
+          const tool = registry.getOrThrow(id);
+          return tool;
+        } catch (err) {
+          if (err instanceof ModuleNotFoundError) {
+            return reply.status(404).send({
+              error: "Not Found",
+              message: err.message,
+              code: err.code,
+            });
           }
-        } catch {
-          /* ignore */
+          throw err;
         }
+      },
+    );
 
-        try {
-          const pSnap = await presentationService.publicState(code);
-          if (pSnap && pSnap.code) {
-            return {
-              id: code,
-              publicCode: code,
-              toolId: "live-presentations",
-              status: "active",
-              createdAt: new Date().toISOString(),
-            };
-          }
-        } catch {
-          /* ignore */
-        }
-
-        return reply.status(404).send({
-          error: "Not Found",
-          message: `Session with code "${code}" was not found or has expired.`,
-          code: "SESSION_NOT_FOUND",
+    // Session Management Endpoints
+    app.post("/api/sessions", async (request, reply) => {
+      const parseResult = CreateSessionInputSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({
+          error: "Bad Request",
+          message: "Invalid session input",
+          details: parseResult.error.format(),
         });
       }
 
+      const { toolId } = parseResult.data;
+      if (!registry.has(toolId)) {
+        return reply.status(400).send({
+          error: "Bad Request",
+          message: `Cannot create session: tool "${toolId}" is not registered in the catalog.`,
+          code: "UNREGISTERED_TOOL",
+        });
+      }
+
+      const session = await sessionService.createSession(parseResult.data);
+      return reply.status(201).send(session);
+    });
+
+    // Cloudflare Tunnel & Endpoint Status (with live Quick Tunnel auto-discovery)
+    const discoverQuickTunnel = async (resolver: PublicUrlResolver) => {
+      const mode = resolver.getMode();
+      if (mode !== "quick" && mode !== "auto") return;
+      const metricsBase = (
+        process.env.TUNNEL_METRICS_URL || "http://tunnel:2000"
+      ).replace(/\/+$/, "");
+      for (const url of [
+        `${metricsBase}/quicktunnel`,
+        "http://127.0.0.1:2000/quicktunnel",
+      ]) {
+        try {
+          const res = await fetch(url, { signal: AbortSignal.timeout(1200) });
+          if (!res.ok) continue;
+          const data = (await res.json()) as { hostname?: string };
+          if (
+            typeof data?.hostname === "string" &&
+            /^[a-z0-9-]+\.trycloudflare\.com$/i.test(data.hostname.trim())
+          ) {
+            resolver.setDiscoveredTunnelUrl(`https://${data.hostname.trim()}`);
+            return;
+          }
+        } catch {
+          /* try next candidate */
+        }
+      }
+    };
+
+    app.get("/api/tunnel", async () => {
+      const resolver = options.publicUrlResolver ?? new PublicUrlResolver();
+      let info = resolver.getEndpointInfo("AAAAAA");
+      if (!info.url && (info.mode === "quick" || info.mode === "auto")) {
+        await discoverQuickTunnel(resolver);
+        info = resolver.getEndpointInfo("AAAAAA");
+      }
       return {
-        id: session.id,
-        publicCode: session.publicCode,
-        toolId: session.toolId,
-        status: session.status,
-        createdAt: session.createdAt,
+        enabled: info.mode !== "off",
+        mode: info.mode,
+        isPublic: info.isPublic,
+        isLan: info.isLan,
+        tunnelUrl: info.url ? info.url.replace(/\/session\/AAAAAA$/, "") : null,
+        message: info.message,
       };
-    },
-  );
+    });
+
+    app.get<{ Params: { code: string } }>(
+      "/api/sessions/:code",
+      async (request, reply) => {
+        const parsed = SessionSchema.shape.publicCode.safeParse(
+          request.params.code.trim().toUpperCase(),
+        );
+        if (!parsed.success)
+          return reply.code(400).send({ message: "Código de sessão inválido" });
+        const code = parsed.data;
+        const session = await sessionService.getSessionByPublicCode(code);
+
+        // If not in sessionService, check raffleService or presentationService
+        if (!session) {
+          try {
+            const rSnap = await raffleService.publicState(code);
+            if (rSnap && rSnap.code) {
+              return {
+                id: rSnap.id || code,
+                publicCode: code,
+                toolId: "live-raffle",
+                status: rSnap.state === "completed" ? "completed" : "active",
+                createdAt: new Date().toISOString(),
+              };
+            }
+          } catch {
+            /* ignore */
+          }
+
+          try {
+            const pSnap = await presentationService.publicState(code);
+            if (pSnap && pSnap.code) {
+              return {
+                id: code,
+                publicCode: code,
+                toolId: "live-presentations",
+                status: "active",
+                createdAt: new Date().toISOString(),
+              };
+            }
+          } catch {
+            /* ignore */
+          }
+
+          return reply.status(404).send({
+            error: "Not Found",
+            message: `Session with code "${code}" was not found or has expired.`,
+            code: "SESSION_NOT_FOUND",
+          });
+        }
+
+        return {
+          id: session.id,
+          publicCode: session.publicCode,
+          toolId: session.toolId,
+          status: session.status,
+          createdAt: session.createdAt,
+        };
+      },
+    );
+  });
 
   return app;
 }

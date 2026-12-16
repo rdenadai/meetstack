@@ -5,6 +5,7 @@ import { QuizBuilder } from "./QuizBuilder.js";
 import { QuizSessionLobby } from "./QuizSessionLobby.js";
 import { QuizControlRoom } from "./QuizControlRoom.js";
 import { QuizResultsView } from "./QuizResultsView.js";
+import { EngagementAccess } from "./EngagementAccess.js";
 
 type QuizShellView =
   | { name: "dashboard" }
@@ -14,6 +15,14 @@ type QuizShellView =
   | { name: "results"; sessionId: string; hostToken?: string };
 
 export function QuizShell() {
+  return (
+    <EngagementAccess permission="quiz.manage">
+      <QuizShellContent />
+    </EngagementAccess>
+  );
+}
+
+function QuizShellContent() {
   const [view, setView] = useState<QuizShellView>({ name: "dashboard" });
   const [error, setError] = useState<string | null>(null);
 

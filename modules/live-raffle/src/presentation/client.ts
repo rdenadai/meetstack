@@ -1,3 +1,4 @@
+import { studioFetch } from "@meetstack/ui";
 import { io, type Socket } from "socket.io-client";
 import type {
   RaffleCreateInput,
@@ -70,7 +71,7 @@ export interface RaffleSocketCallbacks {
 
 export const raffleApi = {
   async createSession(input: RaffleCreateInput): Promise<CreateSessionResult> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/sessions`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/raffle/sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -83,15 +84,23 @@ export const raffleApi = {
   },
 
   async getPublicState(code: string): Promise<RafflePublicSnapshot> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/public`);
+    const res = await studioFetch(`${getBaseUrl()}/api/raffle/${code}/public`);
     if (!res.ok) {
       throw new Error(`Sessão não encontrada (${res.status})`);
     }
     return res.json();
   },
 
-  async getHistory(code: string): Promise<{ rounds: RaffleHistoryRound[] }> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/history`);
+  async getHistory(
+    code: string,
+    hostToken: string,
+  ): Promise<{ rounds: RaffleHistoryRound[] }> {
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/raffle/${code}/history`,
+      {
+        headers: { Authorization: `Bearer ${hostToken}` },
+      },
+    );
     if (!res.ok) {
       throw new Error(`Falha ao obter histórico (${res.status})`);
     }
@@ -102,7 +111,7 @@ export const raffleApi = {
     code: string,
     participantId: string,
   ): Promise<ParticipantOutcome> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/raffle/${code}/result?participantId=${encodeURIComponent(participantId)}`,
     );
     if (!res.ok) {
@@ -115,11 +124,14 @@ export const raffleApi = {
     code: string,
     data: { name: string; phone?: string },
   ): Promise<ParticipantResult> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/participants`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/raffle/${code}/participants`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      },
+    );
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.message || `Falha ao inscrever (${res.status})`);
@@ -132,14 +144,17 @@ export const raffleApi = {
     hostToken: string,
     state: "open" | "closed",
   ): Promise<RafflePublicSnapshot> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/registration`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${hostToken}`,
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/raffle/${code}/registration`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${hostToken}`,
+        },
+        body: JSON.stringify({ state }),
       },
-      body: JSON.stringify({ state }),
-    });
+    );
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(
@@ -155,7 +170,7 @@ export const raffleApi = {
     roundNumber: number,
     count: number,
   ): Promise<DrawResult> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/draw`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/raffle/${code}/draw`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -175,7 +190,7 @@ export const raffleApi = {
     hostToken: string,
     roundNumber: number,
   ): Promise<RevealResult> {
-    const res = await fetch(`${getBaseUrl()}/api/raffle/${code}/reveal`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/raffle/${code}/reveal`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

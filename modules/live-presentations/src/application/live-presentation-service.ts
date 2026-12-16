@@ -386,6 +386,22 @@ export class LivePresentationService {
     if (!record.state.isPresenting || record.session.status === "finished") {
       throw new PresentationNotFoundError("Sessão encerrada");
     }
+    const maxVisibleIndex = Math.max(0, record.state.currentSlideIndex);
+    return {
+      ...record.deck,
+      slides: record.deck.slides
+        .slice(0, maxVisibleIndex + 1)
+        .map(({ notes: _notes, ...slide }) => slide),
+      links: record.deck.links.filter((link) => link.released),
+    };
+  }
+
+  async stageDeck(code: string, token?: string) {
+    const record = await this.stored(code);
+    this.verify(record.hostTokenHash, token);
+    if (!record.state.isPresenting || record.session.status === "finished") {
+      throw new PresentationNotFoundError("Sessão encerrada");
+    }
     return {
       ...record.deck,
       slides: record.deck.slides.map(({ notes: _notes, ...slide }) => slide),

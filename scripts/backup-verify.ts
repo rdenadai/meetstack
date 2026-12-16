@@ -3,171 +3,92 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import cp from "node:child_process";
-
-function computeSha256(filePath: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash("sha256");
-    const stream = fs.createReadStream(filePath);
-    stream.on("data", (chunk) => hash.update(chunk));
-    stream.on("end", () => resolve(hash.digest("hex")));
-    stream.on("error", reject);
+import { createRequire } from "node:module";
+const req = createRequire(
+  path.resolve(process.cwd(), "packages/core/src/index.js"),
+);
+const { S3Client, HeadObjectCommand, GetObjectCommand } =
+  req("@aws-sdk/client-s3");
+const e = process.env;
+const root = path.resolve(
+  e.BACKUP_BUNDLE ?? e.BACKUP_DIR ?? path.join(process.cwd(), "backups"),
+);
+const container =
+  e.POSTGRES_CONTAINER ?? `${e.COMPOSE_PROJECT ?? "meetstack-r4-src"}-postgres`;
+const hash = (f: string) =>
+  new Promise<string>((resolve, reject) => {
+    const h = crypto.createHash("sha256");
+    const s = fs.createReadStream(f);
+    s.on("data", (x) => h.update(x));
+    s.on("error", reject);
+    s.on("end", () => resolve(h.digest("hex")));
   });
-}
-
 async function main() {
-  const rootDir = path.resolve(process.cwd());
-  const backupDir = process.env.BACKUP_DIR
-    ? path.resolve(process.env.BACKUP_DIR)
-    : path.join(rootDir, "backups");
-  const manifestDir = path.join(backupDir, "manifests");
-
-  console.log(
-    "==============================================================================",
+  if (!fs.existsSync(path.join(root, "manifest.json")))
+    throw new Error("manifest.json missing");
+  const m = JSON.parse(
+    fs.readFileSync(path.join(root, "manifest.json"), "utf8"),
   );
-  console.log(
-    "             MeetStack Event OS — Backup Integrity Verification               ",
+  if (typeof m.formatVersion !== "string" || !m.formatVersion.startsWith("2."))
+    throw new Error("incompatible formatVersion");
+  const lines = fs
+    .readFileSync(path.join(root, "checksums.sha256"), "utf8")
+    .trim()
+    .split("\n");
+  for (const line of lines) {
+    const [expected, rel] = line.split(/\s{2,}/);
+    const f = path.join(root, rel);
+    if (!fs.existsSync(f)) throw new Error(`missing bundle file: ${rel}`);
+    if ((await hash(f)) !== expected)
+      throw new Error(`checksum mismatch: ${rel}`);
+  }
+  const dump = path.join(root, "database/meetstack.dump");
+  cp.execFileSync("docker", ["exec", "-i", container, "pg_restore", "--list"], {
+    input: fs.readFileSync(dump),
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const index = JSON.parse(
+    fs.readFileSync(path.join(root, "objects/index.json"), "utf8"),
   );
-  console.log(
-    "==============================================================================\n",
-  );
-
-  if (!fs.existsSync(manifestDir)) {
-    throw new Error(
-      `Manifest directory not found at ${manifestDir}. Run 'make backup' first.`,
-    );
-  }
-
-  const manifestFiles = fs
-    .readdirSync(manifestDir)
-    .filter((f) => f.endsWith(".json"));
-  if (manifestFiles.length === 0) {
-    throw new Error(
-      `No backup manifests found in ${manifestDir}. Run 'make backup' first.`,
-    );
-  }
-
-  // Pick latest manifest
-  manifestFiles.sort().reverse();
-  const latestManifestFile = manifestFiles[0];
-  const manifestPath = path.join(manifestDir, latestManifestFile);
-  console.log(`Verifying manifest: ${path.relative(rootDir, manifestPath)}`);
-
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-  console.log(`Backup ID:          ${manifest.backupId}`);
-  console.log(`Created At:         ${manifest.timestamp}\n`);
-
-  // 1. Verify PostgreSQL Dump
-  console.log("1. Verifying PostgreSQL Dump...");
-  const dbRelFile = manifest.database?.file;
-  if (!dbRelFile) {
-    throw new Error("Manifest is missing database file reference.");
-  }
-  const dbFilePath = path.join(backupDir, dbRelFile);
-  if (!fs.existsSync(dbFilePath)) {
-    throw new Error(`Database dump file not found on disk: ${dbFilePath}`);
-  }
-
-  const computedDbSha256 = await computeSha256(dbFilePath);
-  if (computedDbSha256 !== manifest.database.sha256) {
-    throw new Error(
-      `PostgreSQL dump checksum mismatch!\nExpected: ${manifest.database.sha256}\nComputed: ${computedDbSha256}`,
-    );
-  }
-  console.log(`   ✓ SHA-256 match: ${computedDbSha256}`);
-
-  // Test pg_restore TOC verification
-  try {
-    const tocOutput = cp
-      .execSync(
-        `docker exec -i meetstack-postgres pg_restore --list < "${dbFilePath}"`,
-        { stdio: ["pipe", "pipe", "pipe"] },
+  if (e.VERIFY_LIVE_OBJECTS !== "0") {
+    const s3 = new S3Client({
+      endpoint: e.S3_ENDPOINT ?? "http://127.0.0.1:59010",
+      region: e.S3_REGION ?? "us-east-1",
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: e.S3_ACCESS_KEY_ID ?? "r4_src_access",
+        secretAccessKey: e.S3_SECRET_ACCESS_KEY ?? "r4_src_secret",
+      },
+    });
+    for (const o of index.objects ?? []) {
+      await s3.send(
+        new HeadObjectCommand({
+          Bucket: e.S3_BUCKET ?? "r4-src-bucket",
+          Key: o.key,
+        }),
+      );
+      const g = await s3.send(
+        new GetObjectCommand({
+          Bucket: e.S3_BUCKET ?? "r4-src-bucket",
+          Key: o.key,
+        }),
+      );
+      const chunks: Buffer[] = [];
+      for await (const c of g.Body as any) chunks.push(Buffer.from(c));
+      if (
+        crypto
+          .createHash("sha256")
+          .update(Buffer.concat(chunks))
+          .digest("hex") !== o.sha256
       )
-      .toString();
-    const tocEntries = tocOutput
-      .split("\n")
-      .filter((l) => l.trim() && !l.startsWith(";"));
-    console.log(
-      `   ✓ pg_restore TOC valid (${tocEntries.length} entries parsed).`,
-    );
-  } catch (err: any) {
-    throw new Error(
-      `pg_restore TOC inspection failed: ${err.stderr?.toString() || err.message}`,
-    );
+        throw new Error(`object checksum mismatch: ${o.key}`);
+    }
   }
-
-  // 2. Verify Storage Archive (if storage was enabled)
-  if (manifest.storage && manifest.storage.mode !== "off") {
-    console.log("\n2. Verifying Object Storage Archive...");
-    const storageRelFile = manifest.storage.file;
-    if (!storageRelFile) {
-      throw new Error(
-        "Manifest indicates storage was archived but no file is listed.",
-      );
-    }
-    const storageFilePath = path.join(backupDir, storageRelFile);
-    if (!fs.existsSync(storageFilePath)) {
-      throw new Error(
-        `Storage archive file not found on disk: ${storageFilePath}`,
-      );
-    }
-
-    const computedStorageSha256 = await computeSha256(storageFilePath);
-    if (computedStorageSha256 !== manifest.storage.sha256) {
-      throw new Error(
-        `Storage archive checksum mismatch!\nExpected: ${manifest.storage.sha256}\nComputed: ${computedStorageSha256}`,
-      );
-    }
-    console.log(`   ✓ Archive SHA-256 match: ${computedStorageSha256}`);
-
-    // Extract archive to temp folder and verify individual file checksums
-    const tempExtractDir = path.join(backupDir, `verify_tmp_${Date.now()}`);
-    fs.mkdirSync(tempExtractDir, { recursive: true });
-
-    try {
-      cp.execSync(`tar -xzf "${storageFilePath}" -C "${tempExtractDir}"`, {
-        stdio: "pipe",
-      });
-      const objects: Array<{ key: string; sizeBytes: number; sha256: string }> =
-        manifest.storage.objects || [];
-      console.log(
-        `   Verifying ${objects.length} contained object checksum(s)...`,
-      );
-
-      for (const obj of objects) {
-        const extractedObjPath = path.join(tempExtractDir, obj.key);
-        if (!fs.existsSync(extractedObjPath)) {
-          throw new Error(
-            `Object '${obj.key}' listed in manifest was missing in extracted tarball!`,
-          );
-        }
-        const objSha = await computeSha256(extractedObjPath);
-        if (objSha !== obj.sha256) {
-          throw new Error(
-            `Object '${obj.key}' checksum mismatch!\nExpected: ${obj.sha256}\nGot: ${objSha}`,
-          );
-        }
-        console.log(`     ✓ [${obj.key}] checksum verified.`);
-      }
-      console.log(`   ✓ All ${objects.length} objects verified successfully.`);
-    } finally {
-      fs.rmSync(tempExtractDir, { recursive: true, force: true });
-    }
-  } else {
-    console.log("\n2. Storage backup was off. Skipped.");
-  }
-
-  console.log(
-    "\n==============================================================================",
-  );
-  console.log(
-    "✓ Backup integrity verification PASSED! All checksums and TOC valid.",
-  );
-  console.log(
-    "==============================================================================",
-  );
+  console.log(`verified ${m.backupId}`);
 }
-
-main().catch((err) => {
-  console.error("\n❌ Backup verification failed:", err);
+main().catch((x) => {
+  console.error(
+    `Backup verification failed: ${x instanceof Error ? x.message : x}`,
+  );
   process.exit(1);
 });

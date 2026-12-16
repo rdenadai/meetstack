@@ -75,8 +75,6 @@ export function QuizSessionLobby({
 
   const publicOrigin = usePublicOrigin();
 
-  const joinOrigin = publicOrigin ? `${publicOrigin}/interactions` : "";
-
   const joinUrl =
     state && publicOrigin
       ? `${publicOrigin}/interactions/session/${state.joinCode}`
@@ -348,7 +346,7 @@ export function QuizSessionLobby({
 
           <SessionQRCode
             sessionCode={state.joinCode}
-            customUrl={joinOrigin}
+            customUrl={joinUrl}
             size="md"
             showCode={false}
             showCopy={false}

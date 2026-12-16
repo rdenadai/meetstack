@@ -1,3 +1,20 @@
+---
+id: live-presentations
+title: Apresentações ao vivo
+description: Decks em tempo real com palco, controle remoto e plateia.
+category: live-engagement
+order: 1
+locale: pt-BR
+slug: live-presentations
+keywords: apresentações, palco, remoto, plateia, PDF, PPTX, Slidev, perguntas, enquetes
+audience: organizadores e palestrantes
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/pt-BR/live-presentations.md
+visibility: public
+---
+
 # Apresentações ao vivo
 
 **Status:** Disponível

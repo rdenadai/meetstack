@@ -1,7 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Check, Globe } from "lucide-react";
-import { LANGUAGE_OPTIONS, type SupportedLanguage } from "../i18n/index.js";
+import {
+  LANGUAGE_OPTIONS,
+  setLanguage,
+  type SupportedLanguage,
+} from "../i18n/index.js";
 import { useUserPreferences } from "../context/UserPreferencesContext.js";
 
 interface LanguageSelectorProps {
@@ -20,7 +24,7 @@ export function LanguageSelector({
   disabled = false,
 }: LanguageSelectorProps = {}) {
   const { i18n, t } = useTranslation("common");
-  const { preferences, updatePreferences } = useUserPreferences();
+  const { preferences, updatePreferences, scoped } = useUserPreferences();
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,11 +70,17 @@ export function LanguageSelector({
     };
   }, []);
 
-  const handleSelect = (code: SupportedLanguage) => {
+  const handleSelect = async (code: SupportedLanguage) => {
+    if (!scoped) {
+      await setLanguage(code);
+    }
     if (onChange) {
       onChange(code);
     } else {
-      void updatePreferences({ language: code });
+      await updatePreferences({ language: code });
+    }
+    if (!scoped) {
+      localStorage.setItem("meetstack_language", code);
     }
     setIsOpen(false);
   };
@@ -146,7 +156,7 @@ export function LanguageSelector({
                   aria-selected={isSelected}
                   tabIndex={index === activeIndex ? 0 : -1}
                   data-testid={`${testIdPrefix}-${opt.code}`}
-                  onClick={() => handleSelect(opt.code)}
+                  onClick={() => void handleSelect(opt.code)}
                   className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded-lg transition-colors text-left ${
                     isSelected
                       ? "bg-primary/10 text-primary font-semibold"

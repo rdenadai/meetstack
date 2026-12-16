@@ -1,0 +1,55 @@
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+      - internal
+  categories:
+    - title: Breaking Changes
+      labels:
+        - breaking-change
+        - breaking
+    - title: Features
+      labels:
+        - feature
+        - features
+        - enhancement
+    - title: UI and Experience
+      labels:
+        - ui
+        - ux
+        - accessibility
+        - design
+    - title: Fixes
+      labels:
+        - bug
+        - bugfix
+        - fix
+    - title: Security
+      labels:
+        - security
+    - title: Infrastructure
+      labels:
+        - infrastructure
+        - docker
+        - ci
+        - deployment
+    - title: Performance
+      labels:
+        - performance
+        - perf
+    - title: Migrations
+      labels:
+        - migration
+        - migrations
+    - title: Deprecations
+      labels:
+        - deprecation
+        - deprecations
+    - title: Documentation
+      labels:
+        - documentation
+        - docs
+    - title: Dependencies
+      labels:
+        - dependencies
+        - deps

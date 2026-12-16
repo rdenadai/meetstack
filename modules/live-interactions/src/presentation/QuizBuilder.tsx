@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -342,6 +343,7 @@ export function QuizBuilder({
   onBack,
   onStartSession,
 }: QuizBuilderProps) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["quiz", "common"]);
   const [quiz, setQuiz] = useState<QuizDefinition | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -895,14 +897,16 @@ export function QuizBuilder({
             <span>{t("quiz:actions.publish", "Publicar")}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleStartSessionClick}
-            className="quiz-pressable inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>{t("quiz:actions.startSession", "Iniciar sessão")}</span>
-          </button>
+          {can("quiz.operate") && (
+            <button
+              type="button"
+              onClick={handleStartSessionClick}
+              className="quiz-pressable inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>{t("quiz:actions.startSession", "Iniciar sessão")}</span>
+            </button>
+          )}
         </div>
       </header>
 

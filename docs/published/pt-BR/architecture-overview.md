@@ -1,22 +1,40 @@
+---
+id: architecture-overview
+title: Arquitetura
+description: Monorepo modular, contratos tipados, realtime via Socket.IO e adaptadores híbridos de persistência
+category: infrastructure
+order: 1
+locale: pt-BR
+slug: architecture-overview
+keywords:
+  ["arquitetura", "monorepo", "contratos", "realtime", "socketio", "core"]
+audience: developer, operator
+maturity: stable
+since: 0.2.0
+lastUpdated: 2026-12-16
+sourcePath: docs/published/pt-BR/architecture-overview.md
+visibility: public
+---
+
 # Arquitetura
 
 O MeetStack é um monorepo modular onde o frontend React consome contratos tipados e se comunica com a API Fastify via REST e Socket.IO.
 
 ## Componentes do Sistema
 
-| Componente                | Responsabilidade                                                                  | Onde fica no repositório     |
-| :------------------------ | :-------------------------------------------------------------------------------- | :--------------------------- |
-| **Interface Web**         | Painel, Telão, Controle Remoto, Plateia, Settings 2.0, Documentação e i18n        | `apps/web`                   |
-| **API & Tempo Real**      | Rotas REST, autenticação de sessão/admin, feature guards e gateway Socket.IO      | `apps/api`                   |
-| **Apresentações ao vivo** | Motor de slides (Nativo/Slidev/PDF/PPTX), Q&A, enquetes, reações e links          | `modules/live-presentations` |
-| **Sorteios ao vivo**      | Motor de sorteio CSPRNG com embaralhamento Fisher-Yates e revelação diferida      | `modules/live-raffle`        |
-| **Interações ao vivo**    | Live Quiz (cronômetro autoritativo, pódio 3D) e Word Cloud (4 visualizações)      | `modules/live-interactions`  |
-| **Mascot Racer**          | Corridas gamificadas em Three.js com definição autoritativa de ganhadores         | `modules/mascot-racer`       |
-| **CRM de Eventos (Beta)** | Contatos, organizações, patrocínios e atividades (desativado por padrão)          | `modules/crm`                |
-| **Core**                  | Registro de módulos, sessões, Drizzle/Postgres, Redis, storage S3 e Feature Flags | `packages/core`              |
-| **Contratos**             | Schemas Zod compartilhados entre frontend e backend                               | `packages/contracts`         |
-| **UI Compartilhada**      | Componentes base, QR Code, cascas de engajamento e renderizador Markdown          | `packages/ui`                |
-| **Cliente Realtime**      | Abstração de conexão e eventos Socket.IO                                          | `packages/realtime`          |
+| Componente                | Responsabilidade                                                                                       | Onde fica no repositório     |
+| :------------------------ | :----------------------------------------------------------------------------------------------------- | :--------------------------- |
+| **Interface Web**         | Workspace, Telão, Controle Remoto, Plateia, Admin Center, Documentation Portal, Settings e i18n        | `apps/web`                   |
+| **API & Tempo Real**      | Rotas REST, autenticação de sessão/admin, guards de RBAC/feature e gateway Socket.IO                   | `apps/api`                   |
+| **Apresentações ao vivo** | Motor de slides (Nativo/Slidev/PDF/PPTX), Q&A, enquetes, reações e links                               | `modules/live-presentations` |
+| **Sorteios ao vivo**      | Motor de sorteio CSPRNG com embaralhamento Fisher-Yates e revelação diferida                           | `modules/live-raffle`        |
+| **Interações ao vivo**    | Live Quiz (cronômetro autoritativo, pódio 3D) e Word Cloud (6 visualizações)                           | `modules/live-interactions`  |
+| **Mascot Racer**          | Corridas gamificadas em Three.js com definição autoritativa de ganhadores                              | `modules/mascot-racer`       |
+| **CRM de Eventos (Beta)** | Contatos, organizações, patrocínios, atividades e entregas (desativado por padrão)                     | `modules/crm`                |
+| **Core**                  | Registro de módulos, IAM/RBAC, Settings Registry, Feature Flags, Drizzle/Postgres, Redis, S3 e sessões | `packages/core`              |
+| **Contratos**             | Schemas Zod compartilhados entre frontend e backend                                                    | `packages/contracts`         |
+| **UI Compartilhada**      | Componentes base, QR Code, cascas de engajamento e renderizador Markdown                               | `packages/ui`                |
+| **Cliente Realtime**      | Abstração de conexão e eventos Socket.IO                                                               | `packages/realtime`          |
 
 ## 1. Componentes do Sistema
 
@@ -28,13 +46,14 @@ flowchart LR
   API --> Raffle["modules/live-raffle"]
   API --> Inter["modules/live-interactions"]
   API --> Racer["modules/mascot-racer"]
+  API --> CRM["modules/crm (Beta)"]
   API --> Core["packages/core"]
   Core --> PG[(PostgreSQL 16)]
   Core --> Redis[(Redis 7)]
   Core --> S3[(RustFS S3)]
 ```
 
-O `apps/web` centraliza as visualizações de organizador, apresentador, telão e plateia, servidas pelo Nginx com proxy reverso para `/api` e `/socket.io` no `apps/api`. Os módulos de domínio (`live-presentations`, `live-raffle`, `live-interactions`, `mascot-racer` e `crm` em beta) mantêm isolamento horizontal e compartilham contratos tipados via `packages/contracts` e serviços centrais via `packages/core`.
+O `apps/web` centraliza workspace, organizador, apresentador, telão, plateia, administração e documentação, servidos pelo Nginx com proxy reverso para `/api` e `/socket.io` no `apps/api`. Os módulos de domínio mantêm isolamento horizontal e compartilham contratos tipados via `packages/contracts` e serviços centrais via `packages/core`. Sessões IAM, RBAC dinâmico, stores JSON dinâmicos de configuração e validação de ambiente são aplicados pela API.
 
 ## 2. Sincronização da Apresentação ao Vivo
 

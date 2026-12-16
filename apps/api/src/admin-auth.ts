@@ -12,64 +12,60 @@ function readHeader(
     : undefined;
 }
 
-function hasValidAdminToken(request: FastifyRequest): boolean {
-  const configured = process.env.MEETSTACK_ADMIN_TOKEN?.trim();
-  if (!configured) return false;
-  const authorization = readHeader(request.headers, "authorization");
-  if (!authorization?.startsWith("Bearer ")) return false;
-  const supplied = Buffer.from(authorization.slice(7).trim());
-  const expected = Buffer.from(configured);
-  return (
-    supplied.length === expected.length && timingSafeEqual(supplied, expected)
-  );
-}
-
+/**
+ * Administrative session guard backed strictly by server-verified IAM sessions
+ * (populated by registerAuthSessionHook) + CSRF on mutating requests.
+ * Legacy static MEETSTACK_ADMIN_TOKEN authentication has been permanently removed
+ * in Phase 1B.3 (closing F-011).
+ */
 export function requireAdmin(
   request: FastifyRequest,
   reply: FastifyReply,
 ): boolean {
-  const configuredToken = process.env.MEETSTACK_ADMIN_TOKEN?.trim();
-  if (!configuredToken) {
-    request.log.warn(
-      {
-        requestId: request.id,
-        method: request.method,
-        endpoint: request.routeOptions.url,
-        workspaceId: readHeader(request.headers, "x-workspace-id") ?? "default",
-        policy: "administrative-bearer-token",
-        requiredPermission: "system:admin",
-        authorizationResult: "denied",
-        reason: "admin_token_not_configured",
-      },
-      "Administrative authorization denied",
-    );
-    void reply.header("WWW-Authenticate", "Bearer").code(401).send({
-      error: "Valid admin bearer token required",
-      code: "ADMIN_REQUIRED",
+  if (!request.auth) {
+    void reply.code(401).send({
+      error: "Autenticação administrativa necessária.",
+      code: "UNAUTHORIZED",
       requestId: request.id,
     });
     return false;
   }
-  if (!hasValidAdminToken(request)) {
-    request.log.warn(
-      {
-        requestId: request.id,
-        method: request.method,
-        endpoint: request.routeOptions.url,
-        workspaceId: readHeader(request.headers, "x-workspace-id") ?? "default",
-        policy: "administrative-bearer-token",
-        requiredPermission: "system:admin",
-        authorizationResult: "denied",
-        reason: "missing_or_invalid_admin_token",
-      },
-      "Administrative authorization denied",
-    );
-    void reply.header("WWW-Authenticate", "Bearer").code(401).send({
-      error: "Valid admin bearer token required",
-      code: "ADMIN_REQUIRED",
+
+  if (request.auth.mustChangePassword) {
+    void reply.code(403).send({
+      error: "Alteração obrigatória de senha pendente.",
+      code: "PASSWORD_CHANGE_REQUIRED",
       requestId: request.id,
     });
     return false;
   }
+
+  if (request.auth.role !== "admin") {
+    void reply.code(403).send({
+      error: "Permissão administrativa insuficiente.",
+      code: "PERMISSION_DENIED",
+      requestId: request.id,
+    });
+    return false;
+  }
+
+  const method = request.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const supplied = readHeader(request.headers, "x-csrf-token");
+    const expected = request.auth.csrfSecret;
+    if (
+      !supplied ||
+      supplied.length !== expected.length ||
+      !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
+    ) {
+      void reply.code(403).send({
+        error: "Token CSRF inválido ou ausente.",
+        code: "CSRF_TOKEN_INVALID",
+        requestId: request.id,
+      });
+      return false;
+    }
+  }
+
   return true;
 }

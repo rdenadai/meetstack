@@ -1,3 +1,4 @@
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import { PublicUrlResolver } from "@meetstack/core/server";
@@ -23,6 +24,23 @@ async function setup(resolver = new PublicUrlResolver()) {
   apps.push(app);
   const address = await app.listen({ port: 0, host: "127.0.0.1" });
   vi.stubGlobal("window", { location: { origin: address } });
+  const admin = await bootstrapAdminSession(app);
+  const originalFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    if (
+      url.origin !== address ||
+      !(
+        url.pathname.startsWith("/api/presentations/decks") ||
+        url.pathname === "/api/presentations/sessions"
+      )
+    )
+      return originalFetch(input, init);
+    const headers = new Headers(init?.headers);
+    for (const [key, value] of Object.entries(admin.headers))
+      headers.set(key, value);
+    return originalFetch(input, { ...init, headers });
+  });
   const created = await presentationApi.createDeck({
     title: "Isolated deck",
     author: "Host",
@@ -48,10 +66,11 @@ async function setup(resolver = new PublicUrlResolver()) {
     await app.inject({
       method: "POST",
       url: "/api/raffle/sessions",
+      headers: admin.headers,
       payload: { title: "Isolated raffle" },
     })
   ).json();
-  return { app, address, created, presentation, raffle, store };
+  return { app, address, created, presentation, raffle, store, admin };
 }
 function event(socket: Socket, name: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -65,9 +84,14 @@ function event(socket: Socket, name: string): Promise<unknown> {
     });
   });
 }
-function socketAt(address: string, auth: Record<string, unknown>) {
+function socketAt(
+  address: string,
+  auth: Record<string, unknown>,
+  cookie?: string,
+) {
   const socket = io(address, {
     auth,
+    extraHeaders: cookie ? { cookie } : undefined,
     autoConnect: false,
     reconnection: false,
     transports: ["websocket"],
@@ -77,6 +101,46 @@ function socketAt(address: string, auth: Record<string, unknown>) {
 }
 
 describe("session security and frontend integration", () => {
+  it.each([
+    ["presentations", "/presentations", "stage"],
+    ["draws", "", "screen"],
+  ] as const)(
+    "revokes delegated %s hosts without interrupting public sockets",
+    async (key, namespace, role) => {
+      const { app, address, presentation, raffle, admin } = await setup();
+      const { code, hostToken } = key === "draws" ? raffle : presentation;
+      const host = { code, hostToken, role: "host" };
+      const url = address + namespace;
+      app.featureAccess.updateConfiguration(key, { allowed: true });
+      const delegated = socketAt(url, host);
+      const screen = socketAt(url, { code, role });
+      for (const socket of [delegated, screen]) {
+        const connected = event(socket, "connect");
+        socket.connect();
+        await connected;
+      }
+
+      const revoked = event(delegated, "disconnect");
+      app.featureAccess.updateConfiguration(key, { allowed: false });
+      await revoked;
+      expect(screen.connected).toBe(true);
+      const rejected = event(delegated, "connect_error");
+      delegated.connect();
+      await rejected;
+      expect(delegated.connected).toBe(false);
+
+      const authenticated = socketAt(url, host, admin.cookie);
+      const connected = event(authenticated, "connect");
+      authenticated.connect();
+      await connected;
+      expect(authenticated.connected).toBe(true);
+      const freshScreen = socketAt(url, { code, role });
+      const publicConnection = event(freshScreen, "connect");
+      freshScreen.connect();
+      await publicConnection;
+    },
+  );
+
   it("checks canonical tool identity in in-memory repositories", async () => {
     const { app, presentation, raffle, store } = await setup();
     const presentationRecord = (await store.findByPublicCode(
@@ -150,6 +214,7 @@ describe("session security and frontend integration", () => {
       await unsafe.inject({
         method: "POST",
         url: "/api/raffle/sessions",
+        headers: (await bootstrapAdminSession(unsafe)).headers,
         payload: { title: "Unsafe config" },
       })
     ).json();

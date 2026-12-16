@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -126,6 +127,7 @@ export function WordCloudBuilder({
   onBack,
   onStartSession,
 }: WordCloudBuilderProps) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["wordCloud", "common"]);
   const [activity, setActivity] = useState<WordCloudActivity | null>(null);
   const [selectedQId, setSelectedQId] = useState<string | null>(null);
@@ -954,7 +956,9 @@ export function WordCloudBuilder({
             backLabel="Nuvens"
             onSave={() => void persist(activity)}
             onPublish={() => void handlePublish()}
-            onRunSession={() => void handleStart()}
+            onRunSession={
+              can("wordcloud.moderate") ? () => void handleStart() : undefined
+            }
             runSessionLabel="Iniciar sessão"
             extraActions={
               <Button

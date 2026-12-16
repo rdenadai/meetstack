@@ -14,3 +14,5 @@ export * from "./repositories/in-memory-presentation-repository.js";
 export * from "./features/index.js";
 export * from "./features/module-settings-service.js";
 export * from "./settings/index.js";
+export * from "./iam/index.js";
+export * from "./persistence/atomic-json-store.js";

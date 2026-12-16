@@ -1,158 +1,168 @@
 /// <reference types="vite/client" />
-
+import catalog from "./generated/docs-catalog.json" with { type: "json" };
+declare const __APP_VERSION__: string | undefined;
 export type DocCategory =
-  "overview" | "organizer-guide" | "technical-reference";
-
+  | "getting-started"
+  | "live-engagement"
+  | "administration"
+  | "event-management"
+  | "infrastructure"
+  | "developers"
+  | "whats-new";
+export type Locale = "pt-BR" | "en";
+export interface ReleaseMetadata {
+  version: string;
+  previousVersion: string | null;
+  releaseType: "stable" | "prerelease";
+  isPrerelease: boolean;
+  status: "published" | "candidate" | "prepared" | string;
+  date: string | null;
+  generatedAt: string | null;
+  sourceRevision: string | null;
+  compareUrl: string | null;
+  githubReleaseUrl: string | null;
+  availableLanguages: string[];
+  knownLimitations: string[];
+  translationPending: number;
+}
 export interface DocEntry {
   id: string;
+  slug: string;
   category: DocCategory;
-  repoPath: {
-    "pt-BR": string;
-    en: string;
-  };
-  title: {
-    "pt-BR": string;
-    en: string;
-  };
+  locale: Locale;
+  repoPath: string;
+  title: string;
+  description?: string;
+  order: number;
+  headings: { id: string; text: string; level: number }[];
+  maturity: string;
+  lastUpdated?: string;
+  sourcePath?: string;
+  release?: ReleaseMetadata;
 }
-
 const rawDocs = import.meta.glob("../../../../docs/published/**/*.md", {
   query: "?raw",
   import: "default",
-  eager: true,
-}) as Record<string, string>;
-
-export const DOC_CATEGORIES: Array<{
-  id: DocCategory;
-  label: { "pt-BR": string; en: string };
-}> = [
-  {
-    id: "organizer-guide",
-    label: { "pt-BR": "Guia do organizador", en: "Organizer Guide" },
-  },
-  {
-    id: "technical-reference",
-    label: { "pt-BR": "Referência técnica", en: "Technical Reference" },
-  },
-];
-
-export const PUBLISHED_DOCS: DocEntry[] = [
-  {
-    id: "overview",
-    category: "overview",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/overview.md",
-      en: "docs/published/en/overview.md",
-    },
-    title: {
-      "pt-BR": "Visão geral",
-      en: "Overview",
-    },
-  },
-  {
-    id: "live-presentations",
-    category: "organizer-guide",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/live-presentations.md",
-      en: "docs/published/en/live-presentations.md",
-    },
-    title: {
-      "pt-BR": "Apresentações ao vivo",
-      en: "Live Presentations",
-    },
-  },
-  {
-    id: "live-raffle",
-    category: "organizer-guide",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/live-raffle.md",
-      en: "docs/published/en/live-raffle.md",
-    },
-    title: {
-      "pt-BR": "Sorteios ao vivo",
-      en: "Live Raffle",
-    },
-  },
-  {
-    id: "live-interactions",
-    category: "organizer-guide",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/live-interactions.md",
-      en: "docs/published/en/live-interactions.md",
-    },
-    title: {
-      "pt-BR": "Live Quiz & Word Cloud",
-      en: "Live Quiz & Word Cloud",
-    },
-  },
-  {
-    id: "mascot-racer",
-    category: "organizer-guide",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/mascot-racer.md",
-      en: "docs/published/en/mascot-racer.md",
-    },
-    title: {
-      "pt-BR": "Mascot Racer",
-      en: "Mascot Racer",
-    },
-  },
-  {
-    id: "crm-guide",
-    category: "organizer-guide",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/crm-guide.md",
-      en: "docs/published/en/crm-guide.md",
-    },
-    title: {
-      "pt-BR": "CRM de Eventos",
-      en: "Event CRM",
-    },
-  },
-  {
-    id: "architecture-overview",
-    category: "technical-reference",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/architecture-overview.md",
-      en: "docs/published/en/architecture-overview.md",
-    },
-    title: {
-      "pt-BR": "Arquitetura",
-      en: "Architecture",
-    },
-  },
-  {
-    id: "infrastructure-dr",
-    category: "technical-reference",
-    repoPath: {
-      "pt-BR": "docs/published/pt-BR/infrastructure-dr.md",
-      en: "docs/published/en/infrastructure-dr.md",
-    },
-    title: {
-      "pt-BR": "Infraestrutura e recuperação",
-      en: "Infrastructure & Recovery",
-    },
-  },
-];
-
-export function getDocContent(
+  eager: false,
+}) as Record<string, () => Promise<{ default: string } | string>>;
+const redirects: Record<string, string> = {
+  "live-interactions": "live-quiz",
+  "infrastructure-dr": "persistence-backup-recovery",
+};
+export const APP_VERSION =
+  typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.2.0";
+export const DOC_CATEGORIES = [
+  "getting-started",
+  "live-engagement",
+  "administration",
+  "event-management",
+  "infrastructure",
+  "developers",
+  "whats-new",
+].map((id) => ({ id: id as DocCategory, label: { "pt-BR": id, en: id } }));
+const entries = catalog as Array<Record<string, any>>;
+export const PUBLISHED_DOCS: DocEntry[] = entries
+  .filter((x) => x.visibility !== "private")
+  .map((x) => ({
+    id: x.id,
+    slug: x.slug || x.id,
+    category: x.category || "live-engagement",
+    locale: x.locale || "en",
+    repoPath: x.sourcePath || "",
+    title: x.title || x.id,
+    description: x.description,
+    order: Number(x.order || 99),
+    headings: x.headings || [],
+    maturity: x.maturity || "available",
+    lastUpdated: x.lastUpdated,
+    sourcePath: x.sourcePath,
+    release: x.release,
+  }));
+export function resolveDocSlug(slug: string) {
+  return redirects[slug] || slug;
+}
+function compareReleaseVersions(a: string, b: string): number {
+  const parse = (value: string) => {
+    const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(value);
+    if (!match) return null;
+    return {
+      numbers: [Number(match[1]), Number(match[2]), Number(match[3])],
+      prerelease: match[4] ? match[4].split(".") : [],
+    };
+  };
+  const left = parse(a);
+  const right = parse(b);
+  if (!left || !right) return a.localeCompare(b, "en");
+  for (let index = 0; index < 3; index += 1) {
+    if (left.numbers[index] !== right.numbers[index]) {
+      return left.numbers[index]! > right.numbers[index]! ? 1 : -1;
+    }
+  }
+  if (!left.prerelease.length && !right.prerelease.length) return 0;
+  if (!left.prerelease.length) return 1;
+  if (!right.prerelease.length) return -1;
+  const max = Math.max(left.prerelease.length, right.prerelease.length);
+  for (let index = 0; index < max; index += 1) {
+    const l = left.prerelease[index];
+    const r = right.prerelease[index];
+    if (l === undefined) return -1;
+    if (r === undefined) return 1;
+    if (l === r) continue;
+    const ln = /^\d+$/.test(l);
+    const rn = /^\d+$/.test(r);
+    if (ln && rn) return Number(l) > Number(r) ? 1 : -1;
+    if (ln) return -1;
+    if (rn) return 1;
+    return l > r ? 1 : -1;
+  }
+  return 0;
+}
+export function getReleaseDocs(locale: string): DocEntry[] {
+  const lang: Locale = locale.startsWith("en") ? "en" : "pt-BR";
+  return PUBLISHED_DOCS.filter(
+    (doc) => doc.locale === lang && doc.category === "whats-new" && doc.release,
+  ).sort((a, b) => {
+    const versionCompare = compareReleaseVersions(
+      b.release?.version || "",
+      a.release?.version || "",
+    );
+    if (versionCompare !== 0) return versionCompare;
+    return (a.order || 99) - (b.order || 99);
+  });
+}
+export function getLatestReleaseDoc(locale: string): DocEntry | null {
+  return getReleaseDocs(locale)[0] || null;
+}
+export function getDocsForLocale(locale: string) {
+  const lang: Locale = locale.startsWith("en") ? "en" : "pt-BR";
+  return PUBLISHED_DOCS.filter((d) => d.locale === lang || !d.locale).sort(
+    (a, b) => (a.order || 99) - (b.order || 99),
+  );
+}
+export async function getDocContent(
   docId: string,
   lang: string,
-): { content: string; actualLang: "pt-BR" | "en"; isFallback: boolean } {
-  const normalizedLang: "pt-BR" | "en" = lang.startsWith("en") ? "en" : "pt-BR";
-  const primaryKey = `../../../../docs/published/${normalizedLang}/${docId}.md`;
-  if (rawDocs[primaryKey]) {
-    return {
-      content: rawDocs[primaryKey],
-      actualLang: normalizedLang,
-      isFallback: false,
-    };
+): Promise<{ content: string; actualLang: Locale; isFallback: boolean }> {
+  const normalized: Locale = lang.startsWith("en") ? "en" : "pt-BR";
+  const slug = resolveDocSlug(docId);
+  for (const actualLang of [
+    normalized,
+    normalized === "en" ? "pt-BR" : "en",
+  ] as Locale[]) {
+    const key = `../../../../docs/published/${actualLang}/${slug}.md`;
+    const loader = rawDocs[key];
+    if (loader) {
+      const value = await loader();
+      return {
+        content: typeof value === "string" ? value : value.default,
+        actualLang,
+        isFallback: actualLang !== normalized,
+      };
+    }
   }
-  const fallbackLang: "pt-BR" | "en" = normalizedLang === "en" ? "pt-BR" : "en";
-  const fallbackKey = `../../../../docs/published/${fallbackLang}/${docId}.md`;
   return {
-    content: rawDocs[fallbackKey] || "# Document not found",
-    actualLang: fallbackLang,
+    content: "# Document not found",
+    actualLang: normalized,
     isFallback: true,
   };
 }

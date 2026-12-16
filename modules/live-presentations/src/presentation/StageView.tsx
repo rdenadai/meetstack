@@ -436,7 +436,18 @@ export function StageView({ sessionCode }: StageViewProps) {
         setIsConnected(true);
 
         try {
-          const publicDeck = await presentationApi.getPublicDeck(sessionCode);
+          let stageToken: string | undefined;
+          try {
+            stageToken =
+              localStorage.getItem(`meetstack_host_token_${sessionCode}`) ||
+              undefined;
+          } catch {
+            /* ignore */
+          }
+          const publicDeck = await presentationApi.getPublicDeck(
+            sessionCode,
+            stageToken,
+          );
           if (isMounted && publicDeck && publicDeck.slides?.length > 0) {
             setDeck(normalizePresentationDeck(publicDeck));
           }
@@ -769,6 +780,18 @@ export function StageView({ sessionCode }: StageViewProps) {
   };
 
   const togglePoll = useCallback(() => {
+    let stageToken: string | undefined;
+    try {
+      stageToken =
+        localStorage.getItem(`meetstack_host_token_${sessionCode}`) ||
+        undefined;
+    } catch {
+      /* ignore */
+    }
+    if (!stageToken) {
+      // Only an authorized host/stage with valid hostToken can toggle polls
+      return;
+    }
     const next = !poll.open;
     const nextPoll = { ...poll, open: next };
     setPoll(nextPoll);
@@ -776,10 +799,9 @@ export function StageView({ sessionCode }: StageViewProps) {
       type: "poll",
       poll: nextPoll,
     });
-    if (socketRef.current?.sendPollToggle) {
-      socketRef.current.sendPollToggle(next);
-    }
-    presentationApi.togglePoll(sessionCode, next).catch(() => {});
+    presentationApi.togglePoll(sessionCode, next, stageToken).catch(() => {
+      setPoll(poll);
+    });
   }, [poll, sessionCode]);
 
   // Word-by-word reveal effect (talkinloop splitWords parity)
@@ -1579,7 +1601,33 @@ export function StageView({ sessionCode }: StageViewProps) {
                 className="w-full h-full border-0 rounded-2xl"
                 allow="fullscreen; autoplay; clipboard-write; encrypted-media"
                 allowFullScreen
-                sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+                referrerPolicy="no-referrer"
+                sandbox={(() => {
+                  if (!currentSlide.externalEmbedUrl) {
+                    return "allow-scripts allow-popups allow-presentation";
+                  }
+                  try {
+                    const currentOrigin =
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : "";
+                    const targetUrl = new URL(
+                      currentSlide.externalEmbedUrl,
+                      currentOrigin || "http://localhost",
+                    );
+                    const isStrictlyCrossOrigin =
+                      (targetUrl.protocol === "https:" ||
+                        targetUrl.protocol === "http:") &&
+                      Boolean(currentOrigin) &&
+                      targetUrl.origin.toLowerCase() !==
+                        currentOrigin.toLowerCase();
+                    return isStrictlyCrossOrigin
+                      ? "allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+                      : "allow-scripts allow-popups allow-presentation";
+                  } catch {
+                    return "allow-scripts allow-popups allow-presentation";
+                  }
+                })()}
               />
             )}
           </div>

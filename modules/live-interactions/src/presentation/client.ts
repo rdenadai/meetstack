@@ -1,3 +1,4 @@
+import { studioFetch } from "@meetstack/ui";
 import type {
   InteractionPublicState,
   QuizActivity,
@@ -32,7 +33,7 @@ export const interactionApi = {
     hostToken: string;
     state: InteractionPublicState;
   }> {
-    const res = await fetch(`${getBaseUrl()}/api/interactions/rooms`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/interactions/rooms`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -51,7 +52,7 @@ export const interactionApi = {
     const qs = participantId
       ? `?participantId=${encodeURIComponent(participantId)}`
       : "";
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/interactions/rooms/${code}/state${qs}`,
     );
     if (!res.ok) {
@@ -65,7 +66,7 @@ export const interactionApi = {
     code: string,
     input: { participantId: string; name: string },
   ): Promise<InteractionPublicState> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/interactions/rooms/${code}/join`,
       {
         method: "POST",
@@ -88,7 +89,7 @@ export const interactionApi = {
     duplicate?: boolean;
     state: InteractionPublicState;
   }> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/interactions/rooms/${code}/answer`,
       {
         method: "POST",
@@ -108,7 +109,7 @@ export const interactionApi = {
     hostToken: string,
     action: "open" | "close" | "reveal" | "leaderboard" | "next",
   ): Promise<InteractionPublicState> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/interactions/rooms/${code}/${action}`,
       {
         method: "POST",

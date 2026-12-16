@@ -19,6 +19,8 @@ backups/
 *.pid
 *.sqlite
 *.db
+*.db-shm
+*.db-wal
 tmp/
 temp/
 
@@ -56,15 +58,16 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Python cache (brand asset scripts)
+# Python cache and local virtualenvs
 __pycache__/
 *.py[cod]
 .venv/
+/scripts/benchmark/venv/
+/scripts/benchmark/checkpoints/
+/scripts/benchmark/logs/
+/scripts/benchmark/reports/
 
 # Local Slidev / debug scratch files
-/manifest.json
-/logo.png
-/generate-meetstack.sh
 *.meetstack.zip
 **/debug-test.mjs
 
@@ -75,6 +78,8 @@ __pycache__/
 .codex/
 .cursor/
 .gemini/
+.impeccable/
+memory/
 doctor-report.md
 
 # OS and Editor

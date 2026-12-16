@@ -1,6 +1,6 @@
 {
   "brandName": "MeetStack",
-  "brandSubtitle": "Event OS · MVP",
+  "brandSubtitle": "Event OS",
   "catalog": "Catalog",
   "tools": "Live Engagement",
   "livePresentations": "Live Presentations",
@@ -14,6 +14,10 @@
   "liveEngagement": "Live Engagement",
   "docs": "Documentation",
   "settings": "Settings",
+  "changePassword": "Password & security",
+  "changePasswordHint": "Change password and active sessions",
+  "appearance": "Appearance & color",
+  "appearanceHint": "Theme, accent color and density",
   "expandSidebar": "Expand sidebar",
   "collapseSidebar": "Collapse sidebar",
   "openMenu": "Open navigation menu",
@@ -48,6 +52,30 @@
       "title": "Settings",
       "subtitle": "System preferences, diagnostics and infrastructure status",
       "category": "System"
+    },
+    "adminCenter": {
+      "title": "Admin Center 4.0",
+      "subtitle": "Advanced administration panel",
+      "category": "Administration"
     }
-  }
+  },
+  "collapseTools": "Hide tools",
+  "expandTools": "Show tools",
+  "userLoggedIn": "User",
+  "signOut": "Sign out",
+  "userMenu": {
+    "label": "Account menu",
+    "accountGroup": "My account",
+    "profile": "My profile",
+    "changePassword": "Change password",
+    "personalizationGroup": "Personalization",
+    "language": "Language",
+    "appearance": "Appearance",
+    "accentColor": "Accent color",
+    "generalGroup": "General",
+    "allSettings": "All settings",
+    "sessionGroup": "Session",
+    "interface": "Interface"
+  },
+  "access:default": "default"
 }

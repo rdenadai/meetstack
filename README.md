@@ -18,11 +18,15 @@
   <p>
     <a href="https://github.com/waltenne/meetstack/actions/workflows/ci.yml"><img src="https://github.com/waltenne/meetstack/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/TypeScript-6.0-3178c6?style=flat-square" alt="TypeScript" />
     <img src="https://img.shields.io/badge/deploy-Docker_Compose-2496ed?style=flat-square" alt="Docker Compose" />
     <img src="https://img.shields.io/badge/architecture-local--first-0f172a?style=flat-square" alt="Local-First" />
     <img src="https://img.shields.io/badge/self--hosted-open_source-5e9e8d?style=flat-square" alt="Self-Hosted Open Source" />
   </p>
+
+  <!-- release-current:start -->
+<p><strong>Current version:</strong> <a href="docs/published/en/release-notes-v0.2.0.md"><code>v0.2.0</code></a> — Homologated candidate (publication pending). See the <a href="CHANGELOG.md">Changelog</a> and <a href="docs/releases/README.md">release history</a>.</p>
+<!-- release-current:end -->
 
   <p>
     <a href="#features--module-showcase">Features</a> ·
@@ -102,15 +106,22 @@ Running an engaging meetup, workshop, or conference often means juggling five di
 
 ## Features & Module Showcase
 
-MeetStack `v0.1.0` delivers **Layer 1 — Live Engagement**, a complete suite of five interactive stage-and-audience modules backed by MeetStack Core (Settings, Module Manager, Feature Flags, and i18n).
+MeetStack `v0.2.0` (Foundation & Hardening — local homologation R1–R6 `GO WITH RESERVATIONS`, official publication pending) delivers **Layer 1 — Live Engagement**, a complete suite of five interactive stage-and-audience modules backed by MeetStack Core (IAM/RBAC, Settings, Module Manager, Feature Flags, and i18n).
 
 | Module                 | Maturity | Summary                                                                                           | Guide                                           |
 | :--------------------- | :------- | :------------------------------------------------------------------------------------------------ | :---------------------------------------------- |
 | **Live Presentations** | `Stable` | Offline-resilient stage, presenter remote, Slidev/PDF/PPTX import, Q&A, polls, and live reactions | [Docs](docs/published/en/live-presentations.md) |
-| **Live Quiz**          | `Stable` | Authoritative server-timed quizzes, real-time leaderboard, and 3D cinematic podium                | [Docs](docs/published/en/live-interactions.md)  |
-| **Word Cloud**         | `Beta`   | Real-time audience word collection, moderation, term merging, and 6 dynamic layouts               | [Docs](docs/published/en/live-interactions.md)  |
+| **Live Quiz**          | `Stable` | Authoritative server-timed quizzes, real-time leaderboard, and 3D cinematic podium                | [Docs](docs/published/en/live-quiz.md)          |
+| **Word Cloud**         | `Stable` | Real-time audience word collection, moderation, term merging, and 6 dynamic layouts               | [Docs](docs/published/en/word-cloud.md)         |
 | **Live Draw**          | `Stable` | CSPRNG-backed prize draws with QR join, deferred reveal animation, and round history              | [Docs](docs/published/en/live-raffle.md)        |
 | **Mascot Racer**       | `Beta`   | Gamified Three.js / Canvas 2D mascot races with 18 native mascots, 6 tracks, and ready check      | [Docs](docs/published/en/mascot-racer.md)       |
+
+### Core, Admin Center & Documentation Portal
+
+- **IAM & Dynamic RBAC:** initial administrator bootstrap, username/e-mail login, `HttpOnly` session cookies + CSRF protection, permission registry, system and custom roles, last-admin protection, and local recovery CLI.
+- **Settings 3.0 & Appearance 3.0:** Settings Registry, User Quick Settings, Theme Studio with 6 theme families (light/dark), 15 accent colors, interface density, and personal > workspace > system precedence.
+- **Admin Center 4.0:** institutional visual identity, users, roles & permission matrix, Module Manager 3.0, infrastructure, data/recovery, and audit views.
+- **Documentation Portal & i18n:** bilingual `pt-BR` / `en` guides generated from `docs/published/`, with catalog, search, categories, and release notes.
 
 ### Live Presentations (`Stable`)
 
@@ -135,9 +146,9 @@ Turn talks and workshops into energetic competitions with authoritative server-s
 
 <img src="docs/assets/demo/live-quiz.webp" alt="MeetStack Live Quiz 3D Cinematic Podium powered by Three.js celebrating the quiz champion" width="100%" />
 
-<sub>Documentation: [Live Interactions Guide](docs/published/en/live-interactions.md) · [Cinematic Podium ADR](docs/decisions/019-cinematic-podium-3d.md)</sub>
+<sub>Documentation: [Live Quiz Guide](docs/published/en/live-quiz.md) · [Cinematic Podium ADR](docs/decisions/019-cinematic-podium-3d.md)</sub>
 
-### Word Cloud (`Beta`)
+### Word Cloud (`Stable`)
 
 Capture audience sentiment, ideas, and feedback in seconds and watch patterns emerge live on stage.
 
@@ -147,7 +158,7 @@ Capture audience sentiment, ideas, and feedback in seconds and watch patterns em
 
 <img src="docs/assets/demo/word-cloud.webp" alt="MeetStack Word Cloud stage view displaying real-time aggregated audience terms" width="100%" />
 
-<sub>Documentation: [Live Interactions Guide](docs/published/en/live-interactions.md)</sub>
+<sub>Documentation: [Word Cloud Guide](docs/published/en/word-cloud.md)</sub>
 
 ### Live Draw (`Stable`)
 
@@ -201,14 +212,14 @@ A unified dark/light workspace brings all Layer 1 modules, settings, and module 
 ### Prerequisites
 
 - **Docker** and **Docker Compose** (recommended for full self-hosted stack)
-- Or **Node.js 22+** and **pnpm 10+** for local in-memory development
+- Or **Node.js 24+** (`>=24 <27`) and **pnpm 10.34.9+** for local in-memory development
 
 ### Run with Docker Compose
 
 ```bash
 git clone https://github.com/waltenne/meetstack.git
 cd meetstack
-cp .env.example .env
+cp infra/.env.example infra/.env
 make docker-up
 ```
 
@@ -216,6 +227,8 @@ Once the containers are healthy:
 
 - **Web App:** `http://localhost:3000`
 - **API Health:** `http://localhost:3002/health`
+
+On first access, complete the **Initial Setup Wizard** at `http://localhost:3000` to create the first administrator (set `MEETSTACK_BOOTSTRAP_TOKEN` for exposed instances).
 
 Verify live connectivity or stop the stack (preserving persistent volumes):
 
@@ -255,10 +268,10 @@ make infra-check                                         # Live TCP/HTTP connect
 ### Public Access (Cloudflare Tunnel) & Backup/DR
 
 - **Cloudflare Tunnel:** Expose local sessions for mobile QR Code join via `TUNNEL_MODE=quick` or `TUNNEL_MODE=named` (`make tunnel-up`, `make tunnel-url`). Never expose PostgreSQL, Redis, or RustFS ports directly to the public internet.
-- **Backup & Disaster Recovery:** Create and verify backups with `make backup`, `make backup-verify`, and `make restore-test`.
-- **Environment Variables:** Copy `.env.example` to `.env` and never commit secrets. All startup variables are validated with Zod.
+- **Backup & Disaster Recovery:** Create and verify backups with `make backup` and `make backup-verify`; follow the [Backup & Recovery Guide](docs/published/en/persistence-backup-recovery.md) for protected restore steps.
+- **Environment Variables:** Copy `infra/.env.example` to `infra/.env` for Docker Compose (or `.env.example` to `.env` for local overrides) and never commit secrets. All startup variables are validated with Zod.
 
-See [Infrastructure & DR Guide](docs/published/en/infrastructure-dr.md) and [Hybrid Backend Adapters](docs/architecture/hybrid-backend-adapters.md) for full details.
+See [Infrastructure & DR Guide](docs/published/en/persistence-backup-recovery.md) and [Hybrid Backend Adapters](docs/architecture/hybrid-backend-adapters.md) for full details.
 
 ---
 
@@ -289,9 +302,9 @@ Deep dive: [Architecture Overview](docs/published/en/architecture-overview.md) �
 
 | Layer                                                     | Technologies                                                                                                           |
 | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| **Frontend & UI**                                         | React 19, TypeScript 5.7, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
+| **Frontend & UI**                                         | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
 | **3D & Stage Graphics**                                   | Three.js, React Three Fiber 9, Canvas 2D fallback, `canvas-confetti`                                                   |
-| **Backend & Realtime**                                    | Node.js 22, Fastify 5, Socket.IO 4, Zod 4                                                                              |
+| **Backend & Realtime**                                    | Node.js 24+ (`node:26-alpine` in Docker), Fastify 5, Socket.IO 4, Zod 4                                                |
 | **Data & Infrastructure**                                 | PostgreSQL 16, Drizzle ORM, Redis 7 (`ioredis`), RustFS / S3 (`@aws-sdk/client-s3`), Docker Compose, Cloudflare Tunnel |
 | **Testing & Quality**                                     | Vitest, Playwright (Chromium), ESLint 10, Prettier, Turborepo, pnpm 10                                                 |
 | **Audiovisual Pipeline** _(isolated in `demo-pipeline/`)_ | Remotion 4, FFmpeg, Playwright Capture Engine, `edge-tts` _(zero impact on runtime dependencies)_                      |
@@ -328,23 +341,23 @@ meetstack/
 
 MeetStack includes a runtime **Module Manager** and **Feature Flag** system (`ENABLED`, `INTERNAL`, `MAINTENANCE`, `DISABLED`) with workspace overrides and audit trails.
 
-| Layer                                 | Scope                                                                                                                                            | Status                                               |
-| :------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| **Layer 1 — Live Engagement**         | Live Presentations (`Stable`), Live Draw (`Stable`), Live Quiz (`Stable`), Word Cloud (`Beta`), Mascot Racer (`Beta`), MeetStack Core (`Stable`) | **Available (`v0.1.0`)**                             |
-| **Layer 2 — Relationship Management** | Event CRM (Contacts, Organizations, Sponsorships, Activities)                                                                                    | **Beta** _(disabled by default behind feature flag)_ |
-| **Layer 3 — Event Management**        | Agenda, Speakers, Check-in, Ticketing                                                                                                            | **Planned**                                          |
-| **Layer 4 — Operations & ERP**        | Billing & Event Operations                                                                                                                       | **Planned**                                          |
+| Layer                                 | Scope                                                                                                                                                | Status                                               |
+| :------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
+| **Layer 1 — Live Engagement**         | Live Presentations (`Stable`), Live Draw (`Stable`), Live Quiz (`Stable`), Word Cloud (`Stable`), Mascot Racer (`Stable`), MeetStack Core (`Stable`) | **Available (`v0.2.0` RC)**                          |
+| **Layer 2 — Relationship Management** | Event CRM (Contacts, Organizations, Sponsorships, Activities)                                                                                        | **Beta** _(disabled by default behind feature flag)_ |
+| **Layer 3 — Event Management**        | Agenda, Speakers, Check-in, Ticketing                                                                                                                | **Planned**                                          |
+| **Layer 4 — Operations & ERP**        | Billing & Event Operations                                                                                                                           | **Planned**                                          |
 
-See the full [Product Roadmap](ROADMAP.md) and [Changelog](CHANGELOG.md).
+See the full [Product Roadmap](docs/roadmap/README.md) and [Changelog](CHANGELOG.md).
 
 ---
 
 ## Documentation Hub
 
-- **Getting Started:** [Documentation Home](docs/README.md) · [MeetStack Overview](docs/published/en/overview.md) · [Brand Guidelines](docs/design/brand-guidelines.md)
-- **User Guides:** [Live Presentations](docs/published/en/live-presentations.md) · [Live Quiz & Word Cloud](docs/published/en/live-interactions.md) · [Live Draw](docs/published/en/live-raffle.md) · [Mascot Racer](docs/published/en/mascot-racer.md) · [Event CRM (Beta)](docs/published/en/crm-guide.md)
+- **Getting Started:** [Documentation Home](docs/README.md) · [MeetStack Overview](docs/published/en/overview.md) · [Release History](docs/releases/README.md) · [Brand Guidelines](docs/design/brand-guidelines.md)
+- **User Guides:** [Live Presentations](docs/published/en/live-presentations.md) · [Live Quiz](docs/published/en/live-quiz.md) · [Word Cloud](docs/published/en/word-cloud.md) · [Live Draw](docs/published/en/live-raffle.md) · [Mascot Racer](docs/published/en/mascot-racer.md) · [Event CRM (Beta)](docs/published/en/crm-guide.md)
 - **Technical Architecture:** [Architecture Overview](docs/architecture/overview.md) · [Module Contract](docs/architecture/module-contract.md) · [Realtime Protocol](docs/architecture/realtime.md) · [Session Security](docs/architecture/session-security.md) · [Presentation Import Pipeline](docs/architecture/presentation-import.md) · [ADRs](docs/decisions/001-monorepo-modular-architecture.md)
-- **Operations & Deploy:** [Infrastructure & DR](docs/published/en/infrastructure-dr.md) · [Hybrid Backend Adapters](docs/architecture/hybrid-backend-adapters.md) · [Release Runbook](docs/engineering/ci-cd/06-release-runbook.md)
+- **Operations & Deploy:** [Infrastructure & DR](docs/published/en/persistence-backup-recovery.md) · [Hybrid Backend Adapters](docs/architecture/hybrid-backend-adapters.md) · [Release Runbook](docs/engineering/ci-cd/06-release-runbook.md)
 - **Development & Media:** [Product Showcase Pipeline](docs/demo-pipeline.md) · [Bilingual Explainer Pipeline](docs/explainer-pipeline.md) · [CI/CD Architecture](docs/engineering/ci-cd/02-ci-cd-architecture.md)
 
 ---
@@ -371,7 +384,7 @@ Automated GitHub Actions workflows enforce code quality, documentation/i18n vali
 
 Contributions of all kinds are welcome — code, documentation, translations (`en` / `pt-BR`), accessibility & UX improvements, tests, bug reports, and feature proposals.
 
-1. Read the [Contributing Guide](CONTRIBUTING.md), [Governance](GOVERNANCE.md), and [Code of Conduct](CODE_OF_CONDUCT.md).
+1. Read the [Contributing Guide and Governance](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
 2. Open a [Bug Report](.github/ISSUE_TEMPLATE/bug_report.yml) or [Feature Request](.github/ISSUE_TEMPLATE/feature_request.yml) before major changes (new modules require an ADR in `docs/decisions/`).
 3. Follow Conventional Commits (`feat(...)`, `fix(...)`, `docs(...)`) and run `make check` before opening your [Pull Request](.github/PULL_REQUEST_TEMPLATE.md).
 

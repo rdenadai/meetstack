@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
+import { writeJsonFileAtomic } from "../persistence/atomic-json-store.js";
 import {
   PRESENTATION_MODULE_SETTINGS_DEFAULTS,
   PresentationModuleSettingsSchema,
@@ -131,9 +131,17 @@ export class ModuleSettingsService {
       version: next.version,
       createdAt: next.updatedAt,
     };
+    const previousRecord = this.records.get(key);
     this.records.set(key, next);
     this.audit.push(event);
-    this.persist();
+    try {
+      this.persist();
+    } catch (error) {
+      if (previousRecord) this.records.set(key, previousRecord);
+      else this.records.delete(key);
+      this.audit.pop();
+      throw error;
+    }
     this.onChanged?.(event);
     return next;
   }
@@ -171,21 +179,9 @@ export class ModuleSettingsService {
 
   private persist() {
     if (!this.persistencePath) return;
-    const directory = path.dirname(this.persistencePath);
-    fs.mkdirSync(directory, { recursive: true });
-    const temporary = `${this.persistencePath}.tmp`;
-    fs.writeFileSync(
-      temporary,
-      JSON.stringify(
-        {
-          records: Object.fromEntries(this.records),
-          audit: this.audit.slice(-1000),
-        },
-        null,
-        2,
-      ),
-      { mode: 0o600 },
-    );
-    fs.renameSync(temporary, this.persistencePath);
+    writeJsonFileAtomic(this.persistencePath, {
+      records: Object.fromEntries(this.records),
+      audit: this.audit.slice(-1000),
+    });
   }
 }

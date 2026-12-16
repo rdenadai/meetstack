@@ -149,6 +149,7 @@ export type TaskState =
 export interface TaskCheckpoint {
   taskId: string;
   title: string;
+  category?: TaskInputCategory;
   state: TaskState;
   assignedAgent?: AgentName;
   assignedModel?: string;
@@ -156,6 +157,8 @@ export interface TaskCheckpoint {
   affectedFiles: string[];
   dependencies: string[];
   requiresIndependentReview: boolean;
+  freeModelSafe?: boolean;
+  sensitiveDataReasons?: string[];
   reviewedBy?: AgentName;
   testEvidence?: {
     passed: boolean;
@@ -167,6 +170,12 @@ export interface TaskCheckpoint {
   createdAt: string;
   updatedAt: string;
 }
+
+export type TaskInputCategory =
+  | "frontend_infra"
+  | "backend_database"
+  | "review_architecture_docs"
+  | "documentation_testing_refactor";
 
 export interface OrchestrationStatusSummary {
   agents: Record<

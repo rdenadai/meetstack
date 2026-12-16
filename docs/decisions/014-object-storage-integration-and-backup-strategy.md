@@ -89,7 +89,7 @@ We establish the Object Storage Integration, Offline Media Resiliency, and Backu
 
 #### D. Non-Destructive Isolated Restoration Drills
 
-- Restoration tests (`make restore-test`) execute exclusively against an ephemeral isolated database (`meetstack_restore_test`).
+- Restoration tests (`make restore-verify`) execute exclusively against an ephemeral isolated database (`meetstack_restore_test`).
 - Tests verify table creation, row counts, and metadata consistency before dropping the test database.
 - Live database overwrites require explicit confirmation (`CONFIRM_LIVE_RESTORE=sim`), preventing accidental production data loss.
 

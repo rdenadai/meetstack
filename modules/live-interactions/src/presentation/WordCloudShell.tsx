@@ -4,6 +4,7 @@ import { WordCloudDashboard } from "./WordCloudDashboard.js";
 import { WordCloudBuilder } from "./WordCloudBuilder.js";
 import { WordCloudControlRoom } from "./WordCloudControlRoom.js";
 import { WordCloudResultsView } from "./WordCloudResultsView.js";
+import { EngagementAccess } from "./EngagementAccess.js";
 
 type WordCloudShellView =
   | { name: "dashboard" }
@@ -12,6 +13,14 @@ type WordCloudShellView =
   | { name: "results"; sessionId: string };
 
 export function WordCloudShell() {
+  return (
+    <EngagementAccess permission="wordcloud.manage">
+      <WordCloudShellContent />
+    </EngagementAccess>
+  );
+}
+
+function WordCloudShellContent() {
   const [view, setView] = useState<WordCloudShellView>({ name: "dashboard" });
   const [error, setError] = useState<string | null>(null);
 

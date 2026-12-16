@@ -18,11 +18,15 @@
   <p>
     <a href="https://github.com/waltenne/meetstack/actions/workflows/ci.yml"><img src="https://github.com/waltenne/meetstack/actions/workflows/ci.yml/badge.svg" alt="Status do CI" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="Licença MIT" /></a>
-    <img src="https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/TypeScript-6.0-3178c6?style=flat-square" alt="TypeScript" />
     <img src="https://img.shields.io/badge/deploy-Docker_Compose-2496ed?style=flat-square" alt="Docker Compose" />
     <img src="https://img.shields.io/badge/architecture-local--first-0f172a?style=flat-square" alt="Local-First" />
     <img src="https://img.shields.io/badge/self--hosted-open_source-5e9e8d?style=flat-square" alt="Self-Hosted Open Source" />
   </p>
+
+  <!-- release-current:start -->
+<p><strong>Versão atual:</strong> <a href="docs/published/pt-BR/release-notes-v0.2.0.md"><code>v0.2.0</code></a> — Candidato homologado (publicação pendente). Consulte o <a href="CHANGELOG.md">Changelog</a> e o <a href="docs/releases/README.md">histórico de releases</a>.</p>
+<!-- release-current:end -->
 
   <p>
     <a href="#funcionalidades-e-vitrine-de-módulos">Funcionalidades</a> ·
@@ -102,15 +106,22 @@ O **MeetStack** foi criado para resolver essa fragmentação. Ele traz o engajam
 
 ## Funcionalidades e Vitrine de Módulos
 
-O MeetStack `v0.1.0` entrega a **Camada 1 — Engajamento ao Vivo**, uma suíte completa de cinco módulos interativos para palco e plateia apoiada pelo MeetStack Core (Configurações, Gerenciador de Módulos, Feature Flags e i18n).
+O MeetStack `v0.2.0` (Foundation & Hardening — homologação local R1–R6 `GO WITH RESERVATIONS`, publicação oficial pendente) entrega a **Camada 1 — Engajamento ao Vivo**, uma suíte completa de cinco módulos interativos para palco e plateia apoiada pelo MeetStack Core (IAM/RBAC, Configurações, Gerenciador de Módulos, Feature Flags e i18n).
 
 | Módulo                 | Maturidade | Resumo                                                                                                                | Guia                                               |
 | :--------------------- | :--------- | :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
 | **Live Presentations** | `Stable`   | Palco resiliente offline, controle remoto do palestrante, importação Slidev/PDF/PPTX, Q&A, enquetes e reações ao vivo | [Docs](docs/published/pt-BR/live-presentations.md) |
-| **Live Quiz**          | `Stable`   | Quizzes com cronômetro autoritativo no servidor, ranking em tempo real e pódio cinematográfico 3D                     | [Docs](docs/published/pt-BR/live-interactions.md)  |
-| **Word Cloud**         | `Beta`     | Coleta de palavras da plateia em tempo real, moderação, fusão de termos e 6 layouts dinâmicos                         | [Docs](docs/published/pt-BR/live-interactions.md)  |
+| **Live Quiz**          | `Stable`   | Quizzes com cronômetro autoritativo no servidor, ranking em tempo real e pódio cinematográfico 3D                     | [Docs](docs/published/pt-BR/live-quiz.md)          |
+| **Word Cloud**         | `Stable`   | Coleta de palavras da plateia em tempo real, moderação, fusão de termos e 6 layouts dinâmicos                         | [Docs](docs/published/pt-BR/word-cloud.md)         |
 | **Live Draw**          | `Stable`   | Sorteios com aleatoriedade CSPRNG, entrada por QR Code, animação de revelação com suspense e histórico de rodadas     | [Docs](docs/published/pt-BR/live-raffle.md)        |
 | **Mascot Racer**       | `Beta`     | Corridas gamificadas de mascotes em Three.js / Canvas 2D com 18 mascotes nativos, 6 pistas e ready check              | [Docs](docs/published/pt-BR/mascot-racer.md)       |
+
+### Core, Admin Center e Documentation Portal
+
+- **IAM e RBAC dinâmico:** bootstrap do primeiro administrador, login por usuário ou e-mail, cookies de sessão `HttpOnly` + proteção CSRF, registro de permissões, perfis de sistema e personalizados, proteção ao último admin e CLI de recuperação local.
+- **Settings 3.0 e Appearance 3.0:** Settings Registry, User Quick Settings, Theme Studio com 6 famílias de tema (claro/escuro), 15 cores de destaque, densidade de interface e precedência pessoal > workspace > sistema.
+- **Admin Center 4.0:** identidade visual institucional, usuários, perfis e matriz de permissões, Module Manager 3.0, infraestrutura, dados/recuperação e auditoria.
+- **Documentation Portal e i18n:** guias bilíngues `pt-BR` / `en` gerados a partir de `docs/published/`, com catálogo, busca, categorias e release notes.
 
 ### Live Presentations (`Stable`)
 
@@ -135,9 +146,9 @@ Transforme palestras e workshops em competições energéticas com cronômetro e
 
 <img src="docs/assets/demo/live-quiz.webp" alt="Pódio Cinematográfico 3D do MeetStack Live Quiz em Three.js celebrando o campeão do quiz" width="100%" />
 
-<sub>Documentação: [Guia de Live Interactions](docs/published/pt-BR/live-interactions.md) · [ADR do Pódio Cinematográfico](docs/decisions/019-cinematic-podium-3d.md)</sub>
+<sub>Documentação: [Guia de Live Quiz](docs/published/pt-BR/live-quiz.md) · [ADR do Pódio Cinematográfico](docs/decisions/019-cinematic-podium-3d.md)</sub>
 
-### Word Cloud (`Beta`)
+### Word Cloud (`Stable`)
 
 Capture o sentimento, ideias e feedback da audiência em segundos e veja padrões emergirem ao vivo no telão.
 
@@ -147,7 +158,7 @@ Capture o sentimento, ideias e feedback da audiência em segundos e veja padrõe
 
 <img src="docs/assets/demo/word-cloud.webp" alt="Telão do MeetStack Word Cloud exibindo termos agregados da plateia em tempo real" width="100%" />
 
-<sub>Documentação: [Guia de Live Interactions](docs/published/pt-BR/live-interactions.md)</sub>
+<sub>Documentação: [Guia de Word Cloud](docs/published/pt-BR/word-cloud.md)</sub>
 
 ### Live Draw (`Stable`)
 
@@ -201,14 +212,14 @@ Um workspace unificado nos temas escuro e claro reúne todos os módulos da Cama
 ### Pré-requisitos
 
 - **Docker** e **Docker Compose** (recomendado para a stack completa self-hosted)
-- Ou **Node.js 22+** e **pnpm 10+** para desenvolvimento local em memória
+- Ou **Node.js 24+** (`>=24 <27`) e **pnpm 10.34.9+** para desenvolvimento local em memória
 
 ### Executar com Docker Compose
 
 ```bash
 git clone https://github.com/waltenne/meetstack.git
 cd meetstack
-cp .env.example .env
+cp infra/.env.example infra/.env
 make docker-up
 ```
 
@@ -216,6 +227,8 @@ Assim que os contêineres estiverem saudáveis:
 
 - **Aplicação Web:** `http://localhost:3000`
 - **Health da API:** `http://localhost:3002/health`
+
+No primeiro acesso, conclua o **Assistente de Configuração Inicial** em `http://localhost:3000` para criar o primeiro administrador (defina `MEETSTACK_BOOTSTRAP_TOKEN` em instâncias expostas).
 
 Verifique a conectividade ao vivo ou encerre a stack (preservando volumes persistentes):
 
@@ -255,10 +268,10 @@ make infra-check                                         # Verificação de cone
 ### Acesso Público (Cloudflare Tunnel) e Backup/DR
 
 - **Cloudflare Tunnel:** Exponha sessões locais para entrada móvel via QR Code usando `TUNNEL_MODE=quick` ou `TUNNEL_MODE=named` (`make tunnel-up`, `make tunnel-url`). Nunca exponha portas do PostgreSQL, Redis ou RustFS diretamente para a internet pública.
-- **Backup e Disaster Recovery:** Crie e valide backups com `make backup`, `make backup-verify` e `make restore-test`.
-- **Variáveis de Ambiente:** Copie `.env.example` para `.env` e nunca faça commit de segredos. Todas as variáveis de inicialização são validadas com Zod.
+- **Backup e Disaster Recovery:** Crie e valide backups com `make backup` e `make backup-verify`; siga o [Guia de Backup e Recuperação](docs/published/pt-BR/persistence-backup-recovery.md) para os passos protegidos de restore.
+- **Variáveis de Ambiente:** Copie `infra/.env.example` para `infra/.env` para o Docker Compose (ou `.env.example` para `.env` para overrides locais) e nunca faça commit de segredos. Todas as variáveis de inicialização são validadas com Zod.
 
-Veja o [Guia de Infraestrutura e DR](docs/published/pt-BR/infrastructure-dr.md) e [Adaptadores de Backend Híbrido](docs/architecture/hybrid-backend-adapters.md) para detalhes completos.
+Veja o [Guia de Infraestrutura e DR](docs/published/pt-BR/persistence-backup-recovery.md) e [Adaptadores de Backend Híbrido](docs/architecture/hybrid-backend-adapters.md) para detalhes completos.
 
 ---
 
@@ -289,9 +302,9 @@ Aprofunde-se: [Visão Geral da Arquitetura](docs/published/pt-BR/architecture-ov
 
 | Camada                                                   | Tecnologias                                                                                                            |
 | :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| **Frontend e UI**                                        | React 19, TypeScript 5.7, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
+| **Frontend e UI**                                        | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
 | **Gráficos 3D e Palco**                                  | Three.js, React Three Fiber 9, fallback Canvas 2D, `canvas-confetti`                                                   |
-| **Backend e Tempo Real**                                 | Node.js 22, Fastify 5, Socket.IO 4, Zod 4                                                                              |
+| **Backend e Tempo Real**                                 | Node.js 24+ (`node:26-alpine` nas imagens Docker), Fastify 5, Socket.IO 4, Zod 4                                       |
 | **Dados e Infraestrutura**                               | PostgreSQL 16, Drizzle ORM, Redis 7 (`ioredis`), RustFS / S3 (`@aws-sdk/client-s3`), Docker Compose, Cloudflare Tunnel |
 | **Testes e Qualidade**                                   | Vitest, Playwright (Chromium), ESLint 10, Prettier, Turborepo, pnpm 10                                                 |
 | **Pipeline Audiovisual** _(isolado em `demo-pipeline/`)_ | Remotion 4, FFmpeg, Playwright Capture Engine, `edge-tts` _(zero impacto nas dependências de runtime)_                 |
@@ -328,23 +341,23 @@ meetstack/
 
 O MeetStack inclui um **Gerenciador de Módulos** em tempo de execução e um sistema de **Feature Flags** (`ENABLED`, `INTERNAL`, `MAINTENANCE`, `DISABLED`) com sobrescritas por workspace e trilhas de auditoria.
 
-| Camada                                  | Escopo                                                                                                                                           | Status                                                     |
-| :-------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
-| **Camada 1 — Engajamento ao Vivo**      | Live Presentations (`Stable`), Live Draw (`Stable`), Live Quiz (`Stable`), Word Cloud (`Beta`), Mascot Racer (`Beta`), MeetStack Core (`Stable`) | **Disponível (`v0.1.0`)**                                  |
-| **Camada 2 — Gestão de Relacionamento** | Event CRM (Contatos, Organizações, Patrocínios, Atividades)                                                                                      | **Beta** _(desabilitado por padrão atrás de feature flag)_ |
-| **Camada 3 — Gestão de Eventos**        | Agenda, Palestrantes, Check-in, Ingressos                                                                                                        | **Planejado**                                              |
-| **Camada 4 — Operações e ERP**          | Faturamento e Operações de Eventos                                                                                                               | **Planejado**                                              |
+| Camada                                  | Escopo                                                                                                                                               | Status                                                     |
+| :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| **Camada 1 — Engajamento ao Vivo**      | Live Presentations (`Stable`), Live Draw (`Stable`), Live Quiz (`Stable`), Word Cloud (`Stable`), Mascot Racer (`Stable`), MeetStack Core (`Stable`) | **Disponível (`v0.2.0` RC)**                               |
+| **Camada 2 — Gestão de Relacionamento** | Event CRM (Contatos, Organizações, Patrocínios, Atividades)                                                                                          | **Beta** _(desabilitado por padrão atrás de feature flag)_ |
+| **Camada 3 — Gestão de Eventos**        | Agenda, Palestrantes, Check-in, Ingressos                                                                                                            | **Planejado**                                              |
+| **Camada 4 — Operações e ERP**          | Faturamento e Operações de Eventos                                                                                                                   | **Planejado**                                              |
 
-Veja o [Roadmap completo do Produto](ROADMAP.md) e o [Changelog](CHANGELOG.md).
+Veja o [Roadmap completo do Produto](docs/roadmap/README.md) e o [Changelog](CHANGELOG.md).
 
 ---
 
 ## Central de Documentação
 
-- **Primeiros Passos:** [Início da Documentação](docs/README.md) · [Visão Geral do MeetStack](docs/published/pt-BR/overview.md) · [Diretrizes de Marca](docs/design/brand-guidelines.md)
-- **Guias de Uso:** [Live Presentations](docs/published/pt-BR/live-presentations.md) · [Live Quiz e Word Cloud](docs/published/pt-BR/live-interactions.md) · [Live Draw](docs/published/pt-BR/live-raffle.md) · [Mascot Racer](docs/published/pt-BR/mascot-racer.md) · [Event CRM (Beta)](docs/published/pt-BR/crm-guide.md)
+- **Primeiros Passos:** [Início da Documentação](docs/README.md) · [Visão Geral do MeetStack](docs/published/pt-BR/overview.md) · [Histórico de Releases](docs/releases/README.md) · [Diretrizes de Marca](docs/design/brand-guidelines.md)
+- **Guias de Uso:** [Live Presentations](docs/published/pt-BR/live-presentations.md) · [Live Quiz](docs/published/pt-BR/live-quiz.md) · [Word Cloud](docs/published/pt-BR/word-cloud.md) · [Live Draw](docs/published/pt-BR/live-raffle.md) · [Mascot Racer](docs/published/pt-BR/mascot-racer.md) · [Event CRM (Beta)](docs/published/pt-BR/crm-guide.md)
 - **Arquitetura Técnica:** [Visão Geral da Arquitetura](docs/architecture/overview.md) · [Contrato de Módulos](docs/architecture/module-contract.md) · [Protocolo Realtime](docs/architecture/realtime.md) · [Segurança de Sessão](docs/architecture/session-security.md) · [Pipeline de Importação de Apresentações](docs/architecture/presentation-import.md) · [ADRs](docs/decisions/001-monorepo-modular-architecture.md)
-- **Operações e Deploy:** [Infraestrutura e DR](docs/published/pt-BR/infrastructure-dr.md) · [Adaptadores de Backend Híbrido](docs/architecture/hybrid-backend-adapters.md) · [Runbook de Release](docs/engineering/ci-cd/06-release-runbook.md)
+- **Operações e Deploy:** [Infraestrutura e DR](docs/published/pt-BR/persistence-backup-recovery.md) · [Adaptadores de Backend Híbrido](docs/architecture/hybrid-backend-adapters.md) · [Runbook de Release](docs/engineering/ci-cd/06-release-runbook.md)
 - **Desenvolvimento e Mídia:** [Pipeline do Product Showcase](docs/demo-pipeline.md) · [Pipeline do Explainer Bilíngue](docs/explainer-pipeline.md) · [Arquitetura de CI/CD](docs/engineering/ci-cd/02-ci-cd-architecture.md)
 
 ---
@@ -371,7 +384,7 @@ Workflows automatizados no GitHub Actions garantem qualidade de código, valida�
 
 Contribuições de todos os tipos são bem-vindas — código, documentação, traduções (`en` / `pt-BR`), melhorias de acessibilidade e UX, testes, relatos de bugs e propostas de funcionalidades.
 
-1. Leia o [Guia de Contribuição](CONTRIBUTING.md), a [Governança](GOVERNANCE.md) e o [Código de Conduta](CODE_OF_CONDUCT.md).
+1. Leia o [Guia de Contribuição e Governança](CONTRIBUTING.md) e o [Código de Conduta](CODE_OF_CONDUCT.md).
 2. Abra um [Relato de Bug](.github/ISSUE_TEMPLATE/bug_report.yml) ou uma [Solicitação de Funcionalidade](.github/ISSUE_TEMPLATE/feature_request.yml) antes de mudanças maiores (novos módulos exigem um ADR em `docs/decisions/`).
 3. Siga Conventional Commits (`feat(...)`, `fix(...)`, `docs(...)`) e execute `make check` antes de abrir seu [Pull Request](.github/PULL_REQUEST_TEMPLATE.md).
 

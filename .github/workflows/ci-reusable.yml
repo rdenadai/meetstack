@@ -74,9 +74,9 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$file" in
-              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
+              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
                 ;;
-              apps/*|modules/*|packages/*|e2e/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
+              apps/*|modules/*|packages/*|e2e/*|infra/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
                 TOUCHES_RUNTIME="true"
                 DOCS_PATHS_ONLY="false"
                 ;;
@@ -94,6 +94,33 @@ jobs:
             echo "Full CI required (lightweight_commit=$LIGHTWEIGHT_COMMIT, docs_paths_only=$DOCS_PATHS_ONLY, touches_runtime=$TOUCHES_RUNTIME)."
           fi
 
+  documentation-validation:
+    name: Documentation Validation (docs, release notes, manifests, portal)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Validate generated documentation index freshness
+        run: node scripts/build-docs-index.mjs --check
+
+      - name: Validate published docs, README parity & release manifest links
+        run: node scripts/validate-docs.mjs
+
+      - name: Validate versioned release documentation and manifests
+        run: node scripts/release/validate-release-docs.mjs
+
+      - name: Validate README bilingual parity
+        run: node scripts/validate-readme-parity.mjs
+
   quality-and-tests:
     name: Format, Lint, Docs, i18n, Typecheck, Tests & Build
     needs: [detect-changes]
@@ -101,6 +128,20 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_postgres
+          POSTGRES_DB: meetstack_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meetstack_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,6 +156,13 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+
+      - name: Configure Docker Hub mirror
+        if: needs.detect-changes.outputs.docs_only != 'true'
+        run: |
+          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > /tmp/daemon.json 2>/dev/null || echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
 
       - name: Install dependencies
         if: needs.detect-changes.outputs.docs_only != 'true'
@@ -141,6 +189,8 @@ jobs:
 
       - name: Unit & Integration Tests (including SemVer & Realtime)
         if: needs.detect-changes.outputs.docs_only != 'true'
+        env:
+          MEETSTACK_TEST_DATABASE_URL: postgresql://postgres:ci_test_postgres@127.0.0.1:5432/meetstack_test
         run: |
           mkdir -p reports
           pnpm test 2>&1 | tee reports/unit-tests.log
@@ -187,17 +237,26 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
         run: |
           docker compose \
+            -f infra/docker-compose.yml \
             --profile local-db \
             --profile local-redis \
             --profile local-storage \
             config --quiet
 
+      - name: Configure Docker Hub mirror
+        if: needs.detect-changes.outputs.docs_only != 'true'
+        run: |
+          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > /tmp/daemon.json 2>/dev/null || echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       - name: Setup Docker Buildx
         if: needs.detect-changes.outputs.docs_only != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
 
       - name: Build API container image
         if: needs.detect-changes.outputs.docs_only != 'true'
@@ -222,13 +281,15 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
+          RUSTFS_SECRET_KEY: ci_ephemeral_s3_secret
+          MEETSTACK_BOOTSTRAP_TOKEN: ci_ephemeral_bootstrap_token
           DATABASE_MODE: local
           REDIS_MODE: local
           STORAGE_MODE: local
           TUNNEL_MODE: "off"
         run: |
           docker compose \
+            -f infra/docker-compose.yml \
             --profile local-db \
             --profile local-redis \
             --profile local-storage \
@@ -241,7 +302,7 @@ jobs:
               break
             fi
             if [ "$i" -eq 30 ]; then
-              docker compose --profile local-db --profile local-redis --profile local-storage logs --tail=80
+              docker compose -f infra/docker-compose.yml --profile local-db --profile local-redis --profile local-storage logs --tail=80
               exit 1
             fi
             sleep 2
@@ -255,9 +316,92 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
-          MEETSTACK_ADMIN_TOKEN: ci_ephemeral_admin_token
         run: |
           docker compose \
+            -f infra/docker-compose.yml \
+            --profile local-db \
+            --profile local-redis \
+            --profile local-storage \
+            down -v --remove-orphans || true
+
+  e2e-validation:
+    name: Isolated Playwright E2E Validation
+    needs: [detect-changes, quality-and-tests]
+    if: needs.detect-changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Configure Docker Hub mirror
+        if: needs.detect-changes.outputs.docs_only != 'true'
+        run: |
+          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > /tmp/daemon.json 2>/dev/null || echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Generate isolated validation environment
+        run: |
+          cat > infra/.env.validation <<'EOF'
+          POSTGRES_USER=r1_meetstack
+          POSTGRES_PASSWORD=r1_postgres_secret
+          POSTGRES_DB=r1_meetstack
+          DATABASE_MODE=local
+          REDIS_MODE=local
+          STORAGE_MODE=local
+          S3_ACCESS_KEY_ID=r1_storage
+          S3_SECRET_ACCESS_KEY=r1_storage_secret
+          RUSTFS_SECRET_KEY=r1_storage_secret
+          MEETSTACK_BOOTSTRAP_TOKEN=r1-bootstrap-token
+          NODE_ENV=test
+          API_PORT=3102
+          WEB_PORT=3100
+          TUNNEL_MODE=off
+          EOF
+
+      - name: Run isolated R2 E2E campaign
+        env:
+          PW_WORKERS: "1"
+          PW_RETRIES: "0"
+          R2_EVIDENCE_DIR: reports/e2e-r2
+        run: node scripts/r2-e2e.mjs --clean --test
+
+      - name: Upload E2E evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-e2e-r2-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/e2e-r2/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Tear down isolated E2E stack
+        if: always()
+        run: |
+          docker compose \
+            --project-name meetstack-r1 \
+            --env-file infra/.env.validation \
+            -f infra/docker-compose.yml \
+            -f infra/docker-compose.validation.yml \
             --profile local-db \
             --profile local-redis \
             --profile local-storage \

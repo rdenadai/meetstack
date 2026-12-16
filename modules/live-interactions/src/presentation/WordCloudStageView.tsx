@@ -106,7 +106,7 @@ export function WordCloudStageView({ code }: { code: string }) {
           <div className="flex flex-col items-center text-center space-y-6 quiz-animate-slide-up">
             <SessionQRCode
               sessionCode={state.joinCode}
-              customUrl={`${origin}/interactions`}
+              customUrl={joinUrl}
               size="lg"
               showCode={false}
               showCopy={false}

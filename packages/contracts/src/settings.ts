@@ -15,16 +15,36 @@ export const SettingsCategoryIdSchema = z.enum([
   "language",
   "accessibility",
   "workspace",
+  "branding",
   "modules",
   "infrastructure",
   "security",
   "audit",
   "about",
+  "profile",
+  "account-security",
+  "users",
+  "roles",
+  "data-recovery",
 ]);
 export type SettingsCategoryId = z.infer<typeof SettingsCategoryIdSchema>;
 
 export const ThemePreferenceSchema = z.enum(["light", "dark", "system"]);
 export type ThemePreference = z.infer<typeof ThemePreferenceSchema>;
+
+export const AppearanceModeSchema = ThemePreferenceSchema;
+export type AppearanceMode = ThemePreference;
+
+export const THEME_FAMILY_VALUES = [
+  "original",
+  "graphite",
+  "slate",
+  "midnight",
+  "stone",
+  "studio",
+] as const;
+export const ThemeFamilySchema = z.enum(THEME_FAMILY_VALUES);
+export type ThemeFamily = z.infer<typeof ThemeFamilySchema>;
 
 export const DensityPreferenceSchema = z.enum([
   "compact",
@@ -32,6 +52,32 @@ export const DensityPreferenceSchema = z.enum([
   "spacious",
 ]);
 export type DensityPreference = z.infer<typeof DensityPreferenceSchema>;
+export const InterfaceDensitySchema = DensityPreferenceSchema;
+export type InterfaceDensity = DensityPreference;
+
+export const ResolvedAppearanceSchema = z.object({
+  themeFamily: ThemeFamilySchema,
+  appearanceMode: ThemePreferenceSchema,
+  accentColor: z.enum([
+    "#356c58",
+    "#10b981",
+    "#0d9488",
+    "#0891b2",
+    "#2563eb",
+    "#4f46e5",
+    "#7c3aed",
+    "#c026d3",
+    "#db2777",
+    "#e11d48",
+    "#dc2626",
+    "#ea580c",
+    "#d97706",
+    "#65a30d",
+    "#52525b",
+  ]),
+  density: DensityPreferenceSchema,
+});
+export type ResolvedAppearance = z.infer<typeof ResolvedAppearanceSchema>;
 
 export const MotionPreferenceSchema = z.enum(["enabled", "reduced", "system"]);
 export type MotionPreference = z.infer<typeof MotionPreferenceSchema>;
@@ -59,15 +105,31 @@ export type TextScale = z.infer<typeof TextScaleSchema>;
 export const ACCENT_COLOR_VALUES = [
   "#356c58",
   "#10b981",
-  "#2563eb",
+  "#0d9488",
   "#0891b2",
+  "#2563eb",
   "#4f46e5",
   "#7c3aed",
-  "#d97706",
+  "#c026d3",
   "#db2777",
+  "#e11d48",
+  "#dc2626",
+  "#ea580c",
+  "#d97706",
+  "#65a30d",
   "#52525b",
 ] as const;
 export type AccentColor = (typeof ACCENT_COLOR_VALUES)[number];
+
+export const AccentColorIdSchema = z.enum(ACCENT_COLOR_VALUES);
+
+export const AppearancePreferencesSchema = z.object({
+  themeFamily: ThemeFamilySchema,
+  appearanceMode: AppearanceModeSchema,
+  accentColor: AccentColorIdSchema.nullable(),
+  density: InterfaceDensitySchema,
+});
+export type AppearancePreferences = z.infer<typeof AppearancePreferencesSchema>;
 
 export const AccentColorSchema = z
   .string()
@@ -98,7 +160,10 @@ export const UserPreferencesSchema = z.object({
   defaultRoute: DefaultRouteSchema.default("catalog"),
   sidebarBehavior: SidebarBehaviorSchema.default("adaptive"),
   confirmDestructiveActions: z.boolean().default(true),
-  theme: ThemePreferenceSchema.default("dark"),
+  // null inherits the workspace default (then the system default).
+  theme: ThemePreferenceSchema.nullable().default(null),
+  themeFamily: ThemeFamilySchema.nullable().default(null),
+  accentColor: z.enum(ACCENT_COLOR_VALUES).nullable().default(null),
   density: DensityPreferenceSchema.default("comfortable"),
   motion: MotionPreferenceSchema.default("system"),
   language: z.enum(["pt-BR", "en"]).default("pt-BR"),
@@ -118,9 +183,26 @@ export const UserPreferencesSchema = z.object({
 });
 export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
 
-export const UpdateUserPreferencesInputSchema = UserPreferencesSchema.omit({
-  updatedAt: true,
-}).partial();
+// Partial updates must not inject schema defaults for omitted fields.
+export const UpdateUserPreferencesInputSchema = z.object({
+  defaultRoute: DefaultRouteSchema.optional(),
+  sidebarBehavior: SidebarBehaviorSchema.optional(),
+  confirmDestructiveActions: z.boolean().optional(),
+  theme: ThemePreferenceSchema.nullable().optional(),
+  themeFamily: ThemeFamilySchema.nullable().optional(),
+  accentColor: z.enum(ACCENT_COLOR_VALUES).nullable().optional(),
+  density: DensityPreferenceSchema.optional(),
+  motion: MotionPreferenceSchema.optional(),
+  language: z.enum(["pt-BR", "en"]).optional(),
+  timezone: z.string().min(1).optional(),
+  dateFormat: DateFormatSchema.optional(),
+  timeFormat: TimeFormatSchema.optional(),
+  highContrast: z.boolean().optional(),
+  textScale: TextScaleSchema.optional(),
+  soundEffects: z.boolean().optional(),
+  presentationBetaImportModes: z.boolean().optional(),
+  presentationEnabledFormats: PresentationEnabledFormatsSchema.optional(),
+});
 export type UpdateUserPreferencesInput = z.infer<
   typeof UpdateUserPreferencesInputSchema
 >;
@@ -134,21 +216,23 @@ export const WorkspaceSettingsSchema = z.object({
     .default("Workspace principal para eventos e engajamento ao vivo."),
   defaultLanguage: z.enum(["pt-BR", "en"]).default("pt-BR"),
   defaultTimezone: z.string().min(1).default("America/Sao_Paulo"),
+  defaultThemeFamily: ThemeFamilySchema.default("original"),
+  defaultAppearanceMode: ThemePreferenceSchema.default("dark"),
   accentColor: AccentColorSchema,
   updatedBy: z.string().default("system"),
   updatedAt: z.string().default(() => new Date().toISOString()),
 });
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettingsSchema>;
 
-export const UpdateWorkspaceSettingsInputSchema = WorkspaceSettingsSchema.omit({
-  workspaceId: true,
-  updatedBy: true,
-  updatedAt: true,
-})
-  .partial()
-  .extend({
-    accentColor: z.enum(ACCENT_COLOR_VALUES).optional(),
-  });
+export const UpdateWorkspaceSettingsInputSchema = z.object({
+  name: z.string().min(1).max(120).optional(),
+  description: z.string().max(500).optional(),
+  defaultLanguage: z.enum(["pt-BR", "en"]).optional(),
+  defaultTimezone: z.string().min(1).optional(),
+  defaultThemeFamily: ThemeFamilySchema.optional(),
+  defaultAppearanceMode: ThemePreferenceSchema.optional(),
+  accentColor: z.enum(ACCENT_COLOR_VALUES).optional(),
+});
 export type UpdateWorkspaceSettingsInput = z.infer<
   typeof UpdateWorkspaceSettingsInputSchema
 >;
@@ -183,6 +267,8 @@ export const InfrastructureServiceStateSchema = z.enum([
   "maintenance",
   "unknown",
   "checking",
+  "disabled",
+  "not_configured",
 ]);
 export type InfrastructureServiceState = z.infer<
   typeof InfrastructureServiceStateSchema

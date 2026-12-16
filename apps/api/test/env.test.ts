@@ -73,7 +73,9 @@ describe("API Environment Validation", () => {
     expect(config.HOST).toBe("0.0.0.0");
     expect(config.NODE_ENV).toBe("test");
     expect(config.TUNNEL_MODE).toBe("off");
-    expect(config.CORS_ORIGIN).toBe("*");
+    expect(config.CORS_ORIGIN).toBe(
+      "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173",
+    );
   });
 
   it("coerces PORT from string to number", () => {

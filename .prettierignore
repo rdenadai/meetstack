@@ -1,0 +1,13 @@
+.agents/skills/
+.claude/skills/
+.github/skills/
+.github/agents/impeccable-*.agent.md
+**/.venv/
+**/.turbo/
+**/dist/
+**/coverage/
+test-results/
+playwright-report/
+scripts/benchmark/venv/
+.impeccable/hook.cache.json
+apps/web/src/docs/generated/

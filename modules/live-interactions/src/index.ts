@@ -1,4 +1,5 @@
 export { InteractionsShell } from "./presentation/InteractionsShell.js";
+export { EngagementAccess } from "./presentation/EngagementAccess.js";
 export { QuizShell } from "./presentation/QuizShell.js";
 export { WordCloudShell } from "./presentation/WordCloudShell.js";
 export { InteractionRemoteView } from "./presentation/InteractionRemoteView.js";

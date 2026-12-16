@@ -256,7 +256,7 @@ describe("MeetStack Multi-Agent Orchestration & Availability Manager", () => {
     );
 
     expect(failureRes.assigned).toBe(true);
-    expect(failureRes.agent).toBe("antigravity"); // Handed off to available agent
+    expect(failureRes.agent).toBe("claude"); // Preserves backend review specialization
     expect(failureRes.task.previousAgents).toContain("codex");
     expect(failureRes.task.affectedFiles).toEqual([
       "packages/core/src/db/schema.ts",
@@ -448,5 +448,22 @@ describe("MeetStack Multi-Agent Orchestration & Availability Manager", () => {
     expect(result.blockedReason).toContain(
       "não possui aprovação de revisão independente",
     );
+  });
+
+  it("Scenario 17: should block completion when provided evidence failed", () => {
+    scheduler.scheduleTask({
+      taskId: "task-failed-evidence",
+      title: "Executar quality gates",
+      category: "documentation_testing_refactor",
+    });
+
+    const result = scheduler.completeTask("task-failed-evidence", {
+      passed: false,
+      testCount: 2,
+    });
+
+    expect(result.state).toBe("BLOCKED");
+    expect(result.testEvidence?.passed).toBe(false);
+    expect(result.blockedReason).toContain("testes ou gates");
   });
 });

@@ -4,15 +4,23 @@ import {
   Activity,
   ArrowRight,
   CheckCircle2,
-  Globe,
+  DatabaseBackup,
   Layers,
-  Monitor,
-  Moon,
-  Palette,
   RotateCcw,
-  Sun,
+  Shield,
+  Users,
 } from "lucide-react";
-import { Badge, Button, Card, Switch, cn } from "@meetstack/ui";
+import { AccentColorPicker } from "./AccentColorPicker.js";
+import { ThemeSelectorCards } from "./ThemeSelectorCards.js";
+import { ThemeFamilyThumbnail } from "../theme-studio/ThemeFamilyThumbnail.js";
+import {
+  THEME_FAMILIES,
+  getThemeFamilyDefinition,
+  resolveThemeVariant,
+} from "../../lib/theme-registry.js";
+import { useTheme } from "../../context/ThemeContext.js";
+import { useWorkspaceSettings } from "../../context/WorkspaceSettingsContext.js";
+import { Button, Card, Switch, cn } from "@meetstack/ui";
 import type {
   DateFormat,
   DefaultRoute,
@@ -22,7 +30,6 @@ import type {
   SettingsCategoryId,
   SidebarBehavior,
   TextScale,
-  ThemePreference,
   TimeFormat,
 } from "@meetstack/contracts";
 import { useUserPreferences } from "../../context/UserPreferencesContext.js";
@@ -41,33 +48,38 @@ export function SettingsOverviewPanel({
   canManageModules: boolean;
 }) {
   const { t } = useTranslation("settings");
+  const { hasPermission } = useCapabilities();
 
-  const shortcuts: {
+  const canReadUsers = hasPermission("users.read");
+  const canReadRoles = hasPermission("roles.read");
+  const canManageSettings = hasPermission("settings.manage");
+
+  const adminCards: {
     id: SettingsCategoryId;
     title: string;
     desc: string;
-    icon: typeof Palette;
+    icon: typeof Shield;
     visible: boolean;
   }[] = [
     {
-      id: "appearance",
-      title: t("settings:shortcuts.appearanceTitle", "Aparência e tema"),
+      id: "users",
+      title: t("settings:nav.users", "Usuários"),
       desc: t(
-        "settings:shortcuts.appearanceDesc",
-        "Claro, escuro, sistema e densidade visual.",
+        "settings:users.desc",
+        "Gerencie contas, perfis de acesso e status no workspace.",
       ),
-      icon: Palette,
-      visible: true,
+      icon: Users,
+      visible: canReadUsers,
     },
     {
-      id: "language",
-      title: t("settings:shortcuts.languageTitle", "Idioma e região"),
+      id: "roles",
+      title: t("settings:nav.roles", "Perfis e permissões"),
       desc: t(
-        "settings:shortcuts.languageDesc",
-        "Português, inglês, fuso horário e formatos.",
+        "settings:roles.desc",
+        "Perfis nativos, perfis personalizados e matriz RBAC.",
       ),
-      icon: Globe,
-      visible: true,
+      icon: Shield,
+      visible: canReadRoles,
     },
     {
       id: "modules",
@@ -87,9 +99,21 @@ export function SettingsOverviewPanel({
         "Status do Fastify, PostgreSQL, Redis e Storage.",
       ),
       icon: Activity,
-      visible: true,
+      visible: canManageSettings,
+    },
+    {
+      id: "data-recovery",
+      title: t("settings:nav.dataRecovery", "Dados e recuperação"),
+      desc: t(
+        "settings:dataRecovery.docsDesc",
+        "Procedimentos operacionais de backup, verificação e restore.",
+      ),
+      icon: DatabaseBackup,
+      visible: canManageSettings,
     },
   ];
+
+  const visibleAdminCards = adminCards.filter((c) => c.visible);
 
   return (
     <div className="space-y-6" data-testid="settings-overview-panel">
@@ -126,26 +150,29 @@ export function SettingsOverviewPanel({
             </span>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onSelectCategory("infrastructure")}
-          className="h-7 text-xs gap-1 self-start sm:self-center"
-        >
-          <span>{t("settings:overview.viewInfra", "Ver infraestrutura")}</span>
-          <ArrowRight className="w-3 h-3" />
-        </Button>
+        {canManageSettings && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onSelectCategory("infrastructure")}
+            className="h-7 text-xs gap-1 self-start sm:self-center"
+          >
+            <span>
+              {t("settings:overview.viewInfra", "Ver infraestrutura")}
+            </span>
+            <ArrowRight className="w-3 h-3" />
+          </Button>
+        )}
       </div>
 
-      {/* Quick Shortcuts Grid */}
-      <div className="space-y-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("settings:overview.shortcutsHeading", "Atalhos rápidos")}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {shortcuts
-            .filter((s) => s.visible)
-            .map((item) => {
+      {/* Administration Grid (Gated by RBAC) */}
+      {visibleAdminCards.length > 0 && (
+        <div className="space-y-2.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t("settings:groups.system", "Administração")}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {visibleAdminCards.map((item) => {
               const Icon = item.icon;
               return (
                 <Card
@@ -181,8 +208,9 @@ export function SettingsOverviewPanel({
                 </Card>
               );
             })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -449,44 +477,13 @@ export function AppearancePanel({
   highlightedKey: string | null;
   onOpenAccessibility: () => void;
 }) {
-  const { t } = useTranslation("settings");
-  const { preferences, updatePreferences } = useUserPreferences();
-
-  const themeCards: {
-    value: ThemePreference;
-    label: string;
-    icon: typeof Sun;
-    previewBg: string;
-    previewCard: string;
-    previewAccent: string;
-  }[] = [
-    {
-      value: "light",
-      label: t("settings:appearance.themes.light", "Claro"),
-      icon: Sun,
-      previewBg: "bg-[#F7F8F5]",
-      previewCard: "bg-white border-[#E0E6DE]",
-      previewAccent: "bg-[#356C58]",
-    },
-    {
-      value: "dark",
-      label: t("settings:appearance.themes.dark", "Escuro"),
-      icon: Moon,
-      previewBg: "bg-[#111513]",
-      previewCard: "bg-[#1D2420] border-[#2C3630]",
-      previewAccent: "bg-[#A8C5AE]",
-    },
-    {
-      value: "system",
-      label: t("settings:appearance.themes.system", "Sistema"),
-      icon: Monitor,
-      previewBg:
-        "bg-[linear-gradient(90deg,#F7F8F5_0%,#F7F8F5_50%,#111513_50%,#111513_100%)]",
-      previewCard:
-        "bg-[linear-gradient(90deg,#fff_0%,#fff_50%,#1D2420_50%,#1D2420_100%)] border-[#718078]",
-      previewAccent: "bg-primary",
-    },
-  ];
+  const { t, i18n } = useTranslation("settings");
+  const { preferences, resolvedAppearance, updatePreferences } =
+    useUserPreferences();
+  const { workspaceVisualDefaults, workspaceAccentColor } =
+    useWorkspaceSettings();
+  const { systemTheme } = useTheme();
+  const isPortuguese = i18n.resolvedLanguage?.startsWith("pt") ?? true;
 
   const densityOptions: { value: DensityPreference; label: string }[] = [
     {
@@ -503,9 +500,13 @@ export function AppearancePanel({
     },
   ];
 
+  const familyName = (id: (typeof THEME_FAMILIES)[number]["id"]) => {
+    const definition = getThemeFamilyDefinition(id);
+    return isPortuguese ? definition.name["pt-BR"] : definition.name.en;
+  };
+
   return (
     <div className="space-y-6" data-testid="settings-appearance-panel">
-      {/* Theme Picker */}
       <div
         id="setting-user.theme"
         className={cn(
@@ -514,88 +515,149 @@ export function AppearancePanel({
             "ring-1 ring-primary/40 bg-primary/5",
         )}
       >
-        <div className="pb-2 border-b border-border/60">
+        <div className="border-b border-border/60 pb-2">
           <h3 className="text-sm font-semibold text-foreground">
             {t("settings:appearance.themeTitle", "Tema da interface")}
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {t(
               "settings:appearance.themeDesc",
-              "Selecione o esquema de cores ou acompanhe o sistema operacional.",
+              "Selecione o modo de aparência ou acompanhe o sistema operacional.",
             )}
           </p>
         </div>
+        <ThemeSelectorCards
+          value={resolvedAppearance.appearanceMode}
+          onChange={(theme) => void updatePreferences({ theme })}
+        />
+        {preferences.theme !== null && (
+          <button
+            type="button"
+            onClick={() => void updatePreferences({ theme: null })}
+            className="text-xs font-medium text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+          >
+            {t(
+              "settings:themeStudio.inherit.useWorkspaceMode",
+              "Herdar padrão do workspace ({{mode}})",
+              {
+                mode: workspaceVisualDefaults.defaultAppearanceMode,
+              },
+            )}
+          </button>
+        )}
+      </div>
 
-        <div
-          role="radiogroup"
-          aria-label={t("settings:appearance.themeTitle", "Tema da interface")}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-        >
-          {themeCards.map((card) => {
-            const Icon = card.icon;
-            const selected = preferences.theme === card.value;
-            return (
-              <button
-                key={card.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                data-testid={`theme-card-${card.value}`}
-                onClick={() => void updatePreferences({ theme: card.value })}
-                className={cn(
-                  "text-left rounded-xl border p-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                    : "border-border bg-card hover:bg-accent/40",
-                )}
-              >
-                <div
+      <SettingsSection
+        title={t("settings:themeStudio.families.title", "Família visual")}
+        description={t(
+          "settings:themeStudio.families.description",
+          "Superfícies, bordas e contraste. A cor de destaque é independente.",
+        )}
+        scope="USER"
+      >
+        <div className="p-4">
+          <div
+            role="radiogroup"
+            aria-label={t(
+              "settings:themeStudio.families.title",
+              "Família visual",
+            )}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {THEME_FAMILIES.map((definition) => {
+              const selected = resolvedAppearance.themeFamily === definition.id;
+              const name = familyName(definition.id);
+              const previewVariant = resolveThemeVariant(
+                resolvedAppearance.appearanceMode,
+                systemTheme,
+              );
+              return (
+                <button
+                  key={definition.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  data-testid={`settings-theme-family-${definition.id}`}
+                  onClick={() =>
+                    void updatePreferences({ themeFamily: definition.id })
+                  }
                   className={cn(
-                    "h-16 rounded-lg border border-border/60 p-2 flex flex-col justify-between mb-2.5",
-                    card.previewBg,
+                    "rounded-xl border p-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                    selected
+                      ? "border-primary bg-selected/50"
+                      : "border-border bg-card hover:bg-accent/40",
                   )}
                 >
-                  <div className="flex items-center gap-1">
-                    <span
-                      className={cn("w-2 h-2 rounded-full", card.previewAccent)}
-                    />
-                    <span className="w-8 h-1.5 rounded bg-current opacity-20" />
-                  </div>
-                  <div
-                    className={cn(
-                      "h-6 rounded border p-1 flex items-center gap-1.5",
-                      card.previewCard,
+                  <ThemeFamilyThumbnail
+                    family={definition.id}
+                    variant={previewVariant}
+                    accentColor={resolvedAppearance.accentColor}
+                  />
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      {name}
+                    </span>
+                    {selected && (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
                     )}
-                  >
-                    <span
-                      className={cn(
-                        "w-2.5 h-2.5 rounded-sm",
-                        card.previewAccent,
-                      )}
-                    />
-                    <span className="w-12 h-1.5 rounded bg-current opacity-25" />
                   </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <Icon className="w-3.5 h-3.5 text-muted-foreground" />
-                    {card.label}
-                  </span>
-                  {selected && (
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] py-0 px-1.5 bg-primary/10 text-primary border-primary/20"
-                    >
-                      {t("settings:active", "Ativo")}
-                    </Badge>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
+          {preferences.themeFamily === null ? (
+            <p className="mt-3 text-[11px] text-muted-foreground">
+              {t(
+                "settings:themeStudio.inherit.usingWorkspaceFamily",
+                "Usando padrão do workspace: {{family}}",
+                {
+                  family: familyName(
+                    workspaceVisualDefaults.defaultThemeFamily,
+                  ),
+                },
+              )}
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void updatePreferences({ themeFamily: null })}
+              className="mt-3 rounded text-xs font-medium text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(
+                "settings:themeStudio.inherit.useWorkspaceFamily",
+                "Herdar padrão do workspace ({{family}})",
+                {
+                  family: familyName(
+                    workspaceVisualDefaults.defaultThemeFamily,
+                  ),
+                },
+              )}
+            </button>
+          )}
         </div>
-      </div>
+      </SettingsSection>
+
+      {/* Personal Accent Color */}
+      <SettingsSection
+        title={t("settings:accent.title", "Cor de destaque")}
+        description={t(
+          "settings:accent.desc",
+          "Personaliza a cor de destaque da sua interface pessoal sem alterar o workspace.",
+        )}
+        scope="USER"
+      >
+        <div className="p-4">
+          <AccentColorPicker
+            value={resolvedAppearance.accentColor}
+            language={preferences.language}
+            inherited={preferences.accentColor === null}
+            inheritedColor={workspaceAccentColor}
+            onInherit={() => void updatePreferences({ accentColor: null })}
+            onChange={(accentColor) => void updatePreferences({ accentColor })}
+            onReset={() => void updatePreferences({ accentColor: null })}
+          />
+        </div>
+      </SettingsSection>
 
       {/* Density & Motion */}
       <SettingsSection

@@ -13,12 +13,13 @@ export function DashboardLayout({
   onNavigate,
   children,
 }: DashboardLayoutProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [isStudioImmersive, setIsStudioImmersive] = useState<boolean>(() =>
-    typeof document !== "undefined"
-      ? document.documentElement.dataset.studioImmersive === "true"
-      : false,
-  );
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isStudioImmersive, setIsStudioImmersive] = useState<boolean>(() => {
+    if (typeof document === "undefined") {
+      return false;
+    }
+    return document.documentElement.dataset.studioImmersive === "true";
+  });
 
   useEffect(() => {
     const syncImmersive = (e: Event) => {
@@ -56,8 +57,8 @@ export function DashboardLayout({
         <Sidebar
           currentRoute={currentRoute}
           onNavigate={onNavigate}
-          isMobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
         />
       )}
 
@@ -70,7 +71,7 @@ export function DashboardLayout({
         {!isStudioImmersive && (
           <Header
             currentRoute={currentRoute}
-            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onOpenMobileMenu={() => setMobileOpen(true)}
           />
         )}
 
@@ -82,7 +83,9 @@ export function DashboardLayout({
                 ? "overflow-y-auto lg:overflow-hidden flex flex-col"
                 : isFixedLayoutRoute
                   ? "max-w-7xl p-3 sm:p-4 md:p-5 overflow-y-auto lg:overflow-hidden flex flex-col"
-                  : "max-w-7xl p-4 sm:p-6 md:p-8"
+                  : currentRoute === "settings"
+                    ? "px-4 sm:px-6 lg:px-8 py-5"
+                    : "max-w-7xl p-4 sm:p-6 md:p-8"
           }`}
         >
           {children}

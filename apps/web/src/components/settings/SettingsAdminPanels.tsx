@@ -11,10 +11,13 @@ import {
   HardDrive,
   History,
   Info,
+  Layers,
   Lock,
+  Palette,
   RefreshCw,
   Search,
   Server,
+  Shield,
   ShieldCheck,
   WifiOff,
   X,
@@ -25,28 +28,64 @@ import {
   Card,
   Input,
   Switch,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Textarea,
   cn,
+  studioFetch,
+  MeetStackLogo,
 } from "@meetstack/ui";
 import type {
   InfrastructureReport,
   InfrastructureServiceItem,
   InfrastructureServiceState,
   SystemAbout,
+  AccentColor,
+  ThemeFamily,
+  ThemePreference,
   WorkspaceSettings,
 } from "@meetstack/contracts";
-import { SettingsRow, SettingsSection } from "./SettingsPrimitives.js";
+import {
+  SettingsPagination,
+  SettingsRow,
+  SettingsSection,
+} from "./SettingsPrimitives.js";
 import { AccentColorPicker } from "./AccentColorPicker.js";
+import { ThemePreview } from "../theme-studio/ThemePreview.js";
+import { ThemeFamilyThumbnail } from "../theme-studio/ThemeFamilyThumbnail.js";
+import {
+  THEME_FAMILIES,
+  getThemeFamilyDefinition,
+  resolveThemeVariant,
+} from "../../lib/theme-registry.js";
 import { useUserPreferences } from "../../context/UserPreferencesContext.js";
+import { useTheme } from "../../context/ThemeContext.js";
 import { useWorkspaceSettings } from "../../context/WorkspaceSettingsContext.js";
 import { formatRegionalDateTime } from "../../lib/regional-format.js";
+import { AccessControlRows } from "./AccessControlToggle.js";
 
 const ADMIN_HEADERS = {
   "Content-Type": "application/json",
-  "x-workspace-id": "default",
-  "x-user-id": "admin",
-  "x-user-role": "admin",
 };
+
+function readSettingsTab<T extends string>(
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  if (typeof window === "undefined") return fallback;
+  const value = new URL(window.location.href).searchParams.get("tab");
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+function pushSettingsTab(tab: string): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  url.searchParams.set("tab", tab);
+  window.history.pushState({ settingsTab: tab }, "", url);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
 
 function formatUptime(seconds: number): string {
   const days = Math.floor(seconds / 86400);
@@ -59,16 +98,13 @@ function formatUptime(seconds: number): string {
 
 export function WorkspaceSettingsPanel() {
   const { t } = useTranslation("settings");
-  const { preferences } = useUserPreferences();
   const {
     settings: serverState,
     loading,
-    setPreviewAccentColor,
     commitSettings,
   } = useWorkspaceSettings();
   const [name, setName] = useState("MeetStack Workspace");
   const [description, setDescription] = useState("");
-  const [accentColor, setAccentColor] = useState("#356c58");
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -76,36 +112,23 @@ export function WorkspaceSettingsPanel() {
     if (!serverState) return;
     setName(serverState.name);
     setDescription(serverState.description);
-    setAccentColor(serverState.accentColor);
   }, [serverState]);
-
-  useEffect(
-    () => () => {
-      setPreviewAccentColor(null);
-    },
-    [setPreviewAccentColor],
-  );
 
   const isDirty = useMemo(() => {
     if (!serverState) return false;
-    return (
-      name !== serverState.name ||
-      description !== serverState.description ||
-      accentColor.toLowerCase() !== serverState.accentColor.toLowerCase()
-    );
-  }, [serverState, name, description, accentColor]);
+    return name !== serverState.name || description !== serverState.description;
+  }, [serverState, name, description]);
 
   const handleSave = async () => {
     setSaving(true);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/settings/workspace", {
+      const res = await studioFetch("/api/settings/workspace", {
         method: "PATCH",
         headers: ADMIN_HEADERS,
         body: JSON.stringify({
           name,
           description,
-          accentColor,
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -115,10 +138,6 @@ export function WorkspaceSettingsPanel() {
         t("settings:workspace.saved", "Configurações do workspace salvas."),
       );
     } catch {
-      if (serverState) {
-        setAccentColor(serverState.accentColor);
-      }
-      setPreviewAccentColor(null);
       setStatusMsg(
         t("settings:workspace.saveError", "Falha ao salvar alterações."),
       );
@@ -131,8 +150,6 @@ export function WorkspaceSettingsPanel() {
     if (!serverState) return;
     setName(serverState.name);
     setDescription(serverState.description);
-    setAccentColor(serverState.accentColor);
-    setPreviewAccentColor(null);
   };
 
   if (loading && !serverState) {
@@ -153,6 +170,18 @@ export function WorkspaceSettingsPanel() {
         )}
         scope="WORKSPACE"
       >
+        <div className="flex items-center gap-3 border-b border-border/60 p-4">
+          <MeetStackLogo size="lg" variant="icon" decorative />
+          <div>
+            <div className="text-sm font-semibold">MeetStack Admin Center</div>
+            <div className="text-xs text-muted-foreground">
+              {t(
+                "settings:about.sanitizedCopy",
+                "Diagnósticos sem segredos, tokens ou dados pessoais.",
+              )}
+            </div>
+          </div>
+        </div>
         <SettingsRow title={t("settings:workspace.name", "Nome do workspace")}>
           <Input
             value={name}
@@ -169,26 +198,6 @@ export function WorkspaceSettingsPanel() {
             className="w-full sm:w-96 min-h-20 text-xs resize-y"
           />
         </SettingsRow>
-      </SettingsSection>
-
-      <SettingsSection
-        title={t("settings:workspace.identityTitle", "Identidade visual")}
-        description={t(
-          "settings:workspace.identityDesc",
-          "A cor é compartilhada neste workspace e preserva os estados semânticos de sucesso, alerta e erro.",
-        )}
-        scope="WORKSPACE"
-      >
-        <div className="p-4">
-          <AccentColorPicker
-            value={accentColor}
-            language={preferences.language}
-            onChange={(color) => {
-              setAccentColor(color);
-              setPreviewAccentColor(color);
-            }}
-          />
-        </div>
       </SettingsSection>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -221,6 +230,409 @@ export function WorkspaceSettingsPanel() {
           </Button>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function WorkspaceBrandingPanel() {
+  const { t, i18n } = useTranslation("settings");
+  const { preferences } = useUserPreferences();
+  const { systemTheme } = useTheme();
+  const { settings, loading, setPreviewAccentColor, commitSettings } =
+    useWorkspaceSettings();
+  const brandingTabs = ["palette", "precedence"] as const;
+  type BrandingTab = (typeof brandingTabs)[number];
+  const [activeTab, setActiveTab] = useState<BrandingTab>(() =>
+    readSettingsTab(brandingTabs, "palette"),
+  );
+  const [accentColor, setAccentColor] = useState<AccentColor>("#356c58");
+  const [defaultThemeFamily, setDefaultThemeFamily] =
+    useState<ThemeFamily>("original");
+  const [defaultAppearanceMode, setDefaultAppearanceMode] =
+    useState<ThemePreference>("dark");
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const isPortuguese = i18n.resolvedLanguage?.startsWith("pt") ?? true;
+
+  useEffect(() => {
+    if (!settings) return;
+    setAccentColor(settings.accentColor as AccentColor);
+    setDefaultThemeFamily(settings.defaultThemeFamily ?? "original");
+    setDefaultAppearanceMode(settings.defaultAppearanceMode ?? "dark");
+  }, [settings]);
+  useEffect(() => {
+    const handlePopState = () =>
+      setActiveTab(readSettingsTab(brandingTabs, "palette"));
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+  useEffect(() => () => setPreviewAccentColor(null), [setPreviewAccentColor]);
+
+  const isDirty = Boolean(
+    settings &&
+    (accentColor.toLowerCase() !== settings.accentColor.toLowerCase() ||
+      defaultThemeFamily !== (settings.defaultThemeFamily ?? "original") ||
+      defaultAppearanceMode !== (settings.defaultAppearanceMode ?? "dark")),
+  );
+
+  const familyName = (id: ThemeFamily) => {
+    const definition = getThemeFamilyDefinition(id);
+    return isPortuguese ? definition.name["pt-BR"] : definition.name.en;
+  };
+
+  const previewVariant = resolveThemeVariant(
+    defaultAppearanceMode,
+    systemTheme,
+  );
+
+  const save = async () => {
+    setSaving(true);
+    setStatus(null);
+    try {
+      const response = await studioFetch("/api/settings/workspace", {
+        method: "PATCH",
+        headers: ADMIN_HEADERS,
+        body: JSON.stringify({
+          accentColor,
+          defaultThemeFamily,
+          defaultAppearanceMode,
+        }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      commitSettings((await response.json()) as WorkspaceSettings);
+      setPreviewAccentColor(null);
+      setStatus(t("settings:workspace.saved", "Identidade visual salva."));
+    } catch {
+      setStatus(
+        t("settings:workspace.saveError", "Falha ao salvar alterações."),
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading && !settings)
+    return (
+      <div className="py-10 text-center text-xs text-muted-foreground">
+        {t("settings:loading", "Carregando configurações...")}
+      </div>
+    );
+
+  return (
+    <div className="space-y-3" data-testid="settings-workspace-branding-panel">
+      <SettingsSection
+        title={t("settings:workspace.identityTitle", "Identidade visual")}
+        description={t(
+          "settings:workspace.identityDesc",
+          "Defina os padrões visuais compartilhados e deixe claro como as preferências são priorizadas.",
+        )}
+        scope="WORKSPACE"
+      >
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => {
+            if (!brandingTabs.includes(value as BrandingTab)) return;
+            setActiveTab(value as BrandingTab);
+            pushSettingsTab(value);
+          }}
+          className="space-y-3"
+        >
+          <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+            <TabsTrigger
+              value="palette"
+              data-testid="branding-tab-palette"
+              className="shrink-0 gap-1.5 text-xs"
+            >
+              <Palette className="h-3.5 w-3.5" />
+              {t("settings:workspace.brandingTabs.palette", "Padrões visuais")}
+            </TabsTrigger>
+            <TabsTrigger
+              value="precedence"
+              data-testid="branding-tab-precedence"
+              className="shrink-0 gap-1.5 text-xs"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {t(
+                "settings:workspace.brandingTabs.precedence",
+                "Precedência de cores",
+              )}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="palette" className="mt-0 space-y-4 p-4">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-foreground">
+                    {t(
+                      "settings:themeStudio.families.title",
+                      "Família visual padrão",
+                    )}
+                  </h3>
+                  <div
+                    role="radiogroup"
+                    aria-label={t(
+                      "settings:themeStudio.families.title",
+                      "Família visual padrão",
+                    )}
+                    className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                  >
+                    {THEME_FAMILIES.map((definition) => {
+                      const selected = defaultThemeFamily === definition.id;
+                      return (
+                        <button
+                          key={definition.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          data-testid={`workspace-theme-family-${definition.id}`}
+                          onClick={() => setDefaultThemeFamily(definition.id)}
+                          className={cn(
+                            "rounded-lg border p-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            selected
+                              ? "border-primary bg-selected/50"
+                              : "border-border bg-card hover:bg-accent/40",
+                          )}
+                        >
+                          <ThemeFamilyThumbnail
+                            family={definition.id}
+                            variant={previewVariant}
+                            accentColor={accentColor}
+                          />
+                          <div className="mt-1.5 flex items-center justify-between gap-1">
+                            <span className="truncate text-[11px] font-semibold">
+                              {familyName(definition.id)}
+                            </span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-foreground">
+                    {t("settings:themeStudio.modes.title", "Modo padrão")}
+                  </h3>
+                  <div
+                    role="radiogroup"
+                    aria-label={t(
+                      "settings:themeStudio.modes.title",
+                      "Modo padrão",
+                    )}
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {(
+                      [
+                        [
+                          "light",
+                          t("settings:appearance.themes.light", "Claro"),
+                        ],
+                        [
+                          "dark",
+                          t("settings:appearance.themes.dark", "Escuro"),
+                        ],
+                        [
+                          "system",
+                          t("settings:appearance.themes.system", "Sistema"),
+                        ],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={defaultAppearanceMode === value}
+                        data-testid={`workspace-theme-mode-${value}`}
+                        onClick={() => setDefaultAppearanceMode(value)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          defaultAppearanceMode === value
+                            ? "border-primary bg-selected/60 text-foreground"
+                            : "border-border bg-card text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-xs font-semibold text-foreground">
+                    {t(
+                      "settings:workspace.institutionalColor",
+                      "Cor institucional",
+                    )}
+                  </h3>
+                  <AccentColorPicker
+                    value={accentColor}
+                    language={preferences.language}
+                    showPreview={false}
+                    showHeader={false}
+                    onChange={(color) => {
+                      setAccentColor(color);
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="min-w-0 space-y-2">
+                <h3 className="text-xs font-semibold text-foreground">
+                  {t(
+                    "settings:workspace.previewScope",
+                    "Prévia do padrão compartilhado",
+                  )}
+                </h3>
+                <ThemePreview
+                  family={defaultThemeFamily}
+                  variant={previewVariant}
+                  accentColor={accentColor}
+                  density="comfortable"
+                  view="admin"
+                />
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t(
+                    "settings:workspace.defaultScopeNotice",
+                    "Aplica-se a quem não definiu preferências pessoais. Preferências pessoais explícitas permanecem intactas.",
+                  )}
+                </p>
+              </div>
+            </div>
+          </TabsContent>
+          <TabsContent value="precedence" className="mt-0 space-y-3 p-4">
+            <Card className="border border-border bg-card p-4">
+              <h3 className="text-sm font-semibold">
+                {t(
+                  "settings:workspace.colorPrecedenceTitle",
+                  "Precedência de cores",
+                )}
+              </h3>
+              <div className="mt-3 space-y-2 text-xs">
+                <ColorPrecedenceRow
+                  label={t(
+                    "settings:workspace.systemDefault",
+                    "Padrão do sistema",
+                  )}
+                  color="#356c58"
+                />
+                <ColorPrecedenceRow
+                  label={t(
+                    "settings:workspace.institutionalColor",
+                    "Cor institucional do workspace",
+                  )}
+                  color={accentColor}
+                  highlighted
+                />
+                <ColorPrecedenceRow
+                  label={t(
+                    "settings:workspace.personalAccent",
+                    "Acento pessoal",
+                  )}
+                  color={preferences.accentColor ?? accentColor}
+                  value={
+                    preferences.accentColor ??
+                    t(
+                      "settings:workspace.inheritsWorkspace",
+                      "herda do workspace",
+                    )
+                  }
+                />
+              </div>
+              <p className="mt-3 text-[11px] text-muted-foreground">
+                {t(
+                  "settings:workspace.colorPrecedenceDesc",
+                  "O acento pessoal tem precedência para a sua conta; sem acento pessoal, o workspace usa a cor institucional e, por fim, o padrão do sistema.",
+                )}
+              </p>
+              <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+                <div className="rounded-md border border-border/70 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {t("settings:themeStudio.families.title", "Família padrão")}
+                  </div>
+                  <div className="mt-1 font-medium">
+                    {familyName(settings?.defaultThemeFamily ?? "original")}
+                  </div>
+                </div>
+                <div className="rounded-md border border-border/70 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {t("settings:themeStudio.modes.title", "Modo padrão")}
+                  </div>
+                  <div className="mt-1 font-medium">
+                    {settings?.defaultAppearanceMode ?? "dark"}
+                  </div>
+                </div>
+                <div className="rounded-md border border-border/70 p-2.5">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    {t(
+                      "settings:workspace.personalOverrides",
+                      "Overrides pessoais",
+                    )}
+                  </div>
+                  <div className="mt-1 font-medium">
+                    {preferences.themeFamily ||
+                    preferences.theme ||
+                    preferences.accentColor
+                      ? t("settings:active", "Ativo")
+                      : t(
+                          "settings:workspace.inheritsWorkspace",
+                          "herda do workspace",
+                        )}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </SettingsSection>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground">
+          {isDirty
+            ? t("settings:workspace.pendingChanges", "Alterações pendentes")
+            : (status ?? "")}
+        </span>
+        <Button
+          size="sm"
+          disabled={!isDirty || saving}
+          onClick={() => void save()}
+          data-testid="workspace-branding-save-btn"
+          className="text-xs"
+        >
+          {saving
+            ? t("settings:saveStatus.saving", "Salvando...")
+            : t("settings:workspace.save", "Salvar alterações")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ColorPrecedenceRow({
+  label,
+  color,
+  value = color,
+  highlighted = false,
+}: {
+  label: string;
+  color: string;
+  value?: string;
+  highlighted?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 rounded-md border p-2.5",
+        highlighted ? "border-primary/30 bg-primary/5" : "border-border/70",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="h-2.5 w-2.5 shrink-0 rounded-full border border-foreground/15"
+          style={{ backgroundColor: color }}
+        />
+        <span>{label}</span>
+      </span>
+      <span className="shrink-0 font-mono text-muted-foreground">{value}</span>
     </div>
   );
 }
@@ -291,6 +703,13 @@ export function InfrastructureCenterPanel() {
           badge: "bg-sky-500/10 text-sky-500 border-sky-500/20",
           icon: <RefreshCw className="w-3.5 h-3.5 text-sky-500 animate-spin" />,
         };
+      case "disabled":
+      case "not_configured":
+        return {
+          label: t("settings:infra.states.disabled", "Desativado"),
+          badge: "bg-muted text-muted-foreground border-border",
+          icon: <WifiOff className="w-3.5 h-3.5 text-muted-foreground" />,
+        };
       default:
         return {
           label: t("settings:infra.states.unknown", "Desconhecido"),
@@ -321,6 +740,17 @@ export function InfrastructureCenterPanel() {
 
   return (
     <div className="space-y-6" data-testid="settings-infrastructure-panel">
+      <div>
+        <h2 className="text-xl font-semibold text-foreground">
+          {t("settings:systemInformation.title", "Informações do sistema")}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(
+            "settings:systemInformation.description",
+            "Acompanhe a infraestrutura, a versão e o estado operacional da sua instalação.",
+          )}
+        </p>
+      </div>
       {/* Header Summary */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card/60">
         <div className="flex items-center gap-3">
@@ -536,69 +966,121 @@ export function InfrastructureCenterPanel() {
 
 export function SecurityAdminPanel() {
   const { t } = useTranslation("settings");
+  const securityTabs = ["governance", "access"] as const;
+  type SecurityTab = (typeof securityTabs)[number];
+  const [activeTab, setActiveTab] = useState<SecurityTab>(() =>
+    readSettingsTab(securityTabs, "governance"),
+  );
+
+  useEffect(() => {
+    const handlePopState = () =>
+      setActiveTab(readSettingsTab(securityTabs, "governance"));
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   return (
-    <div className="space-y-6" data-testid="settings-security-panel">
-      <SettingsSection
-        title={t("settings:security.title", "Segurança e governança")}
-        description={t(
-          "settings:security.desc",
-          "Políticas ativas de proteção, isolamento por workspace e recuperação administrativa.",
-        )}
-        scope="SYSTEM"
+    <div className="space-y-3" data-testid="settings-security-panel">
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (!securityTabs.includes(value as SecurityTab)) return;
+          setActiveTab(value as SecurityTab);
+          pushSettingsTab(value);
+        }}
+        className="space-y-3"
       >
-        <SettingsRow
-          title={t(
-            "settings:security.rbacTitle",
-            "Controle de acesso administrativo (RBAC)",
-          )}
-          description={t(
-            "settings:security.rbacDesc",
-            "Operações administrativas exigem privilégios validados pelo servidor.",
-          )}
-        >
-          <Badge
-            variant="outline"
-            className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 gap-1"
+        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
+          <TabsTrigger
+            value="governance"
+            data-testid="security-tab-governance"
+            className="shrink-0 gap-1.5 text-xs"
           >
-            <Lock className="w-3 h-3" />
-            <span>{t("settings:active", "Ativo")}</span>
-          </Badge>
-        </SettingsRow>
-        <SettingsRow
-          title={t(
-            "settings:security.criticalTitle",
-            "Proteção de módulos essenciais",
-          )}
-          description={t(
-            "settings:security.criticalDesc",
-            "Os módulos settings, feature_flags e auth são protegidos contra desativação acidental.",
-          )}
-        >
-          <Badge
-            variant="outline"
-            className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            <Shield className="h-3.5 w-3.5" />
+            {t("settings:security.tabs.governance", "Governança e proteção")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="access"
+            data-testid="security-tab-access"
+            className="shrink-0 gap-1.5 text-xs"
           >
-            {t("settings:security.enforced", "Imposto")}
-          </Badge>
-        </SettingsRow>
-        <SettingsRow
-          title={t(
-            "settings:security.workspaceIsolation",
-            "Isolamento por Workspace",
-          )}
-          description={t(
-            "settings:security.workspaceIsolationDesc",
-            "Overrides de workspace não podem contornar bloqueios globais nem Kill Switches.",
-          )}
-        >
-          <Badge
-            variant="outline"
-            className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+            <Lock className="h-3.5 w-3.5" />
+            {t("settings:security.tabs.access", "Controle de acesso")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="governance" className="mt-0">
+          <SettingsSection
+            title={t("settings:security.title", "Segurança e governança")}
+            description={t(
+              "settings:security.desc",
+              "Políticas ativas de proteção, isolamento por workspace e recuperação administrativa.",
+            )}
+            scope="SYSTEM"
           >
-            {t("settings:security.enforced", "Imposto")}
-          </Badge>
-        </SettingsRow>
-      </SettingsSection>
+            <SettingsRow
+              title={t(
+                "settings:security.rbacTitle",
+                "Controle de acesso administrativo (RBAC)",
+              )}
+              description={t(
+                "settings:security.rbacDesc",
+                "Operações administrativas exigem privilégios validados pelo servidor.",
+              )}
+            >
+              <Badge
+                variant="outline"
+                className="gap-1 border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
+              >
+                <Lock className="h-3 w-3" />
+                <span>{t("settings:active", "Ativo")}</span>
+              </Badge>
+            </SettingsRow>
+            <SettingsRow
+              title={t(
+                "settings:security.criticalTitle",
+                "Proteção de módulos essenciais",
+              )}
+              description={t(
+                "settings:security.criticalDesc",
+                "Os módulos settings, feature_flags e auth são protegidos contra desativação acidental.",
+              )}
+            >
+              <Badge
+                variant="outline"
+                className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
+              >
+                {t("settings:security.enforced", "Imposto")}
+              </Badge>
+            </SettingsRow>
+            <SettingsRow
+              title={t(
+                "settings:security.workspaceIsolation",
+                "Isolamento por Workspace",
+              )}
+              description={t(
+                "settings:security.workspaceIsolationDesc",
+                "Overrides de workspace não podem contornar bloqueios globais nem Kill Switches.",
+              )}
+            >
+              <Badge
+                variant="outline"
+                className="border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
+              >
+                {t("settings:security.enforced", "Imposto")}
+              </Badge>
+            </SettingsRow>
+          </SettingsSection>
+        </TabsContent>
+        <TabsContent value="access" className="mt-0">
+          <SettingsSection
+            title={t("settings:access.title")}
+            description={t("settings:access.desc")}
+            scope="SYSTEM"
+          >
+            <AccessControlRows />
+          </SettingsSection>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -606,7 +1088,8 @@ export function SecurityAdminPanel() {
 interface CombinedAuditRow {
   id: string;
   timestamp: string;
-  actorId: string;
+  actorId: string | null;
+  actorName: string;
   category: string;
   target: string;
   scope: string;
@@ -624,6 +1107,8 @@ export function AuditLogPanel() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedEvent, setSelectedEvent] = useState<CombinedAuditRow | null>(
     null,
   );
@@ -648,10 +1133,22 @@ export function AuditLogPanel() {
         (!q ||
           ev.target.toLowerCase().includes(q) ||
           ev.action.toLowerCase().includes(q) ||
-          ev.actorId.toLowerCase().includes(q) ||
+          ev.actorName.toLowerCase().includes(q) ||
+          (ev.actorId ?? "").toLowerCase().includes(q) ||
           (ev.reason ?? "").toLowerCase().includes(q)),
     );
   }, [events, query, categoryFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paged = useMemo(
+    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filtered, safePage, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, categoryFilter, pageSize]);
 
   const actionLabel = (action: string) => {
     const labels: Record<string, string> = {
@@ -702,6 +1199,7 @@ export function AuditLogPanel() {
             {t("settings:audit.modules", "Módulos")}
           </option>
           <option value="workspace">Workspace</option>
+          <option value="iam">IAM</option>
         </select>
         <Badge variant="outline" className="text-xs">
           {t("settings:audit.recordCount", {
@@ -740,7 +1238,7 @@ export function AuditLogPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {filtered.slice(0, 50).map((ev) => (
+                {paged.map((ev) => (
                   <tr
                     key={ev.id}
                     className="hover:bg-muted/20 cursor-pointer"
@@ -756,7 +1254,12 @@ export function AuditLogPanel() {
                     <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground">
                       {formatRegionalDateTime(ev.timestamp, preferences)}
                     </td>
-                    <td className="py-2.5 px-3 font-mono">{ev.actorId}</td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-medium">{ev.actorName}</div>
+                      <div className="font-mono text-[10px] text-muted-foreground">
+                        {ev.actorId ?? "—"}
+                      </div>
+                    </td>
                     <td className="py-2.5 px-3">{ev.category}</td>
                     <td className="py-2.5 px-3 font-mono">{ev.target}</td>
                     <td className="py-2.5 px-3 font-medium">
@@ -774,12 +1277,27 @@ export function AuditLogPanel() {
         )}
       </Card>
 
+      <SettingsPagination
+        page={safePage}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={filtered.length}
+        pageSize={pageSize}
+        pageSizeOptions={[10, 20, 50]}
+        onPageSizeChange={setPageSize}
+      />
+
       {selectedEvent && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
-          <aside className="h-full w-full max-w-md space-y-5 overflow-y-auto border-l border-border bg-background p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="audit-detail-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-lg space-y-5 overflow-y-auto rounded-xl border border-border bg-background p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div>
-                <h3 className="text-base font-bold">
+                <h3 id="audit-detail-title" className="text-base font-bold">
                   {actionLabel(selectedEvent.action)}
                 </h3>
                 <p className="text-xs font-mono text-muted-foreground">
@@ -797,7 +1315,12 @@ export function AuditLogPanel() {
             </div>
             <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-3 text-xs">
               <dt className="text-muted-foreground">Usuário</dt>
-              <dd>{selectedEvent.actorId}</dd>
+              <dd>
+                <div className="font-medium">{selectedEvent.actorName}</div>
+                <div className="font-mono text-[10px] text-muted-foreground">
+                  {selectedEvent.actorId ?? "—"}
+                </div>
+              </dd>
               <dt className="text-muted-foreground">Alvo</dt>
               <dd>{selectedEvent.target}</dd>
               <dt className="text-muted-foreground">Escopo</dt>
@@ -813,7 +1336,7 @@ export function AuditLogPanel() {
                 {formatRegionalDateTime(selectedEvent.timestamp, preferences)}
               </dd>
             </dl>
-          </aside>
+          </div>
         </div>
       )}
     </div>
@@ -870,9 +1393,12 @@ export function AboutSystemPanel() {
           </span>
         </SettingsRow>
         <SettingsRow title={t("settings:about.version", "Versão")}>
-          <span className="text-xs font-mono">
-            v{about?.version ?? "0.1.0"}
-          </span>
+          <div className="text-right text-xs">
+            <div className="font-mono">v{about?.version ?? "0.1.0"}</div>
+            <div className="text-[10px] text-emerald-600">
+              {t("settings:about.installed", "Instalada")}
+            </div>
+          </div>
         </SettingsRow>
         <SettingsRow title={t("settings:about.mode", "Arquitetura")}>
           <span className="text-xs">
@@ -890,6 +1416,22 @@ export function AboutSystemPanel() {
           <span className="text-xs text-muted-foreground">
             {about?.licenses.join(" • ") ?? "MIT"}
           </span>
+        </SettingsRow>
+        <SettingsRow title={t("settings:about.links", "Links")}>
+          <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 text-xs">
+            <a
+              className="text-primary underline-offset-2 hover:underline"
+              href="/docs/architecture-overview"
+            >
+              {t("settings:about.architectureLink", "Arquitetura")}
+            </a>
+            <a
+              className="text-primary underline-offset-2 hover:underline"
+              href="/docs/persistence-backup-recovery"
+            >
+              {t("settings:about.recoveryLink", "Recuperação")}
+            </a>
+          </div>
         </SettingsRow>
       </SettingsSection>
 

@@ -22,17 +22,8 @@ import {
 import { mascotRacerManifest } from "@meetstack/module-mascot-racer/manifest";
 import { crmManifest } from "@meetstack/module-crm/manifest";
 import { Card, Button, Input, cn } from "@meetstack/ui";
-import { NavRoute } from "./Sidebar.js";
+import { TOOL_FEATURE_MAP, type NavRoute } from "./Sidebar.js";
 import { useCapabilities } from "../context/CapabilitiesContext.js";
-
-const TOOL_FEATURE_KEY: Record<string, string> = {
-  crm: "crm",
-  "live-presentations": "presentations",
-  "live-raffle": "draws",
-  "mascot-racer": "mascot_racer",
-  "live-quiz": "interactions",
-  "word-cloud": "interactions",
-};
 
 interface CatalogViewProps {
   onNavigate: (route: NavRoute) => void;
@@ -55,7 +46,7 @@ export function CatalogView({ onNavigate }: CatalogViewProps) {
       mascotRacerManifest,
       liveQuizManifest,
       wordCloudManifest,
-    ].filter((tool) => isAllowed(TOOL_FEATURE_KEY[tool.id] ?? tool.id, true));
+    ].filter((tool) => isAllowed(TOOL_FEATURE_MAP[tool.id] ?? tool.id, true));
   }, [isAllowed]);
 
   const getToolDescription = (tool: ToolManifest) => {

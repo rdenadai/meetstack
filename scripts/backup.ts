@@ -4,294 +4,231 @@ import path from "node:path";
 import crypto from "node:crypto";
 import cp from "node:child_process";
 import { createRequire } from "node:module";
-
-const coreRequire = createRequire(
-  path.resolve(process.cwd(), "packages/core/src/index.js"),
-);
-const { S3Client, ListObjectsV2Command, GetObjectCommand } =
-  coreRequire("@aws-sdk/client-s3");
-
-function computeSha256(filePath: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = crypto.createHash("sha256");
-    const stream = fs.createReadStream(filePath);
-    stream.on("data", (chunk) => hash.update(chunk));
-    stream.on("end", () => resolve(hash.digest("hex")));
-    stream.on("error", reject);
-  });
-}
-
-function formatDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const y = date.getFullYear();
-  const m = pad(date.getMonth() + 1);
-  const d = pad(date.getDate());
-  const h = pad(date.getHours());
-  const min = pad(date.getMinutes());
-  const s = pad(date.getSeconds());
-  return `${y}-${m}-${d}_${h}-${min}-${s}`;
-}
-
 import { pipeline } from "node:stream/promises";
 
-async function streamToFile(stream: any, destPath: string): Promise<string> {
-  const writeStream = fs.createWriteStream(destPath);
-  await pipeline(stream, writeStream);
-  return computeSha256(destPath);
+const req = createRequire(
+  path.resolve(process.cwd(), "packages/core/src/index.js"),
+);
+const { S3Client, ListObjectsV2Command, GetObjectCommand, HeadObjectCommand } =
+  req("@aws-sdk/client-s3");
+const e = process.env;
+const project = e.COMPOSE_PROJECT ?? "meetstack-r4-src";
+const container = e.POSTGRES_CONTAINER ?? `${project}-postgres`;
+const root = path.resolve(e.BACKUP_DIR ?? path.join(process.cwd(), "backups"));
+const endpoint = e.S3_ENDPOINT ?? "http://127.0.0.1:59010";
+const bucket = e.S3_BUCKET ?? "r4-src-bucket";
+const user = e.POSTGRES_USER ?? "meetstack";
+const db = e.POSTGRES_DB ?? "meetstack";
+const hash = (f: string) =>
+  new Promise<string>((resolve, reject) => {
+    const h = crypto.createHash("sha256");
+    const s = fs.createReadStream(f);
+    s.on("data", (x) => h.update(x));
+    s.on("error", reject);
+    s.on("end", () => resolve(h.digest("hex")));
+  });
+function guard() {
+  if (
+    (container === "meetstack-postgres" ||
+      project === "meetstack" ||
+      endpoint.includes(":3000") ||
+      endpoint.includes(":3002")) &&
+    e.CONFIRM_MAIN_STACK !== "sim"
+  )
+    throw new Error("Refusing main stack; set CONFIRM_MAIN_STACK=sim");
+  const row = cp
+    .execFileSync("df", ["-Pk", root], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .at(-1)!
+    .trim()
+    .split(/\s+/);
+  if (Number(row[3]) < Number(e.MIN_FREE_KB ?? 1048576))
+    throw new Error("Insufficient free disk space");
 }
-
-async function main() {
-  const rootDir = path.resolve(process.cwd());
-  const backupDir = process.env.BACKUP_DIR
-    ? path.resolve(process.env.BACKUP_DIR)
-    : path.join(rootDir, "backups");
-  const retentionDays = parseInt(process.env.BACKUP_RETENTION_DAYS || "7", 10);
-  const dbMode = process.env.DATABASE_MODE || "local";
-  const storageMode = process.env.STORAGE_MODE || "local";
-
-  const postgresDir = path.join(backupDir, "postgres");
-  const storageDir = path.join(backupDir, "storage");
-  const manifestDir = path.join(backupDir, "manifests");
-
-  fs.mkdirSync(postgresDir, { recursive: true });
-  fs.mkdirSync(storageDir, { recursive: true });
-  fs.mkdirSync(manifestDir, { recursive: true });
-
-  const now = new Date();
-  const timestamp = formatDate(now);
-  const backupId = `meetstack_backup_${timestamp}`;
-
-  console.log(
-    "==============================================================================",
-  );
-  console.log(
-    "             MeetStack Event OS — Automated Backup Routine                    ",
-  );
-  console.log(
-    "==============================================================================",
-  );
-  console.log(`Backup ID:      ${backupId}`);
-  console.log(`Timestamp:      ${now.toISOString()}`);
-  console.log(`Backup Dir:     ${backupDir}`);
-  console.log(`Database Mode:  ${dbMode}`);
-  console.log(`Storage Mode:   ${storageMode}`);
-  console.log(`Retention Days: ${retentionDays}\n`);
-
-  // 1. PostgreSQL Database Dump (Custom -Fc format)
-  console.log("1. Executing PostgreSQL dump (pg_dump -Fc)...");
-  const dbDumpFileName = `meetstack_db_${timestamp}.dump`;
-  const dbDumpFilePath = path.join(postgresDir, dbDumpFileName);
-
-  const pgUser = process.env.POSTGRES_USER || "meetstack";
-  const pgDb = process.env.POSTGRES_DB || "meetstack";
-
-  let dumpCmd: string;
-  if (dbMode === "local") {
-    dumpCmd = `docker exec meetstack-postgres pg_dump -U ${pgUser} -Fc ${pgDb} > "${dbDumpFilePath}"`;
-  } else {
-    const dbUrl = process.env.DATABASE_URL || "";
-    if (!dbUrl) {
-      throw new Error("DATABASE_URL is required when DATABASE_MODE=external");
-    }
-    dumpCmd = `docker run --rm -i postgres:16-alpine pg_dump "${dbUrl}" -Fc > "${dbDumpFilePath}"`;
-  }
-
+function run(args: string[], out: string) {
+  const fd = fs.openSync(out, "w");
   try {
-    cp.execSync(dumpCmd, { stdio: ["ignore", "pipe", "pipe"] });
-  } catch (err: any) {
-    throw new Error(`pg_dump failed: ${err.stderr?.toString() || err.message}`);
+    cp.execFileSync("docker", args, { stdio: ["ignore", fd, "pipe"] });
+  } finally {
+    fs.closeSync(fd);
   }
-
-  const dbStats = fs.statSync(dbDumpFilePath);
-  if (dbStats.size === 0) {
-    throw new Error(
-      "PostgreSQL dump produced an empty file (0 bytes). Check database connection.",
-    );
-  }
-  const dbSha256 = await computeSha256(dbDumpFilePath);
-  console.log(
-    `   ✓ Database dump saved: ${dbDumpFileName} (${dbStats.size} bytes)`,
-  );
-  console.log(`   ✓ SHA-256: ${dbSha256}\n`);
-
-  // 2. Object Storage Backup (RustFS / S3)
-  let storageManifest: {
-    file?: string;
-    mode: string;
-    bucket?: string;
-    objectCount: number;
-    sizeBytes: number;
-    sha256?: string;
-    objects: Array<{ key: string; sizeBytes: number; sha256: string }>;
-  } = {
-    mode: storageMode,
-    objectCount: 0,
-    sizeBytes: 0,
-    objects: [],
-  };
-
-  if (storageMode !== "off") {
-    console.log("2. Archiving Object Storage (RustFS / S3)...");
-    const endpoint = process.env.S3_ENDPOINT || "http://127.0.0.1:9000";
-    const region = process.env.S3_REGION || "us-east-1";
-    const bucket = process.env.S3_BUCKET || "meetstack";
-    const accessKeyId = process.env.S3_ACCESS_KEY_ID || "meetstack_storage";
-    const secretAccessKey =
-      process.env.S3_SECRET_ACCESS_KEY || "meetstack_storage_secret";
-    const forcePathStyle = process.env.S3_FORCE_PATH_STYLE !== "false";
-
-    const s3Client = new S3Client({
-      endpoint,
-      region,
-      credentials: { accessKeyId, secretAccessKey },
-      forcePathStyle,
-    });
-
-    const stagingDir = path.join(storageDir, `staging_${timestamp}`);
-    fs.mkdirSync(stagingDir, { recursive: true });
-
-    const listRes = await s3Client.send(
-      new ListObjectsV2Command({ Bucket: bucket }),
-    );
-    const objects = listRes.Contents || [];
-    console.log(`   Found ${objects.length} object(s) in bucket '${bucket}'.`);
-
-    let totalStorageBytes = 0;
-    const downloadedObjects: Array<{
-      key: string;
-      sizeBytes: number;
-      sha256: string;
-    }> = [];
-
-    for (const obj of objects) {
-      if (!obj.Key) continue;
-      const getRes = await s3Client.send(
-        new GetObjectCommand({ Bucket: bucket, Key: obj.Key }),
-      );
-      if (!getRes.Body) continue;
-
-      const objPath = path.join(stagingDir, obj.Key);
-      fs.mkdirSync(path.dirname(objPath), { recursive: true });
-      const sha256 = await streamToFile(getRes.Body, objPath);
-      const size = fs.statSync(objPath).size;
-      totalStorageBytes += size;
-      downloadedObjects.push({ key: obj.Key, sizeBytes: size, sha256 });
-      console.log(
-        `     - [${obj.Key}] (${size} bytes) -> sha256:${sha256.slice(0, 12)}...`,
-      );
-    }
-
-    const storageArchiveName = `meetstack_storage_${timestamp}.tar.gz`;
-    const storageArchivePath = path.join(storageDir, storageArchiveName);
-
-    // Create tar.gz archive
-    if (objects.length > 0) {
-      cp.execSync(`tar -czf "${storageArchivePath}" -C "${stagingDir}" .`, {
-        stdio: "pipe",
-      });
-    } else {
-      // Empty archive if bucket is currently empty
-      cp.execSync(`tar -czf "${storageArchivePath}" -T /dev/null`, {
-        stdio: "pipe",
-      });
-    }
-
-    // Clean up staging directory
-    fs.rmSync(stagingDir, { recursive: true, force: true });
-
-    const archiveStats = fs.statSync(storageArchivePath);
-    const archiveSha256 = await computeSha256(storageArchivePath);
-
-    console.log(
-      `   ✓ Storage archive saved: ${storageArchiveName} (${archiveStats.size} bytes)`,
-    );
-    console.log(`   ✓ SHA-256: ${archiveSha256}\n`);
-
-    storageManifest = {
-      file: `storage/${storageArchiveName}`,
-      mode: storageMode,
-      bucket,
-      objectCount: downloadedObjects.length,
-      sizeBytes: archiveStats.size,
-      sha256: archiveSha256,
-      objects: downloadedObjects,
-    };
-  } else {
-    console.log(
-      "2. Object Storage is off (STORAGE_MODE=off). Skipping storage archive.\n",
-    );
-  }
-
-  // 3. Generate Cryptographic Manifest
-  console.log("3. Writing backup manifest...");
-  const manifestData = {
-    backupId,
-    timestamp: now.toISOString(),
-    createdAt: now.getTime(),
-    version: "1.0",
-    database: {
-      file: `postgres/${dbDumpFileName}`,
-      mode: dbMode,
-      sizeBytes: dbStats.size,
-      sha256: dbSha256,
+}
+async function main() {
+  guard();
+  fs.mkdirSync(root, { recursive: true });
+  const id = e.BACKUP_ID ?? `backup_${Date.now()}`;
+  const dir = path.join(root, id);
+  for (const x of ["database", "objects", "configuration", "metadata"])
+    fs.mkdirSync(path.join(dir, x), { recursive: true });
+  const dump = path.join(dir, "database/meetstack.dump");
+  run(["exec", "-i", container, "pg_dump", "-U", user, "-Fc", db], dump);
+  if (!fs.statSync(dump).size)
+    throw new Error("pg_dump produced an empty file");
+  const s3 = new S3Client({
+    endpoint,
+    region: e.S3_REGION ?? "us-east-1",
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: e.S3_ACCESS_KEY_ID ?? "r4_src_access",
+      secretAccessKey: e.S3_SECRET_ACCESS_KEY ?? "r4_src_secret",
     },
-    storage: storageManifest,
-  };
-
-  const manifestPath = path.join(manifestDir, `${backupId}.json`);
+  });
+  const listed = await s3.send(new ListObjectsV2Command({ Bucket: bucket }));
+  const objects: any[] = [];
+  for (const item of listed.Contents ?? []) {
+    if (!item.Key) continue;
+    const f = path.join(dir, "objects", item.Key);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const got = await s3.send(
+      new GetObjectCommand({ Bucket: bucket, Key: item.Key }),
+    );
+    await pipeline(got.Body as NodeJS.ReadableStream, fs.createWriteStream(f));
+    const head = await s3.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: item.Key }),
+    );
+    objects.push({
+      key: item.Key,
+      size: fs.statSync(f).size,
+      contentType: head.ContentType ?? "application/octet-stream",
+      sha256: await hash(f),
+    });
+  }
   fs.writeFileSync(
-    manifestPath,
-    JSON.stringify(manifestData, null, 2),
-    "utf-8",
+    path.join(dir, "objects/index.json"),
+    JSON.stringify({ objects }, null, 2),
   );
-  console.log(
-    `   ✓ Manifest generated: ${path.relative(rootDir, manifestPath)}\n`,
+  const migrations = cp
+    .execFileSync(
+      "docker",
+      [
+        "exec",
+        container,
+        "psql",
+        "-U",
+        user,
+        "-d",
+        db,
+        "-Atc",
+        "select id from drizzle.__drizzle_migrations order by id",
+      ],
+      { encoding: "utf8" },
+    )
+    .trim()
+    .split("\n")
+    .filter(Boolean);
+  const counts = cp.execFileSync(
+    "docker",
+    [
+      "exec",
+      container,
+      "psql",
+      "-U",
+      user,
+      "-d",
+      db,
+      "-Atc",
+      "select table_name from information_schema.tables where table_schema='public' order by table_name",
+    ],
+    { encoding: "utf8" },
   );
-
-  // 4. Retention Policy Cleanup
-  console.log(`4. Applying retention policy (${retentionDays} days)...`);
-  const cutoffTime = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
-  const manifestFiles = fs.readdirSync(manifestDir);
-  let prunedCount = 0;
-
-  for (const mFile of manifestFiles) {
-    if (!mFile.endsWith(".json")) continue;
-    const mFilePath = path.join(manifestDir, mFile);
+  fs.writeFileSync(
+    path.join(dir, "metadata/db-summary.json"),
+    JSON.stringify({ tables: counts.trim().split("\n"), migrations }, null, 2),
+  );
+  fs.writeFileSync(
+    path.join(dir, "configuration/effective-config.json"),
+    JSON.stringify(
+      {
+        composeProject: project,
+        postgresContainer: container,
+        postgresDatabase: db,
+        s3Endpoint: endpoint,
+        s3Bucket: bucket,
+      },
+      null,
+      2,
+    ),
+  );
+  const files = [
+    "database/meetstack.dump",
+    "objects/index.json",
+    ...objects.map((o) => `objects/${o.key}`),
+    "configuration/effective-config.json",
+    "metadata/db-summary.json",
+  ];
+  const includedComponents = [
+    "database",
+    "objects",
+    "configuration",
+    "metadata",
+  ];
+  const absentComponents: string[] = [];
+  const apiContainer = e.API_CONTAINER ?? `${project}-api`;
+  const existingContainers = cp
+    .execFileSync("docker", ["ps", "-a", "--format", "{{.Names}}"], {
+      encoding: "utf8",
+    })
+    .split("\n");
+  if (existingContainers.includes(apiContainer)) {
+    const localStateDir = path.join(dir, "local-state");
+    fs.mkdirSync(localStateDir, { recursive: true });
     try {
-      const parsed = JSON.parse(fs.readFileSync(mFilePath, "utf-8"));
-      if (parsed.createdAt && parsed.createdAt < cutoffTime) {
-        // Remove DB dump
-        if (parsed.database?.file) {
-          const dbFile = path.join(backupDir, parsed.database.file);
-          if (fs.existsSync(dbFile)) fs.unlinkSync(dbFile);
-        }
-        // Remove storage archive
-        if (parsed.storage?.file) {
-          const sFile = path.join(backupDir, parsed.storage.file);
-          if (fs.existsSync(sFile)) fs.unlinkSync(sFile);
-        }
-        // Remove manifest
-        fs.unlinkSync(mFilePath);
-        prunedCount++;
+      cp.execFileSync(
+        "docker",
+        ["cp", `${apiContainer}:/app/feature-state/.`, localStateDir],
+        { stdio: "pipe" },
+      );
+      const localFiles = fs
+        .readdirSync(localStateDir)
+        .filter((f) => fs.statSync(path.join(localStateDir, f)).isFile())
+        .sort();
+      if (localFiles.length > 0) {
+        for (const f of localFiles) files.push(`local-state/${f}`);
+        includedComponents.push("local-state");
+      } else {
+        absentComponents.push("local-state");
       }
     } catch {
-      // ignore
+      absentComponents.push("local-state");
     }
+  } else {
+    absentComponents.push("local-state");
   }
-  console.log(`   ✓ Pruned ${prunedCount} expired backup set(s).\n`);
-
-  console.log(
-    "==============================================================================",
+  const lines: string[] = [];
+  for (const f of files) lines.push(`${await hash(path.join(dir, f))}  ${f}`);
+  fs.writeFileSync(path.join(dir, "checksums.sha256"), lines.join("\n") + "\n");
+  const manifest = {
+    formatVersion: "2.0.0",
+    backupId: id,
+    meetstackVersion: JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "package.json"), "utf8"),
+    ).version,
+    schemaVersion: migrations.at(-1) ?? null,
+    appliedMigrations: migrations.map(Number),
+    timestamp: new Date().toISOString(),
+    includedComponents,
+    absentComponents,
+    sourceIdentity: {
+      composeProject: project,
+      postgresContainer: container,
+      s3Bucket: bucket,
+    },
+    sizeBytes: files.reduce(
+      (n, f) => n + fs.statSync(path.join(dir, f)).size,
+      0,
+    ),
+    checksums: Object.fromEntries(lines.map((x) => x.split("  "))),
+    backupResult: "success",
+    consistencyStrategy: "pg_dump transaction + S3 listing",
+  };
+  fs.writeFileSync(
+    path.join(dir, "manifest.json"),
+    JSON.stringify(manifest, null, 2),
   );
-  console.log(
-    "✓ Backup completed successfully with verified cryptographic integrity!",
-  );
-  console.log(
-    "==============================================================================",
-  );
+  console.log(dir);
 }
-
-main().catch((err) => {
-  console.error("\n❌ Backup failed:", err);
+main().catch((x) => {
+  console.error(`Backup failed: ${x instanceof Error ? x.message : x}`);
   process.exit(1);
 });

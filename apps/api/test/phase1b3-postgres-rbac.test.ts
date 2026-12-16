@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import {
+  AuthorizationService,
+  createDatabase,
+  IdentityService,
+  LastAdminProtectionError,
+  PostgresIdentityRepository,
+  PostgresRbacRepository,
+  RbacService,
+} from "@meetstack/core/server";
+
+const TEST_DB_URL = process.env.MEETSTACK_TEST_DATABASE_URL?.trim();
+
+describe.skipIf(!TEST_DB_URL)(
+  "Phase 1B.3 — Real PostgreSQL 16 RBAC, Upgrade v0.1.2→0010 & Concurrent Last-Admin",
+  () => {
+    it("upgrades an existing v0.1.2 database (0000–0008) through 0009 and 0010, preserves data, and protects last admin under concurrency", async () => {
+      const db = createDatabase({ connectionString: TEST_DB_URL! });
+      const drizzleDir = resolve(process.cwd(), "../../packages/core/drizzle");
+
+      try {
+        // 1. Reset schema completely and simulate an existing v0.1.2 database (migrations 0000..0008)
+        await db.db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
+        await db.db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
+        await db.db.execute(sql`CREATE SCHEMA public`);
+
+        const v012Files = [
+          "0000_bitter_mantis.sql",
+          "0001_tidy_thunderball.sql",
+          "0002_omniscient_crystal.sql",
+          "0003_useful_rumiko_fujikawa.sql",
+          "0004_conscious_black_cat.sql",
+          "0005_live_quiz_v2.sql",
+          "0006_word_cloud.sql",
+          "0007_module_management.sql",
+          "0008_module_settings.sql",
+        ];
+        for (const file of v012Files) {
+          const content = readFileSync(resolve(drizzleDir, file), "utf8");
+          for (const stmt of content.split("--> statement-breakpoint")) {
+            const trimmed = stmt.trim();
+            if (trimmed) {
+              await db.db.execute(sql.raw(trimmed));
+            }
+          }
+        }
+
+        // Apply 0009 (IAM identity) and seed a pre-1B.3 admin + viewer user
+        const m0009 = readFileSync(
+          resolve(drizzleDir, "0009_iam_identity.sql"),
+          "utf8",
+        );
+        for (const stmt of m0009.split("--> statement-breakpoint")) {
+          const trimmed = stmt.trim();
+          if (trimmed) await db.db.execute(sql.raw(trimmed));
+        }
+
+        const identityRepo = new PostgresIdentityRepository(db.db);
+        const identityService = new IdentityService(identityRepo);
+        const boot = await identityService.bootstrapFirstAdmin(
+          {
+            name: "Upgrade Admin",
+            email: "upgrade-admin@meetstack.test",
+            password: "UpgradeAdmin#2026!",
+          },
+          { isLoopback: true },
+        );
+        const viewerUser = await identityService.adminCreateUser(
+          { userId: boot.user.id, role: "admin" },
+          {
+            name: "Pre-existing Viewer",
+            email: "pre-viewer@meetstack.test",
+            password: "PreViewerPass#2026!",
+            role: "viewer",
+            mustChangePassword: false,
+          },
+          {},
+        );
+
+        // Now apply 0010_rbac_permissions.sql on top of existing data
+        const m0010 = readFileSync(
+          resolve(drizzleDir, "0010_rbac_permissions.sql"),
+          "utf8",
+        );
+        for (const stmt of m0010.split("--> statement-breakpoint")) {
+          const trimmed = stmt.trim();
+          if (trimmed) await db.db.execute(sql.raw(trimmed));
+        }
+
+        const rbacRepo = new PostgresRbacRepository(db.db);
+        const authz = new AuthorizationService(rbacRepo);
+        const rbacService = new RbacService(rbacRepo, identityRepo, authz);
+
+        // Verify 5 system roles and 25 permissions seeded idempotently
+        const roles = await rbacService.listRoles();
+        expect(roles.map((r) => r.slug)).toEqual(
+          expect.arrayContaining([
+            "admin",
+            "organizer",
+            "host",
+            "moderator",
+            "viewer",
+          ]),
+        );
+        const perms = await rbacService.listPermissions();
+        expect(perms).toHaveLength(25);
+
+        // Verify safe backfill: pre-existing viewer did NOT receive admin privileges
+        const viewerEff = await rbacService.getUserEffectivePermissions(
+          viewerUser.id,
+        );
+        expect(viewerEff.roles.map((r) => r.slug)).toEqual(["viewer"]);
+        expect(viewerEff.permissions).not.toContain("users.manage");
+        expect(viewerEff.permissions).not.toContain("roles.manage");
+
+        // Verify pre-existing admin preserved admin privileges
+        const adminEff = await rbacService.getUserEffectivePermissions(
+          boot.user.id,
+        );
+        expect(adminEff.roles.map((r) => r.slug)).toEqual(["admin"]);
+        expect(adminEff.permissions).toHaveLength(25);
+
+        // 2. Concurrent Last-Admin Protection under real PostgreSQL transactions!
+        // Create a second admin, then concurrently attempt to disable/demote BOTH admins simultaneously.
+        // Exactly ONE may succeed and the second MUST fail with LastAdminProtectionError.
+        const secondAdmin = await identityService.adminCreateUser(
+          { userId: boot.user.id, role: "admin" },
+          {
+            name: "Second Admin",
+            email: "second-admin@meetstack.test",
+            password: "SecondAdmin#2026!",
+            role: "admin",
+            mustChangePassword: false,
+          },
+          {},
+        );
+        await rbacRepo.syncUserPrimaryRole(secondAdmin.id, "admin");
+
+        const results = await Promise.allSettled([
+          identityRepo.updateUser(boot.user.id, { status: "disabled" }),
+          identityRepo.updateUser(secondAdmin.id, { status: "disabled" }),
+        ]);
+
+        const fulfilled = results.filter((r) => r.status === "fulfilled");
+        const rejected = results.filter((r) => r.status === "rejected");
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(1);
+        expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(
+          LastAdminProtectionError,
+        );
+
+        // Confirm exactly 1 active admin remains in PostgreSQL
+        const remainingActiveAdmins = await identityRepo.countActiveAdmins();
+        expect(remainingActiveAdmins).toBe(1);
+
+        // 3. Also verify clean from-zero drizzle migrate() with 0000..0010 in _journal.json
+        await db.db.execute(sql`DROP SCHEMA IF EXISTS public CASCADE`);
+        await db.db.execute(sql`DROP SCHEMA IF EXISTS drizzle CASCADE`);
+        await db.db.execute(sql`CREATE SCHEMA public`);
+        await migrate(db.db, { migrationsFolder: drizzleDir });
+
+        const freshRoles = await rbacRepo.listRoles();
+        expect(freshRoles).toHaveLength(5);
+      } finally {
+        await db.close();
+      }
+    });
+  },
+);

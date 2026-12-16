@@ -12,6 +12,14 @@ export default tseslint.config(
       "**/coverage/**",
       "**/build/**",
       "scripts/**",
+      ".agents/**",
+      ".claude/**",
+      ".github/skills/**",
+      "**/.venv/**",
+      "scripts/benchmark/venv/**",
+      // Local, untracked diagnostic scripts
+      "debug_storage.mjs",
+      "test_roles_verify.ts",
     ],
   },
   {

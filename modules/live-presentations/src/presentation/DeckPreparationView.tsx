@@ -465,9 +465,11 @@ export function DeckPreparationView({
                 />
               ) : currentSlide?.externalEmbedUrl ? (
                 <iframe
-                  src={currentSlide.externalEmbedUrl}
+                  src={toSafeUrl(currentSlide.externalEmbedUrl)}
                   title={currentSlide.title}
                   className="h-full w-full border-0"
+                  sandbox="allow-scripts allow-popups allow-presentation"
+                  referrerPolicy="no-referrer"
                   allowFullScreen
                 />
               ) : currentSlide ? (

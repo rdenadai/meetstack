@@ -1,3 +1,20 @@
+---
+id: live-presentations
+title: Live Presentations
+description: Real-time decks with stage, remote and audience views.
+category: live-engagement
+order: 1
+locale: en
+slug: live-presentations
+keywords: presentations, stage, remote, audience, PDF, PPTX, Slidev, Q&A, polls
+audience: organizers and presenters
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/en/live-presentations.md
+visibility: public
+---
+
 # Live Presentations
 
 **Status:** Available

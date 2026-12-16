@@ -67,8 +67,8 @@ export function registerModuleSettingsRoutes(
           scopeType: "GLOBAL",
           scopeId: "global",
           ...parsed.data,
-          actorId: header(request, "x-user-id") ?? "admin",
-          actorRole: header(request, "x-user-role") ?? "admin",
+          actorId: request.auth?.userId ?? "system",
+          actorRole: request.auth?.role ?? "admin",
         });
         return {
           result,

@@ -1,0 +1,2588 @@
+[
+  {
+    "id": "architecture-overview",
+    "title": "Arquitetura",
+    "description": "Monorepo modular, contratos tipados, realtime via Socket.IO e adaptadores híbridos de persistência",
+    "category": "infrastructure",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "architecture-overview",
+    "keywords": "",
+    "audience": "developer, operator",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/architecture-overview.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "componentes-do-sistema",
+        "text": "Componentes do Sistema",
+        "level": 2
+      },
+      {
+        "id": "1-componentes-do-sistema",
+        "text": "1. Componentes do Sistema",
+        "level": 2
+      },
+      {
+        "id": "2-sincronizacao-da-apresentacao-ao-vivo",
+        "text": "2. Sincronização da Apresentação ao Vivo",
+        "level": 2
+      },
+      {
+        "id": "3-perguntas-ao-vivo-qa",
+        "text": "3. Perguntas ao Vivo (Q&A)",
+        "level": 2
+      },
+      {
+        "id": "4-sorteio-ao-vivo",
+        "text": "4. Sorteio ao Vivo",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "capacity-and-limitations",
+    "title": "Capacidade e Limitações — MeetStack v0.2.0",
+    "description": "Declaração explícita de limites de capacidade, desempenho homologado e status de homologação.",
+    "category": "infrastructure",
+    "order": "5",
+    "locale": "pt-BR",
+    "slug": "capacity-and-limitations",
+    "keywords": "[\"capacity-and-limitations\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/capacity-and-limitations.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "status-de-homologacao",
+        "text": "Status de homologação",
+        "level": 2
+      },
+      {
+        "id": "evidencia-do-soak-r5-100-participantes",
+        "text": "Evidência do soak R5 (100 participantes)",
+        "level": 2
+      },
+      {
+        "id": "limitacoes-conhecidas",
+        "text": "Limitações conhecidas",
+        "level": 2
+      },
+      {
+        "id": "recomendacoes-operacionais",
+        "text": "Recomendações operacionais",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "crm-guide",
+    "title": "CRM de Eventos — Da prospecção à entrega da contrapartida",
+    "description": "Centralize contatos, organizações, patrocínios e contrapartidas por edição (Beta — desativado por padrão na v0.2.0).",
+    "category": "event-management",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "crm-guide",
+    "keywords": "[\"crm-guide\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "beta",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/crm-guide.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "fluxo-recomendado-por-edicao",
+        "text": "Fluxo recomendado por edição",
+        "level": 2
+      },
+      {
+        "id": "relacionamento-com-outros-modulos",
+        "text": "Relacionamento com outros módulos",
+        "level": 2
+      },
+      {
+        "id": "relatorios-disponiveis",
+        "text": "Relatórios disponíveis",
+        "level": 2
+      },
+      {
+        "id": "habilitando-o-crm",
+        "text": "Habilitando o CRM",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "deployment-docker-network",
+    "title": "Deploy — Rede e Docker Compose",
+    "description": "Guia de deploy, rede Docker Compose, variáveis de ambiente e modo Local-First do MeetStack.",
+    "category": "infrastructure",
+    "order": "2",
+    "locale": "pt-BR",
+    "slug": "deployment-docker-network",
+    "keywords": "[\"deployment-docker-network\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/deployment-docker-network.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "layout-do-docker-compose",
+        "text": "Layout do Docker Compose",
+        "level": 2
+      },
+      {
+        "id": "perfis-de-servico",
+        "text": "Perfis de Serviço",
+        "level": 3
+      },
+      {
+        "id": "rede-e-portas",
+        "text": "Rede e Portas",
+        "level": 3
+      },
+      {
+        "id": "variaveis-de-ambiente-criticas",
+        "text": "Variáveis de Ambiente Críticas",
+        "level": 2
+      },
+      {
+        "id": "banco-de-dados",
+        "text": "Banco de Dados",
+        "level": 3
+      },
+      {
+        "id": "redis",
+        "text": "Redis",
+        "level": 3
+      },
+      {
+        "id": "armazenamento-s3rustfs",
+        "text": "Armazenamento (S3/RustFS)",
+        "level": 3
+      },
+      {
+        "id": "url-publica-e-cloudflare-tunnel",
+        "text": "URL pública e Cloudflare Tunnel",
+        "level": 3
+      },
+      {
+        "id": "modo-local-first",
+        "text": "Modo Local-First",
+        "level": 2
+      },
+      {
+        "id": "acesso-pela-rede-local-lan",
+        "text": "Acesso pela Rede Local (LAN)",
+        "level": 2
+      },
+      {
+        "id": "diagramas",
+        "text": "Diagramas",
+        "level": 2
+      },
+      {
+        "id": "arquitetura-de-rede",
+        "text": "Arquitetura de Rede",
+        "level": 3
+      },
+      {
+        "id": "fluxo-de-requisicao-http",
+        "text": "Fluxo de Requisição HTTP",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "developer-guide",
+    "title": "Developer Guide — MeetStack v0.2.0",
+    "description": "Guia para desenvolvedores do MeetStack: ambiente local, monorepo, APIs, contratos, módulos e quality gates.",
+    "category": "developers",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "developer-guide",
+    "keywords": "[\"developer-guide\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/developer-guide.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "configuracao-do-ambiente",
+        "text": "Configuração do ambiente",
+        "level": 2
+      },
+      {
+        "id": "pre-requisitos",
+        "text": "Pré-requisitos",
+        "level": 3
+      },
+      {
+        "id": "instalacao-de-dependencias",
+        "text": "Instalação de dependências",
+        "level": 3
+      },
+      {
+        "id": "scripts-disponiveis",
+        "text": "Scripts disponíveis",
+        "level": 3
+      },
+      {
+        "id": "estrutura-do-monorepo",
+        "text": "Estrutura do monorepo",
+        "level": 3
+      },
+      {
+        "id": "visao-dos-pacotes",
+        "text": "Visão dos pacotes",
+        "level": 2
+      },
+      {
+        "id": "meetstackcontracts",
+        "text": "@meetstack/contracts",
+        "level": 3
+      },
+      {
+        "id": "meetstackcore",
+        "text": "@meetstack/core",
+        "level": 3
+      },
+      {
+        "id": "meetstackui",
+        "text": "@meetstack/ui",
+        "level": 3
+      },
+      {
+        "id": "meetstackrealtime",
+        "text": "@meetstack/realtime",
+        "level": 3
+      },
+      {
+        "id": "meetstackconfig",
+        "text": "@meetstack/config",
+        "level": 3
+      },
+      {
+        "id": "desenvolvimento-de-modulos",
+        "text": "Desenvolvimento de módulos",
+        "level": 2
+      },
+      {
+        "id": "adicionando-um-novo-modulo",
+        "text": "Adicionando um novo módulo",
+        "level": 3
+      },
+      {
+        "id": "exemplo-de-estrutura-de-modulo",
+        "text": "Exemplo de estrutura de módulo",
+        "level": 3
+      },
+      {
+        "id": "desenvolvimento-de-api",
+        "text": "Desenvolvimento de API",
+        "level": 2
+      },
+      {
+        "id": "rotas-e-controllers",
+        "text": "Rotas e controllers",
+        "level": 3
+      },
+      {
+        "id": "exemplo-de-padrao-de-rota",
+        "text": "Exemplo de padrão de rota",
+        "level": 3
+      },
+      {
+        "id": "contexto-da-requisicao",
+        "text": "Contexto da requisição",
+        "level": 3
+      },
+      {
+        "id": "variaveis-de-ambiente",
+        "text": "Variáveis de ambiente",
+        "level": 3
+      },
+      {
+        "id": "testes",
+        "text": "Testes",
+        "level": 2
+      },
+      {
+        "id": "testes-unitarios",
+        "text": "Testes unitários",
+        "level": 3
+      },
+      {
+        "id": "testes-e2e",
+        "text": "Testes E2E",
+        "level": 3
+      },
+      {
+        "id": "skips-de-testes",
+        "text": "Skips de testes",
+        "level": 3
+      },
+      {
+        "id": "quality-gates",
+        "text": "Quality gates",
+        "level": 2
+      },
+      {
+        "id": "contribuicao",
+        "text": "Contribuição",
+        "level": 2
+      },
+      {
+        "id": "codigo-de-conduta",
+        "text": "Código de conduta",
+        "level": 3
+      },
+      {
+        "id": "processo-de-pull-request",
+        "text": "Processo de Pull Request",
+        "level": 3
+      },
+      {
+        "id": "conventional-commits",
+        "text": "Conventional Commits",
+        "level": 3
+      },
+      {
+        "id": "modelo-de-branches",
+        "text": "Modelo de branches",
+        "level": 3
+      },
+      {
+        "id": "revisao-de-codigo",
+        "text": "Revisão de código",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "first-event-and-roles",
+    "title": "Primeiro Evento e Papéis",
+    "description": "Guia rápido do primeiro evento no MeetStack e dos papéis envolvidos.",
+    "category": "getting-started",
+    "order": "3",
+    "locale": "pt-BR",
+    "slug": "first-event-and-roles",
+    "keywords": "[\"first-event-and-roles\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/first-event-and-roles.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "criando-sua-primeira-sessao",
+        "text": "Criando sua primeira sessão",
+        "level": 2
+      },
+      {
+        "id": "papeis-no-meetstack",
+        "text": "Papéis no MeetStack",
+        "level": 2
+      },
+      {
+        "id": "papeis-de-sistema-iam",
+        "text": "Papéis de sistema IAM",
+        "level": 3
+      },
+      {
+        "id": "papeis-de-sessao",
+        "text": "Papéis de sessão",
+        "level": 3
+      },
+      {
+        "id": "jornada-do-evento",
+        "text": "Jornada do evento",
+        "level": 2
+      },
+      {
+        "id": "integracao-com-qr-code",
+        "text": "Integração com QR Code",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-presentations",
+    "title": "Apresentações ao vivo",
+    "description": "Decks em tempo real com palco, controle remoto e plateia.",
+    "category": "live-engagement",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "live-presentations",
+    "keywords": "apresentações, palco, remoto, plateia, PDF, PPTX, Slidev, perguntas, enquetes",
+    "audience": "organizadores e palestrantes",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/live-presentations.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "o-que-faz",
+        "text": "O que faz",
+        "level": 2
+      },
+      {
+        "id": "pre-requisitos",
+        "text": "Pré-requisitos",
+        "level": 2
+      },
+      {
+        "id": "como-usar",
+        "text": "Como usar",
+        "level": 2
+      },
+      {
+        "id": "limitacoes",
+        "text": "Limitações",
+        "level": 2
+      },
+      {
+        "id": "solucao-de-problemas",
+        "text": "Solução de problemas",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-quiz",
+    "title": "Quiz ao vivo",
+    "description": "Quizzes com rodadas, pontuação e ranking no palco.",
+    "category": "live-engagement",
+    "order": "3",
+    "locale": "pt-BR",
+    "slug": "live-quiz",
+    "keywords": "quiz, perguntas, rodadas, pontuação, ranking",
+    "audience": "organizadores e palestrantes",
+    "maturity": "available",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/live-quiz.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "o-que-faz",
+        "text": "O que faz",
+        "level": 2
+      },
+      {
+        "id": "pre-requisitos",
+        "text": "Pré-requisitos",
+        "level": 2
+      },
+      {
+        "id": "como-usar",
+        "text": "Como usar",
+        "level": 2
+      },
+      {
+        "id": "experiencia-da-audiencia",
+        "text": "Experiência da audiência",
+        "level": 2
+      },
+      {
+        "id": "configuracao",
+        "text": "Configuração",
+        "level": 2
+      },
+      {
+        "id": "tempo-real",
+        "text": "Tempo real",
+        "level": 2
+      },
+      {
+        "id": "acessibilidade",
+        "text": "Acessibilidade",
+        "level": 2
+      },
+      {
+        "id": "dados-e-privacidade",
+        "text": "Dados e privacidade",
+        "level": 2
+      },
+      {
+        "id": "solucao-de-problemas",
+        "text": "Solução de problemas",
+        "level": 2
+      },
+      {
+        "id": "limitacoes",
+        "text": "Limitações",
+        "level": 2
+      },
+      {
+        "id": "modulos-relacionados",
+        "text": "Módulos relacionados",
+        "level": 2
+      },
+      {
+        "id": "historico",
+        "text": "Histórico",
+        "level": 2
+      },
+      {
+        "id": "suporte",
+        "text": "Suporte",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-raffle",
+    "title": "Sorteios ao vivo",
+    "description": "Sorteios de audiência com seleção criptograficamente segura.",
+    "category": "live-engagement",
+    "order": "2",
+    "locale": "pt-BR",
+    "slug": "live-raffle",
+    "keywords": "sorteio, vencedores, audiência, QR code",
+    "audience": "organizadores",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/live-raffle.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "o-que-faz",
+        "text": "O que faz",
+        "level": 2
+      },
+      {
+        "id": "pre-requisitos",
+        "text": "Pré-requisitos",
+        "level": 2
+      },
+      {
+        "id": "como-usar",
+        "text": "Como usar",
+        "level": 2
+      },
+      {
+        "id": "limitacoes",
+        "text": "Limitações",
+        "level": 2
+      },
+      {
+        "id": "solucao-de-problemas",
+        "text": "Solução de problemas",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "mascot-racer",
+    "title": "Mascot Racer",
+    "description": "Uma corrida ao vivo leve para a audiência do evento.",
+    "category": "live-engagement",
+    "order": "5",
+    "locale": "pt-BR",
+    "slug": "mascot-racer",
+    "keywords": "mascote, corrida, audiência, animação",
+    "audience": "organizadores",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/mascot-racer.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "o-que-faz",
+        "text": "O que faz",
+        "level": 2
+      },
+      {
+        "id": "como-usar",
+        "text": "Como usar",
+        "level": 2
+      },
+      {
+        "id": "limitacoes",
+        "text": "Limitações",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "overview",
+    "title": "Visão Geral do MeetStack",
+    "description": "Visão geral da plataforma MeetStack local-first e self-hosted para eventos ao vivo",
+    "category": "getting-started",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "overview",
+    "keywords": "[\"meetstack\", \"overview\", \"introducao\", \"local-first\", \"v0.2.0\"]",
+    "audience": "organizer, presenter, participant",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/overview.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "papeis-e-telas",
+        "text": "Papéis e Telas",
+        "level": 2
+      },
+      {
+        "id": "jornada-de-um-evento-real",
+        "text": "Jornada de um Evento Real",
+        "level": 2
+      },
+      {
+        "id": "incluido-no-codigo-atual",
+        "text": "Incluído no código atual",
+        "level": 2
+      },
+      {
+        "id": "diagrama-de-arquitetura",
+        "text": "Diagrama de Arquitetura",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "persistence-backup-recovery",
+    "title": "Persistência, Backup e Recuperação",
+    "description": "Guia de durabilidade de dados, backup e procedimentos de recuperação do MeetStack.",
+    "category": "infrastructure",
+    "order": "3",
+    "locale": "pt-BR",
+    "slug": "persistence-backup-recovery",
+    "keywords": "[\"persistence-backup-recovery\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/persistence-backup-recovery.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "camadas-de-dados-duraveis",
+        "text": "Camadas de dados duráveis",
+        "level": 2
+      },
+      {
+        "id": "recovery-bundle-v200",
+        "text": "Recovery Bundle v2.0.0",
+        "level": 2
+      },
+      {
+        "id": "backup",
+        "text": "Backup",
+        "level": 3
+      },
+      {
+        "id": "verificacao",
+        "text": "Verificação",
+        "level": 3
+      },
+      {
+        "id": "restauracao",
+        "text": "Restauração",
+        "level": 3
+      },
+      {
+        "id": "migracao-de-estado-local-legado",
+        "text": "Migração de estado local legado",
+        "level": 3
+      },
+      {
+        "id": "script-legado-de-restore-test",
+        "text": "Script legado de restore-test",
+        "level": 3
+      },
+      {
+        "id": "limites-operacionais",
+        "text": "Limites operacionais",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "quickstart-installation",
+    "title": "Quickstart — Instalação Rápida",
+    "description": "Primeiros passos para executar o MeetStack na sua máquina ou servidor.",
+    "category": "getting-started",
+    "order": "2",
+    "locale": "pt-BR",
+    "slug": "quickstart-installation",
+    "keywords": "[\"quickstart-installation\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/quickstart-installation.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "requisitos-minimos",
+        "text": "Requisitos mínimos",
+        "level": 2
+      },
+      {
+        "id": "opcao-a-docker-compose-recomendado",
+        "text": "Opção A: Docker Compose (Recomendado)",
+        "level": 2
+      },
+      {
+        "id": "opcao-b-desenvolvimento-local",
+        "text": "Opção B: Desenvolvimento Local",
+        "level": 2
+      },
+      {
+        "id": "primeiro-acesso",
+        "text": "Primeiro acesso",
+        "level": 2
+      },
+      {
+        "id": "modos-de-infraestrutura",
+        "text": "Modos de infraestrutura",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "release-notes-v0.1.0",
+    "title": "Release Notes — v0.1.0",
+    "description": "Notas de lançamento da v0.1.0 — Live Engagement Foundation (Publicado).",
+    "category": "whats-new",
+    "order": "2",
+    "locale": "pt-BR",
+    "slug": "release-notes-v0.1.0",
+    "keywords": "[\"release-notes-v0.1.0\", \"meetstack\", \"v0.1.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.1.0",
+    "lastUpdated": "2026-12-08",
+    "sourcePath": "docs/published/pt-BR/release-notes-v0.1.0.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "modulos-incluidos",
+        "text": "Módulos Incluídos",
+        "level": 2
+      },
+      {
+        "id": "infraestrutura-e-operacao",
+        "text": "Infraestrutura e Operação",
+        "level": 2
+      },
+      {
+        "id": "overall-verdict",
+        "text": "Overall Verdict",
+        "level": 2
+      }
+    ],
+    "release": {
+      "version": "0.1.0",
+      "previousVersion": null,
+      "releaseType": "stable",
+      "isPrerelease": false,
+      "status": "published",
+      "date": "2026-12-08",
+      "generatedAt": "2026-12-08T00:00:00.000Z",
+      "sourceRevision": "af4f5acb999b71d49064360dce5c5cc297efb045",
+      "compareUrl": null,
+      "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.1.0",
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
+      "knownLimitations": [],
+      "translationPending": 0
+    }
+  },
+  {
+    "id": "release-notes-v0.2.0",
+    "title": "Release Notes — v0.2.0",
+    "description": "Notas de lançamento da v0.2.0 — Foundation & Hardening (GO WITH RESERVATIONS)",
+    "category": "whats-new",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "release-notes-v0.2.0",
+    "keywords": "[\"release-notes-v0.2.0\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-15",
+    "sourcePath": "docs/published/pt-BR/release-notes-v0.2.0.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "resumo-das-mudancas",
+        "text": "Resumo das mudanças",
+        "level": 2
+      },
+      {
+        "id": "destaques",
+        "text": "Destaques",
+        "level": 2
+      },
+      {
+        "id": "alteracoes-por-trilha-r1r6",
+        "text": "Alterações por trilha (R1–R6)",
+        "level": 2
+      },
+      {
+        "id": "r1-infraestrutura-isolada",
+        "text": "R1: Infraestrutura Isolada",
+        "level": 3
+      },
+      {
+        "id": "r2-recuperacao-de-infraestrutura-e2e",
+        "text": "R2: Recuperação de Infraestrutura E2E",
+        "level": 3
+      },
+      {
+        "id": "r3-validacao-de-seguranca-e-endurecimento",
+        "text": "R3: Validação de Segurança e Endurecimento",
+        "level": 3
+      },
+      {
+        "id": "r4-persistencia-backup-e-recuperacao",
+        "text": "R4: Persistência, Backup e Recuperação",
+        "level": 3
+      },
+      {
+        "id": "r5-resiliencia-operacional-e-desempenho",
+        "text": "R5: Resiliência Operacional e Desempenho",
+        "level": 3
+      },
+      {
+        "id": "r6-homologacao-final-de-release",
+        "text": "R6: Homologação Final de Release",
+        "level": 3
+      },
+      {
+        "id": "seguranca",
+        "text": "Segurança",
+        "level": 2
+      },
+      {
+        "id": "compatibilidade",
+        "text": "Compatibilidade",
+        "level": 2
+      },
+      {
+        "id": "upgrade-e-rollback",
+        "text": "Upgrade e Rollback",
+        "level": 2
+      },
+      {
+        "id": "limitacoes-conhecidas-e-reservas",
+        "text": "Limitações conhecidas e reservas",
+        "level": 2
+      }
+    ],
+    "release": {
+      "version": "0.2.0",
+      "previousVersion": "0.1.2",
+      "releaseType": "stable",
+      "isPrerelease": false,
+      "status": "candidate",
+      "date": "2026-12-15",
+      "generatedAt": "2026-12-15T00:00:00.000Z",
+      "sourceRevision": "641965a2694c124c8a9d593ca4483a92d531fcb3",
+      "compareUrl": "https://github.com/waltenne/meetstack/compare/v0.1.2...v0.2.0",
+      "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.2.0",
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
+      "knownLimitations": [
+        "Reserva R-A: risco residual de imagem base upstream (`CVE-2026-136270` na `libc6` do `cloudflare/cloudflared:2026.12.0` opcional), aguardando rebuild upstream Debian e aceite explícito do mantenedor no passo 4 do runbook.",
+        "Reserva R-B: débito de fixture pré-IAM em `apps/api/test/presentation-import.test.ts:309`, diferido para a `v0.2.1`.",
+        "Capacidade: o teste de estresse de 500 participantes (500-VU) não foi homologado; não declarar capacidade garantida de 500 participantes. Consulte [Capacidade e Limitações](?doc=capacity-and-limitations).",
+        "CI remoto: validação remota do GitHub Actions (`ci.yml` e `security.yml`) executada no PR #33 em `release/v0.2.0`."
+      ],
+      "translationPending": 0
+    }
+  },
+  {
+    "id": "settings-modules-themes",
+    "title": "Configurações, Módulos e Temas",
+    "description": "Guia de configurações gerenciais, módulos ativos, Theme Studio e arquitetura de tokens do MeetStack.",
+    "category": "administration",
+    "order": "2",
+    "locale": "pt-BR",
+    "slug": "settings-modules-themes",
+    "keywords": "",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/settings-modules-themes.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "configuracoes-gerais",
+        "text": "Configurações gerais",
+        "level": 2
+      },
+      {
+        "id": "sistema",
+        "text": "Sistema",
+        "level": 3
+      },
+      {
+        "id": "recursos",
+        "text": "Recursos",
+        "level": 3
+      },
+      {
+        "id": "seguranca",
+        "text": "Segurança",
+        "level": 3
+      },
+      {
+        "id": "modulos-disponiveis",
+        "text": "Módulos disponíveis",
+        "level": 2
+      },
+      {
+        "id": "recursos-e-modulos-v020",
+        "text": "Recursos e módulos (v0.2.0)",
+        "level": 3
+      },
+      {
+        "id": "modulos-desativados",
+        "text": "Módulos desativados",
+        "level": 3
+      },
+      {
+        "id": "appearance-30-e-theme-studio",
+        "text": "Appearance 3.0 e Theme Studio",
+        "level": 2
+      },
+      {
+        "id": "familias-de-tema",
+        "text": "Famílias de tema",
+        "level": 3
+      },
+      {
+        "id": "cor-de-destaque-independente",
+        "text": "Cor de destaque independente",
+        "level": 3
+      },
+      {
+        "id": "densidade-da-interface",
+        "text": "Densidade da interface",
+        "level": 3
+      },
+      {
+        "id": "pre-visualizacao-e-comportamento-do-modal",
+        "text": "Pré-visualização e comportamento do modal",
+        "level": 3
+      },
+      {
+        "id": "precedencia-das-preferencias",
+        "text": "Precedência das preferências",
+        "level": 3
+      },
+      {
+        "id": "arquitetura-de-tokens",
+        "text": "Arquitetura de tokens",
+        "level": 3
+      },
+      {
+        "id": "criar-uma-nova-familia-de-tema",
+        "text": "Criar uma nova família de tema",
+        "level": 3
+      },
+      {
+        "id": "isolamento-das-interfaces-publicas",
+        "text": "Isolamento das interfaces públicas",
+        "level": 3
+      },
+      {
+        "id": "migracao-e-compatibilidade",
+        "text": "Migração e compatibilidade",
+        "level": 3
+      },
+      {
+        "id": "evidencias-visuais",
+        "text": "Evidências visuais",
+        "level": 3
+      },
+      {
+        "id": "admin-center-40",
+        "text": "Admin Center 4.0",
+        "level": 2
+      },
+      {
+        "id": "navegacao-autonoma",
+        "text": "Navegação autônoma",
+        "level": 3
+      },
+      {
+        "id": "identidade-visual-institucional",
+        "text": "Identidade visual institucional",
+        "level": 3
+      },
+      {
+        "id": "usuarios-perfis-e-matriz-rbac",
+        "text": "Usuários, perfis e matriz RBAC",
+        "level": 3
+      },
+      {
+        "id": "seguranca-2",
+        "text": "Segurança",
+        "level": 3
+      },
+      {
+        "id": "module-manager",
+        "text": "Module Manager",
+        "level": 3
+      },
+      {
+        "id": "infraestrutura",
+        "text": "Infraestrutura",
+        "level": 3
+      },
+      {
+        "id": "dados-e-recuperacao",
+        "text": "Dados e recuperação",
+        "level": 3
+      },
+      {
+        "id": "auditoria",
+        "text": "Auditoria",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "upgrade-rollback-troubleshooting",
+    "title": "Upgrade e Rollback — v0.1.2 → v0.2.0",
+    "description": "Guia de upgrade, rollback e troubleshooting do MeetStack v0.2.0.",
+    "category": "infrastructure",
+    "order": "4",
+    "locale": "pt-BR",
+    "slug": "upgrade-rollback-troubleshooting",
+    "keywords": "[\"upgrade-rollback-troubleshooting\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/upgrade-rollback-troubleshooting.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "upgrade-de-v012-para-v020",
+        "text": "Upgrade de v0.1.2 para v0.2.0",
+        "level": 2
+      },
+      {
+        "id": "passo-1-backup-pre-upgrade",
+        "text": "Passo 1: Backup pré-upgrade",
+        "level": 3
+      },
+      {
+        "id": "passo-2-migrar-estado-local-legado",
+        "text": "Passo 2: Migrar estado local legado",
+        "level": 3
+      },
+      {
+        "id": "passo-3-atualizar-imagens-e-reiniciar",
+        "text": "Passo 3: Atualizar imagens e reiniciar",
+        "level": 3
+      },
+      {
+        "id": "passo-4-aplicar-migracoes-de-banco",
+        "text": "Passo 4: Aplicar migrações de banco",
+        "level": 3
+      },
+      {
+        "id": "passo-5-verificacao-pos-upgrade",
+        "text": "Passo 5: Verificação pós-upgrade",
+        "level": 3
+      },
+      {
+        "id": "rollback-para-v012",
+        "text": "Rollback para v0.1.2",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      },
+      {
+        "id": "containers-nao-iniciam",
+        "text": "Containers não iniciam",
+        "level": 3
+      },
+      {
+        "id": "erros-de-conexao-com-postgresql",
+        "text": "Erros de conexão com PostgreSQL",
+        "level": 3
+      },
+      {
+        "id": "erros-de-storages3",
+        "text": "Erros de Storage/S3",
+        "level": 3
+      },
+      {
+        "id": "problemas-de-autenticacao-ou-rbac",
+        "text": "Problemas de autenticação ou RBAC",
+        "level": 3
+      },
+      {
+        "id": "recursos-ao-vivo-nao-aparecem",
+        "text": "Recursos ao vivo não aparecem",
+        "level": 3
+      },
+      {
+        "id": "checklist-pos-upgrade",
+        "text": "Checklist pós-upgrade",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "word-cloud",
+    "title": "Nuvem de palavras",
+    "description": "Colete e visualize respostas da audiência em tempo real.",
+    "category": "live-engagement",
+    "order": "4",
+    "locale": "pt-BR",
+    "slug": "word-cloud",
+    "keywords": "nuvem de palavras, respostas, moderação, audiência",
+    "audience": "organizadores e palestrantes",
+    "maturity": "available",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/word-cloud.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "o-que-faz",
+        "text": "O que faz",
+        "level": 2
+      },
+      {
+        "id": "pre-requisitos",
+        "text": "Pré-requisitos",
+        "level": 2
+      },
+      {
+        "id": "como-usar",
+        "text": "Como usar",
+        "level": 2
+      },
+      {
+        "id": "experiencia-da-audiencia",
+        "text": "Experiência da audiência",
+        "level": 2
+      },
+      {
+        "id": "configuracao",
+        "text": "Configuração",
+        "level": 2
+      },
+      {
+        "id": "tempo-real",
+        "text": "Tempo real",
+        "level": 2
+      },
+      {
+        "id": "acessibilidade",
+        "text": "Acessibilidade",
+        "level": 2
+      },
+      {
+        "id": "dados-e-privacidade",
+        "text": "Dados e privacidade",
+        "level": 2
+      },
+      {
+        "id": "solucao-de-problemas",
+        "text": "Solução de problemas",
+        "level": 2
+      },
+      {
+        "id": "limitacoes",
+        "text": "Limitações",
+        "level": 2
+      },
+      {
+        "id": "modulos-relacionados",
+        "text": "Módulos relacionados",
+        "level": 2
+      },
+      {
+        "id": "historico",
+        "text": "Histórico",
+        "level": 2
+      },
+      {
+        "id": "suporte",
+        "text": "Suporte",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "workspace-iam-rbac",
+    "title": "Workspace IAM e RBAC",
+    "description": "Guia de autenticação, autorização e gerenciamento de funções no MeetStack.",
+    "category": "administration",
+    "order": "1",
+    "locale": "pt-BR",
+    "slug": "workspace-iam-rbac",
+    "keywords": "[\"workspace-iam-rbac\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/pt-BR/workspace-iam-rbac.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "autenticacao-de-sessao",
+        "text": "Autenticação de sessão",
+        "level": 2
+      },
+      {
+        "id": "bootstrap-do-primeiro-administrador",
+        "text": "Bootstrap do primeiro administrador",
+        "level": 2
+      },
+      {
+        "id": "recuperacao-local-de-administrador",
+        "text": "Recuperação local de administrador",
+        "level": 2
+      },
+      {
+        "id": "rbac-dinamico",
+        "text": "RBAC dinâmico",
+        "level": 2
+      },
+      {
+        "id": "migracoes",
+        "text": "Migrações",
+        "level": 2
+      },
+      {
+        "id": "interface-administrativa",
+        "text": "Interface administrativa",
+        "level": 2
+      },
+      {
+        "id": "configuracoes-de-i18n",
+        "text": "Configurações de i18n",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "architecture-overview",
+    "title": "Architecture",
+    "description": "Modular monorepo, typed contracts, Socket.IO realtime, and hybrid persistence adapters",
+    "category": "infrastructure",
+    "order": "1",
+    "locale": "en",
+    "slug": "architecture-overview",
+    "keywords": "",
+    "audience": "developer, operator",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/architecture-overview.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "system-components",
+        "text": "System Components",
+        "level": 2
+      },
+      {
+        "id": "1-system-components",
+        "text": "1. System Components",
+        "level": 2
+      },
+      {
+        "id": "2-live-presentation-synchronization",
+        "text": "2. Live Presentation Synchronization",
+        "level": 2
+      },
+      {
+        "id": "3-live-qa",
+        "text": "3. Live Q&A",
+        "level": 2
+      },
+      {
+        "id": "4-live-raffle",
+        "text": "4. Live Raffle",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "capacity-and-limitations",
+    "title": "Capacity and Limitations — MeetStack v0.2.0",
+    "description": "Explicit declaration of capacity limits, performance benchmarks and homologation status.",
+    "category": "infrastructure",
+    "order": "5",
+    "locale": "en",
+    "slug": "capacity-and-limitations",
+    "keywords": "[\"capacity-and-limitations\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/capacity-and-limitations.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "homologation-status",
+        "text": "Homologation Status",
+        "level": 2
+      },
+      {
+        "id": "r5-soak-evidence-100-participants",
+        "text": "R5 Soak Evidence (100 Participants)",
+        "level": 2
+      },
+      {
+        "id": "known-limitations",
+        "text": "Known Limitations",
+        "level": 2
+      },
+      {
+        "id": "operational-recommendations",
+        "text": "Operational Recommendations",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "crm-guide",
+    "title": "Event CRM — From Prospecting to Deliverable Fulfillment",
+    "description": "Centralize contacts, organizations, sponsorships, and deliverables per edition (Beta — disabled by default in v0.2.0).",
+    "category": "event-management",
+    "order": "1",
+    "locale": "en",
+    "slug": "crm-guide",
+    "keywords": "[\"crm-guide\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "beta",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/crm-guide.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "recommended-per-edition-workflow",
+        "text": "Recommended per-edition workflow",
+        "level": 2
+      },
+      {
+        "id": "relationships-with-other-modules",
+        "text": "Relationships with other modules",
+        "level": 2
+      },
+      {
+        "id": "available-reports",
+        "text": "Available Reports",
+        "level": 2
+      },
+      {
+        "id": "enabling-the-crm",
+        "text": "Enabling the CRM",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "deployment-docker-network",
+    "title": "Deployment — Network and Docker Compose",
+    "description": "MeetStack deployment guide, Docker Compose network, environment variables and Local-First mode.",
+    "category": "infrastructure",
+    "order": "2",
+    "locale": "en",
+    "slug": "deployment-docker-network",
+    "keywords": "[\"deployment-docker-network\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/deployment-docker-network.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "docker-compose-layout",
+        "text": "Docker Compose Layout",
+        "level": 2
+      },
+      {
+        "id": "service-profiles",
+        "text": "Service Profiles",
+        "level": 3
+      },
+      {
+        "id": "network-and-ports",
+        "text": "Network and Ports",
+        "level": 3
+      },
+      {
+        "id": "critical-environment-variables",
+        "text": "Critical Environment Variables",
+        "level": 2
+      },
+      {
+        "id": "database",
+        "text": "Database",
+        "level": 3
+      },
+      {
+        "id": "redis",
+        "text": "Redis",
+        "level": 3
+      },
+      {
+        "id": "storage-s3rustfs",
+        "text": "Storage (S3/RustFS)",
+        "level": 3
+      },
+      {
+        "id": "public-url-and-cloudflare-tunnel",
+        "text": "Public URL and Cloudflare Tunnel",
+        "level": 3
+      },
+      {
+        "id": "local-first-mode",
+        "text": "Local-First Mode",
+        "level": 2
+      },
+      {
+        "id": "access-from-the-local-network-lan",
+        "text": "Access from the Local Network (LAN)",
+        "level": 2
+      },
+      {
+        "id": "diagrams",
+        "text": "Diagrams",
+        "level": 2
+      },
+      {
+        "id": "network-architecture",
+        "text": "Network Architecture",
+        "level": 3
+      },
+      {
+        "id": "http-request-flow",
+        "text": "HTTP Request Flow",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "developer-guide",
+    "title": "Developer Guide — MeetStack v0.2.0",
+    "description": "Guide for developers working with MeetStack: local environment, monorepo, APIs, contracts, modules and quality gates.",
+    "category": "developers",
+    "order": "1",
+    "locale": "en",
+    "slug": "developer-guide",
+    "keywords": "[\"developer-guide\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/developer-guide.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "environment-setup",
+        "text": "Environment Setup",
+        "level": 2
+      },
+      {
+        "id": "prerequisites",
+        "text": "Prerequisites",
+        "level": 3
+      },
+      {
+        "id": "install-dependencies",
+        "text": "Install Dependencies",
+        "level": 3
+      },
+      {
+        "id": "available-scripts",
+        "text": "Available Scripts",
+        "level": 3
+      },
+      {
+        "id": "monorepo-structure",
+        "text": "Monorepo Structure",
+        "level": 3
+      },
+      {
+        "id": "package-overview",
+        "text": "Package Overview",
+        "level": 2
+      },
+      {
+        "id": "meetstackcontracts",
+        "text": "@meetstack/contracts",
+        "level": 3
+      },
+      {
+        "id": "meetstackcore",
+        "text": "@meetstack/core",
+        "level": 3
+      },
+      {
+        "id": "meetstackui",
+        "text": "@meetstack/ui",
+        "level": 3
+      },
+      {
+        "id": "meetstackrealtime",
+        "text": "@meetstack/realtime",
+        "level": 3
+      },
+      {
+        "id": "meetstackconfig",
+        "text": "@meetstack/config",
+        "level": 3
+      },
+      {
+        "id": "module-development",
+        "text": "Module Development",
+        "level": 2
+      },
+      {
+        "id": "adding-a-new-module",
+        "text": "Adding a New Module",
+        "level": 3
+      },
+      {
+        "id": "module-structure-example",
+        "text": "Module Structure Example",
+        "level": 3
+      },
+      {
+        "id": "api-development",
+        "text": "API Development",
+        "level": 2
+      },
+      {
+        "id": "routes-and-controllers",
+        "text": "Routes and Controllers",
+        "level": 3
+      },
+      {
+        "id": "example-route-pattern",
+        "text": "Example Route Pattern",
+        "level": 3
+      },
+      {
+        "id": "request-context",
+        "text": "Request Context",
+        "level": 3
+      },
+      {
+        "id": "environment-variables",
+        "text": "Environment Variables",
+        "level": 3
+      },
+      {
+        "id": "testing",
+        "text": "Testing",
+        "level": 2
+      },
+      {
+        "id": "unit-tests",
+        "text": "Unit Tests",
+        "level": 3
+      },
+      {
+        "id": "e2e-tests",
+        "text": "E2E Tests",
+        "level": 3
+      },
+      {
+        "id": "test-skips",
+        "text": "Test Skips",
+        "level": 3
+      },
+      {
+        "id": "quality-gates",
+        "text": "Quality Gates",
+        "level": 2
+      },
+      {
+        "id": "contributing",
+        "text": "Contributing",
+        "level": 2
+      },
+      {
+        "id": "code-of-conduct",
+        "text": "Code of Conduct",
+        "level": 3
+      },
+      {
+        "id": "pull-request-process",
+        "text": "Pull Request Process",
+        "level": 3
+      },
+      {
+        "id": "conventional-commits",
+        "text": "Conventional Commits",
+        "level": 3
+      },
+      {
+        "id": "git-branching-model",
+        "text": "Git Branching Model",
+        "level": 3
+      },
+      {
+        "id": "code-review",
+        "text": "Code Review",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "first-event-and-roles",
+    "title": "First Event and Roles",
+    "description": "Quick guide to your first MeetStack session and understanding the roles involved.",
+    "category": "getting-started",
+    "order": "3",
+    "locale": "en",
+    "slug": "first-event-and-roles",
+    "keywords": "[\"first-event-and-roles\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/first-event-and-roles.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "creating-your-first-session",
+        "text": "Creating Your First Session",
+        "level": 2
+      },
+      {
+        "id": "roles-in-meetstack",
+        "text": "Roles in MeetStack",
+        "level": 2
+      },
+      {
+        "id": "iam-system-roles",
+        "text": "IAM System Roles",
+        "level": 3
+      },
+      {
+        "id": "session-roles",
+        "text": "Session Roles",
+        "level": 3
+      },
+      {
+        "id": "event-journey",
+        "text": "Event Journey",
+        "level": 2
+      },
+      {
+        "id": "qr-code-integration",
+        "text": "QR Code Integration",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-presentations",
+    "title": "Live Presentations",
+    "description": "Real-time decks with stage, remote and audience views.",
+    "category": "live-engagement",
+    "order": "1",
+    "locale": "en",
+    "slug": "live-presentations",
+    "keywords": "presentations, stage, remote, audience, PDF, PPTX, Slidev, Q&A, polls",
+    "audience": "organizers and presenters",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/live-presentations.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "what-it-does",
+        "text": "What it does",
+        "level": 2
+      },
+      {
+        "id": "prerequisites",
+        "text": "Prerequisites",
+        "level": 2
+      },
+      {
+        "id": "how-to-use",
+        "text": "How to use",
+        "level": 2
+      },
+      {
+        "id": "limitations",
+        "text": "Limitations",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-quiz",
+    "title": "Live Quiz",
+    "description": "Audience quizzes with rounds, scoring and a live stage.",
+    "category": "live-engagement",
+    "order": "3",
+    "locale": "en",
+    "slug": "live-quiz",
+    "keywords": "quiz, questions, rounds, scoring, leaderboard",
+    "audience": "organizers and presenters",
+    "maturity": "available",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/live-quiz.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "what-it-does",
+        "text": "What it does",
+        "level": 2
+      },
+      {
+        "id": "prerequisites",
+        "text": "Prerequisites",
+        "level": 2
+      },
+      {
+        "id": "how-to-use",
+        "text": "How to use",
+        "level": 2
+      },
+      {
+        "id": "audience-experience",
+        "text": "Audience experience",
+        "level": 2
+      },
+      {
+        "id": "configuration",
+        "text": "Configuration",
+        "level": 2
+      },
+      {
+        "id": "real-time-behavior",
+        "text": "Real-time behavior",
+        "level": 2
+      },
+      {
+        "id": "accessibility",
+        "text": "Accessibility",
+        "level": 2
+      },
+      {
+        "id": "data-and-privacy",
+        "text": "Data and privacy",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      },
+      {
+        "id": "limitations",
+        "text": "Limitations",
+        "level": 2
+      },
+      {
+        "id": "related-modules",
+        "text": "Related modules",
+        "level": 2
+      },
+      {
+        "id": "version-history",
+        "text": "Version history",
+        "level": 2
+      },
+      {
+        "id": "support",
+        "text": "Support",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "live-raffle",
+    "title": "Live Raffle",
+    "description": "Cryptographically secure audience raffles with live reveal.",
+    "category": "live-engagement",
+    "order": "2",
+    "locale": "en",
+    "slug": "live-raffle",
+    "keywords": "raffle, draw, winners, audience, QR code",
+    "audience": "organizers",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/live-raffle.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "what-it-does",
+        "text": "What it does",
+        "level": 2
+      },
+      {
+        "id": "prerequisites",
+        "text": "Prerequisites",
+        "level": 2
+      },
+      {
+        "id": "how-to-use",
+        "text": "How to use",
+        "level": 2
+      },
+      {
+        "id": "limitations",
+        "text": "Limitations",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "mascot-racer",
+    "title": "Mascot Racer",
+    "description": "A lightweight live race for event audiences.",
+    "category": "live-engagement",
+    "order": "5",
+    "locale": "en",
+    "slug": "mascot-racer",
+    "keywords": "mascot, race, audience, animation",
+    "audience": "organizers",
+    "maturity": "available",
+    "since": "0.1.2",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/mascot-racer.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "what-it-does",
+        "text": "What it does",
+        "level": 2
+      },
+      {
+        "id": "how-to-use",
+        "text": "How to use",
+        "level": 2
+      },
+      {
+        "id": "limitations",
+        "text": "Limitations",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "overview",
+    "title": "MeetStack Overview",
+    "description": "Overview of the MeetStack local-first, self-hosted live event platform",
+    "category": "getting-started",
+    "order": "1",
+    "locale": "en",
+    "slug": "overview",
+    "keywords": "[\"meetstack\", \"overview\", \"introduction\", \"local-first\", \"v0.2.0\"]",
+    "audience": "organizer, presenter, participant",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/overview.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "roles-and-views",
+        "text": "Roles and Views",
+        "level": 2
+      },
+      {
+        "id": "real-event-journey",
+        "text": "Real Event Journey",
+        "level": 2
+      },
+      {
+        "id": "included-in-the-current-codebase",
+        "text": "Included in the current codebase",
+        "level": 2
+      },
+      {
+        "id": "architecture-diagram",
+        "text": "Architecture Diagram",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "persistence-backup-recovery",
+    "title": "Persistence, Backup and Recovery",
+    "description": "Guide for data durability, backup strategies and MeetStack recovery procedures.",
+    "category": "infrastructure",
+    "order": "3",
+    "locale": "en",
+    "slug": "persistence-backup-recovery",
+    "keywords": "[\"persistence-backup-recovery\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/persistence-backup-recovery.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "durable-data-stores",
+        "text": "Durable Data Stores",
+        "level": 2
+      },
+      {
+        "id": "recovery-bundle-v200",
+        "text": "Recovery Bundle v2.0.0",
+        "level": 2
+      },
+      {
+        "id": "backup",
+        "text": "Backup",
+        "level": 3
+      },
+      {
+        "id": "verify",
+        "text": "Verify",
+        "level": 3
+      },
+      {
+        "id": "restore",
+        "text": "Restore",
+        "level": 3
+      },
+      {
+        "id": "legacy-local-state-migration",
+        "text": "Legacy local-state migration",
+        "level": 3
+      },
+      {
+        "id": "legacy-restore-test-script",
+        "text": "Legacy restore-test script",
+        "level": 3
+      },
+      {
+        "id": "operational-limits",
+        "text": "Operational Limits",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "quickstart-installation",
+    "title": "Quickstart — Quick Installation",
+    "description": "First steps to run MeetStack on your machine or server.",
+    "category": "getting-started",
+    "order": "2",
+    "locale": "en",
+    "slug": "quickstart-installation",
+    "keywords": "[\"quickstart-installation\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/quickstart-installation.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "minimum-requirements",
+        "text": "Minimum Requirements",
+        "level": 2
+      },
+      {
+        "id": "option-a-docker-compose-recommended",
+        "text": "Option A: Docker Compose (Recommended)",
+        "level": 2
+      },
+      {
+        "id": "option-b-local-development",
+        "text": "Option B: Local Development",
+        "level": 2
+      },
+      {
+        "id": "first-access",
+        "text": "First Access",
+        "level": 2
+      },
+      {
+        "id": "infrastructure-modes",
+        "text": "Infrastructure Modes",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "release-notes-v0.1.0",
+    "title": "Release Notes — v0.1.0",
+    "description": "Release notes for v0.1.0 — Live Engagement Foundation (Published).",
+    "category": "whats-new",
+    "order": "2",
+    "locale": "en",
+    "slug": "release-notes-v0.1.0",
+    "keywords": "[\"release-notes-v0.1.0\", \"meetstack\", \"v0.1.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.1.0",
+    "lastUpdated": "2026-12-08",
+    "sourcePath": "docs/published/en/release-notes-v0.1.0.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "included-modules",
+        "text": "Included Modules",
+        "level": 2
+      },
+      {
+        "id": "infrastructure-and-operations",
+        "text": "Infrastructure and Operations",
+        "level": 2
+      },
+      {
+        "id": "overall-verdict",
+        "text": "Overall Verdict",
+        "level": 2
+      }
+    ],
+    "release": {
+      "version": "0.1.0",
+      "previousVersion": null,
+      "releaseType": "stable",
+      "isPrerelease": false,
+      "status": "published",
+      "date": "2026-12-08",
+      "generatedAt": "2026-12-08T00:00:00.000Z",
+      "sourceRevision": "af4f5acb999b71d49064360dce5c5cc297efb045",
+      "compareUrl": null,
+      "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.1.0",
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
+      "knownLimitations": [],
+      "translationPending": 0
+    }
+  },
+  {
+    "id": "release-notes-v0.2.0",
+    "title": "Release Notes — v0.2.0",
+    "description": "Release notes for v0.2.0 — Foundation & Hardening (GO WITH RESERVATIONS).",
+    "category": "whats-new",
+    "order": "1",
+    "locale": "en",
+    "slug": "release-notes-v0.2.0",
+    "keywords": "[\"release-notes-v0.2.0\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-15",
+    "sourcePath": "docs/published/en/release-notes-v0.2.0.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "summary-of-changes",
+        "text": "Summary of Changes",
+        "level": 2
+      },
+      {
+        "id": "highlights",
+        "text": "Highlights",
+        "level": 2
+      },
+      {
+        "id": "changes-by-track-r1r6",
+        "text": "Changes by Track (R1–R6)",
+        "level": 2
+      },
+      {
+        "id": "r1-isolated-infrastructure",
+        "text": "R1: Isolated Infrastructure",
+        "level": 3
+      },
+      {
+        "id": "r2-e2e-infrastructure-recovery",
+        "text": "R2: E2E Infrastructure Recovery",
+        "level": 3
+      },
+      {
+        "id": "r3-security-validation-hardening",
+        "text": "R3: Security Validation & Hardening",
+        "level": 3
+      },
+      {
+        "id": "r4-persistence-backup-recovery",
+        "text": "R4: Persistence, Backup & Recovery",
+        "level": 3
+      },
+      {
+        "id": "r5-operational-resilience-performance",
+        "text": "R5: Operational Resilience & Performance",
+        "level": 3
+      },
+      {
+        "id": "r6-final-release-homologation",
+        "text": "R6: Final Release Homologation",
+        "level": 3
+      },
+      {
+        "id": "security",
+        "text": "Security",
+        "level": 2
+      },
+      {
+        "id": "compatibility",
+        "text": "Compatibility",
+        "level": 2
+      },
+      {
+        "id": "upgrade-rollback",
+        "text": "Upgrade & Rollback",
+        "level": 2
+      },
+      {
+        "id": "known-limitations-reservations",
+        "text": "Known Limitations & Reservations",
+        "level": 2
+      }
+    ],
+    "release": {
+      "version": "0.2.0",
+      "previousVersion": "0.1.2",
+      "releaseType": "stable",
+      "isPrerelease": false,
+      "status": "candidate",
+      "date": "2026-12-15",
+      "generatedAt": "2026-12-15T00:00:00.000Z",
+      "sourceRevision": "641965a2694c124c8a9d593ca4483a92d531fcb3",
+      "compareUrl": "https://github.com/waltenne/meetstack/compare/v0.1.2...v0.2.0",
+      "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.2.0",
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
+      "knownLimitations": [
+        "Reservation R-A: residual upstream base-image risk (`CVE-2026-136270` in `libc6` of optional `cloudflare/cloudflared:2026.12.0`), pending upstream Debian rebuild and explicit maintainer sign-off at Publication Runbook Step 4.",
+        "Reservation R-B: pre-IAM test fixture debt in `apps/api/test/presentation-import.test.ts:309`, deferred to `v0.2.1`.",
+        "Capacity: the 500-participant (500-VU) stress test has NOT been homologated; do not declare guaranteed 500-participant capacity. See [Capacity & Limitations](?doc=capacity-and-limitations).",
+        "Remote CI: remote GitHub Actions validation (`ci.yml` and `security.yml`) executed against PR #33 on `release/v0.2.0`."
+      ],
+      "translationPending": 0
+    }
+  },
+  {
+    "id": "settings-modules-themes",
+    "title": "Settings, Modules and Themes",
+    "description": "Guide to managerial settings, active modules, Theme Studio and token architecture in MeetStack.",
+    "category": "administration",
+    "order": "2",
+    "locale": "en",
+    "slug": "settings-modules-themes",
+    "keywords": "",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/settings-modules-themes.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "general-settings",
+        "text": "General settings",
+        "level": 2
+      },
+      {
+        "id": "system",
+        "text": "System",
+        "level": 3
+      },
+      {
+        "id": "features",
+        "text": "Features",
+        "level": 3
+      },
+      {
+        "id": "security",
+        "text": "Security",
+        "level": 3
+      },
+      {
+        "id": "available-modules",
+        "text": "Available modules",
+        "level": 2
+      },
+      {
+        "id": "resources-and-modules-v020",
+        "text": "Resources and modules (v0.2.0)",
+        "level": 3
+      },
+      {
+        "id": "disabled-modules",
+        "text": "Disabled modules",
+        "level": 3
+      },
+      {
+        "id": "appearance-30-and-theme-studio",
+        "text": "Appearance 3.0 and Theme Studio",
+        "level": 2
+      },
+      {
+        "id": "theme-families",
+        "text": "Theme families",
+        "level": 3
+      },
+      {
+        "id": "independent-accent-color",
+        "text": "Independent accent color",
+        "level": 3
+      },
+      {
+        "id": "interface-density",
+        "text": "Interface density",
+        "level": 3
+      },
+      {
+        "id": "modal-preview-and-behavior",
+        "text": "Modal preview and behavior",
+        "level": 3
+      },
+      {
+        "id": "preference-precedence",
+        "text": "Preference precedence",
+        "level": 3
+      },
+      {
+        "id": "token-architecture",
+        "text": "Token architecture",
+        "level": 3
+      },
+      {
+        "id": "creating-a-new-theme-family",
+        "text": "Creating a new theme family",
+        "level": 3
+      },
+      {
+        "id": "public-interface-isolation",
+        "text": "Public interface isolation",
+        "level": 3
+      },
+      {
+        "id": "migration-and-compatibility",
+        "text": "Migration and compatibility",
+        "level": 3
+      },
+      {
+        "id": "visual-evidence",
+        "text": "Visual evidence",
+        "level": 3
+      },
+      {
+        "id": "admin-center-40",
+        "text": "Admin Center 4.0",
+        "level": 2
+      },
+      {
+        "id": "standalone-navigation",
+        "text": "Standalone navigation",
+        "level": 3
+      },
+      {
+        "id": "institutional-visual-identity",
+        "text": "Institutional visual identity",
+        "level": 3
+      },
+      {
+        "id": "users-roles-and-rbac-matrix",
+        "text": "Users, roles, and RBAC matrix",
+        "level": 3
+      },
+      {
+        "id": "security-2",
+        "text": "Security",
+        "level": 3
+      },
+      {
+        "id": "module-manager",
+        "text": "Module Manager",
+        "level": 3
+      },
+      {
+        "id": "infrastructure",
+        "text": "Infrastructure",
+        "level": 3
+      },
+      {
+        "id": "data-recovery",
+        "text": "Data & recovery",
+        "level": 3
+      },
+      {
+        "id": "audit",
+        "text": "Audit",
+        "level": 3
+      }
+    ]
+  },
+  {
+    "id": "upgrade-rollback-troubleshooting",
+    "title": "Upgrade and Rollback — v0.1.2 → v0.2.0",
+    "description": "Upgrade, rollback and troubleshooting guide for MeetStack v0.2.0.",
+    "category": "infrastructure",
+    "order": "4",
+    "locale": "en",
+    "slug": "upgrade-rollback-troubleshooting",
+    "keywords": "[\"upgrade-rollback-troubleshooting\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/upgrade-rollback-troubleshooting.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "upgrade-from-v012-to-v020",
+        "text": "Upgrade from v0.1.2 to v0.2.0",
+        "level": 2
+      },
+      {
+        "id": "step-1-pre-upgrade-backup",
+        "text": "Step 1: Pre-upgrade Backup",
+        "level": 3
+      },
+      {
+        "id": "step-2-migrate-legacy-local-state",
+        "text": "Step 2: Migrate Legacy Local State",
+        "level": 3
+      },
+      {
+        "id": "step-3-update-images-and-restart",
+        "text": "Step 3: Update Images and Restart",
+        "level": 3
+      },
+      {
+        "id": "step-4-apply-database-migrations",
+        "text": "Step 4: Apply Database Migrations",
+        "level": 3
+      },
+      {
+        "id": "step-5-post-upgrade-verification",
+        "text": "Step 5: Post-upgrade Verification",
+        "level": 3
+      },
+      {
+        "id": "rollback-to-v012",
+        "text": "Rollback to v0.1.2",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      },
+      {
+        "id": "containers-do-not-start",
+        "text": "Containers Do Not Start",
+        "level": 3
+      },
+      {
+        "id": "postgresql-connection-errors",
+        "text": "PostgreSQL Connection Errors",
+        "level": 3
+      },
+      {
+        "id": "storages3-errors",
+        "text": "Storage/S3 Errors",
+        "level": 3
+      },
+      {
+        "id": "authentication-or-rbac-problems",
+        "text": "Authentication or RBAC Problems",
+        "level": 3
+      },
+      {
+        "id": "live-features-not-appearing",
+        "text": "Live Features Not Appearing",
+        "level": 3
+      },
+      {
+        "id": "post-upgrade-checklist",
+        "text": "Post-Upgrade Checklist",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "word-cloud",
+    "title": "Word Cloud",
+    "description": "Collect and visualize audience responses in real time.",
+    "category": "live-engagement",
+    "order": "4",
+    "locale": "en",
+    "slug": "word-cloud",
+    "keywords": "word cloud, responses, moderation, audience",
+    "audience": "organizers and presenters",
+    "maturity": "available",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/word-cloud.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "what-it-does",
+        "text": "What it does",
+        "level": 2
+      },
+      {
+        "id": "prerequisites",
+        "text": "Prerequisites",
+        "level": 2
+      },
+      {
+        "id": "how-to-use",
+        "text": "How to use",
+        "level": 2
+      },
+      {
+        "id": "audience-experience",
+        "text": "Audience experience",
+        "level": 2
+      },
+      {
+        "id": "configuration",
+        "text": "Configuration",
+        "level": 2
+      },
+      {
+        "id": "real-time-behavior",
+        "text": "Real-time behavior",
+        "level": 2
+      },
+      {
+        "id": "accessibility",
+        "text": "Accessibility",
+        "level": 2
+      },
+      {
+        "id": "data-and-privacy",
+        "text": "Data and privacy",
+        "level": 2
+      },
+      {
+        "id": "troubleshooting",
+        "text": "Troubleshooting",
+        "level": 2
+      },
+      {
+        "id": "limitations",
+        "text": "Limitations",
+        "level": 2
+      },
+      {
+        "id": "related-modules",
+        "text": "Related modules",
+        "level": 2
+      },
+      {
+        "id": "version-history",
+        "text": "Version history",
+        "level": 2
+      },
+      {
+        "id": "support",
+        "text": "Support",
+        "level": 2
+      }
+    ]
+  },
+  {
+    "id": "workspace-iam-rbac",
+    "title": "Workspace IAM and RBAC",
+    "description": "Authentication, authorization and role management guide for MeetStack.",
+    "category": "administration",
+    "order": "1",
+    "locale": "en",
+    "slug": "workspace-iam-rbac",
+    "keywords": "[\"workspace-iam-rbac\", \"meetstack\", \"v0.2.0\"]",
+    "audience": "organizer, operator, developer",
+    "maturity": "stable",
+    "since": "0.2.0",
+    "lastUpdated": "2026-12-16",
+    "sourcePath": "docs/published/en/workspace-iam-rbac.md",
+    "visibility": "public",
+    "headings": [
+      {
+        "id": "session-authentication",
+        "text": "Session Authentication",
+        "level": 2
+      },
+      {
+        "id": "first-administrator-bootstrap",
+        "text": "First Administrator Bootstrap",
+        "level": 2
+      },
+      {
+        "id": "local-administrator-recovery",
+        "text": "Local Administrator Recovery",
+        "level": 2
+      },
+      {
+        "id": "dynamic-rbac",
+        "text": "Dynamic RBAC",
+        "level": 2
+      },
+      {
+        "id": "migrations",
+        "text": "Migrations",
+        "level": 2
+      },
+      {
+        "id": "administration-ui",
+        "text": "Administration UI",
+        "level": 2
+      },
+      {
+        "id": "i18n-settings",
+        "text": "i18n Settings",
+        "level": 2
+      }
+    ]
+  }
+]

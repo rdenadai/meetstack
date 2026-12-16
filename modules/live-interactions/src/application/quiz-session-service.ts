@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFileAtomic } from "@meetstack/core/server";
 import type {
   QuizAnswerPayload,
   QuizDefinition,
@@ -170,6 +170,10 @@ export class QuizSessionService implements SessionStatsLookup {
   private quizManagement: QuizManagementService;
   private realtimeHook?: QuizSessionRealtimeHook;
   private storageFilePath?: string;
+  private lastPersistedSnapshot: {
+    sessions: Map<string, InternalSession>;
+    codeToSessionId: Map<string, string>;
+  } | null = null;
 
   constructor(
     quizManagement: QuizManagementService,
@@ -181,6 +185,9 @@ export class QuizSessionService implements SessionStatsLookup {
     this.storageFilePath = storageFilePath;
     this.quizManagement.setSessionLookup(this);
     this.loadFromDisk();
+    if (this.storageFilePath) {
+      this.lastPersistedSnapshot = this.captureSnapshot();
+    }
   }
 
   private loadFromDisk() {
@@ -251,51 +258,118 @@ export class QuizSessionService implements SessionStatsLookup {
     }
   }
 
+  private cloneSession(s: InternalSession): InternalSession {
+    const participants = new Map<string, InternalParticipant>();
+    for (const [k, v] of s.participants.entries()) {
+      participants.set(k, { ...v });
+    }
+    const responses = new Map<string, Map<string, InternalResponse>>();
+    for (const [qId, inner] of s.responses.entries()) {
+      const innerCopy = new Map<string, InternalResponse>();
+      for (const [pId, r] of inner.entries()) {
+        innerCopy.set(pId, structuredClone(r));
+      }
+      responses.set(qId, innerCopy);
+    }
+    return {
+      ...s,
+      quizSnapshot: structuredClone(s.quizSnapshot),
+      finalLeaderboardSnapshot: s.finalLeaderboardSnapshot
+        ? structuredClone(s.finalLeaderboardSnapshot)
+        : null,
+      podiumState: s.podiumState ? structuredClone(s.podiumState) : null,
+      participants,
+      responses,
+      events: structuredClone(s.events),
+    };
+  }
+
+  private persistWithRollback(mutate: () => void): void {
+    if (!this.storageFilePath) {
+      mutate();
+      return;
+    }
+    const sessionsSnapshot = new Map<string, InternalSession>();
+    for (const [k, v] of this.sessions.entries()) {
+      sessionsSnapshot.set(k, this.cloneSession(v));
+    }
+    const codeSnapshot = new Map(this.codeToSessionId);
+    mutate();
+    try {
+      this.saveToDisk();
+    } catch (error) {
+      this.sessions = sessionsSnapshot;
+      this.codeToSessionId = codeSnapshot;
+      throw error;
+    }
+  }
+
+  private captureSnapshot(): {
+    sessions: Map<string, InternalSession>;
+    codeToSessionId: Map<string, string>;
+  } {
+    const sessions = new Map<string, InternalSession>();
+    for (const [k, v] of this.sessions.entries()) {
+      sessions.set(k, this.cloneSession(v));
+    }
+    return {
+      sessions,
+      codeToSessionId: new Map(this.codeToSessionId),
+    };
+  }
+
+  private restoreSnapshot(snapshot: {
+    sessions: Map<string, InternalSession>;
+    codeToSessionId: Map<string, string>;
+  }): void {
+    this.sessions = snapshot.sessions;
+    this.codeToSessionId = snapshot.codeToSessionId;
+  }
+
   private saveToDisk() {
     if (!this.storageFilePath) return;
+    const payload: PersistedSessionRecord[] = [...this.sessions.values()].map(
+      (s) => ({
+        id: s.id,
+        quizId: s.quizId,
+        workspaceId: s.workspaceId,
+        joinCode: s.joinCode,
+        hostTokenHash: s.hostTokenHash,
+        status: s.status,
+        statusBeforeInterrupt: s.statusBeforeInterrupt,
+        quizSnapshot: s.quizSnapshot,
+        currentItemIndex: s.currentItemIndex,
+        stateVersion: s.stateVersion,
+        joinLocked: s.joinLocked,
+        allowLateJoin: s.allowLateJoin,
+        questionStartedAt: s.questionStartedAt,
+        questionDeadlineAt: s.questionDeadlineAt,
+        preparationEndsAt: s.preparationEndsAt,
+        pausedAt: s.pausedAt,
+        accumulatedPauseMs: s.accumulatedPauseMs,
+        startedAt: s.startedAt,
+        finishedAt: s.finishedAt,
+        lastActivityAt: s.lastActivityAt,
+        createdBy: s.createdBy,
+        createdAt: s.createdAt,
+        finalLeaderboardSnapshot: s.finalLeaderboardSnapshot,
+        podiumState: s.podiumState,
+        participants: [...s.participants.values()],
+        responses: [...s.responses.entries()].map(([questionId, map]) => ({
+          questionId,
+          items: [...map.values()],
+        })),
+        events: s.events,
+      }),
+    );
     try {
-      mkdirSync(dirname(this.storageFilePath), { recursive: true });
-      const payload: PersistedSessionRecord[] = [...this.sessions.values()].map(
-        (s) => ({
-          id: s.id,
-          quizId: s.quizId,
-          workspaceId: s.workspaceId,
-          joinCode: s.joinCode,
-          hostTokenHash: s.hostTokenHash,
-          status: s.status,
-          statusBeforeInterrupt: s.statusBeforeInterrupt,
-          quizSnapshot: s.quizSnapshot,
-          currentItemIndex: s.currentItemIndex,
-          stateVersion: s.stateVersion,
-          joinLocked: s.joinLocked,
-          allowLateJoin: s.allowLateJoin,
-          questionStartedAt: s.questionStartedAt,
-          questionDeadlineAt: s.questionDeadlineAt,
-          preparationEndsAt: s.preparationEndsAt,
-          pausedAt: s.pausedAt,
-          accumulatedPauseMs: s.accumulatedPauseMs,
-          startedAt: s.startedAt,
-          finishedAt: s.finishedAt,
-          lastActivityAt: s.lastActivityAt,
-          createdBy: s.createdBy,
-          createdAt: s.createdAt,
-          finalLeaderboardSnapshot: s.finalLeaderboardSnapshot,
-          podiumState: s.podiumState,
-          participants: [...s.participants.values()],
-          responses: [...s.responses.entries()].map(([questionId, map]) => ({
-            questionId,
-            items: [...map.values()],
-          })),
-          events: s.events,
-        }),
-      );
-      writeFileSync(
-        this.storageFilePath,
-        JSON.stringify(payload, null, 2),
-        "utf8",
-      );
-    } catch {
-      /* ignore disk write failure */
+      writeJsonFileAtomic(this.storageFilePath, payload);
+      this.lastPersistedSnapshot = this.captureSnapshot();
+    } catch (error) {
+      if (this.lastPersistedSnapshot) {
+        this.restoreSnapshot(this.lastPersistedSnapshot);
+      }
+      throw error;
     }
   }
 
@@ -338,7 +412,14 @@ export class QuizSessionService implements SessionStatsLookup {
     const timer = setTimeout(() => {
       this.podiumTimers.delete(session.id);
       if (this.syncPodiumTimeline(session)) {
-        this.saveToDisk();
+        try {
+          this.saveToDisk();
+        } catch (err) {
+          console.error(
+            "[QuizSessionService] Failed to persist podium timer:",
+            err,
+          );
+        }
         this.emit("quiz:podium:updated", session);
       }
       this.schedulePodiumTimer(session);
@@ -755,7 +836,7 @@ export class QuizSessionService implements SessionStatsLookup {
     return p;
   }
 
-  getStats() {
+  getStats(workspaceId?: string, ownerId?: string) {
     let activeSessions = 0;
     let interruptedSessions = 0;
     let completedSessions = 0;
@@ -766,6 +847,11 @@ export class QuizSessionService implements SessionStatsLookup {
     >();
 
     for (const s of this.sessions.values()) {
+      if (
+        (workspaceId && s.workspaceId !== workspaceId) ||
+        (ownerId && s.createdBy !== ownerId)
+      )
+        continue;
       if (s.status === "FINISHED") {
         completedSessions++;
       } else if (s.status === "INTERRUPTED") {
@@ -826,13 +912,16 @@ export class QuizSessionService implements SessionStatsLookup {
   listSessions(
     filter: {
       workspaceId?: string;
+      ownerId?: string;
       status?: "active" | "interrupted" | "history" | "all";
       quizId?: string;
     } = {},
   ): QuizSessionSummary[] {
     const workspaceId = filter.workspaceId ?? "default";
     let list = [...this.sessions.values()].filter(
-      (s) => s.workspaceId === workspaceId,
+      (s) =>
+        s.workspaceId === workspaceId &&
+        (!filter.ownerId || s.createdBy === filter.ownerId),
     );
     if (filter.quizId) {
       list = list.filter((s) => s.quizId === filter.quizId);
@@ -1059,9 +1148,10 @@ export class QuizSessionService implements SessionStatsLookup {
       quizId: quiz.id,
       quizVersion: quiz.version,
     });
-    this.sessions.set(sessionId, session);
-    this.codeToSessionId.set(joinCode, sessionId);
-    this.saveToDisk();
+    this.persistWithRollback(() => {
+      this.sessions.set(sessionId, session);
+      this.codeToSessionId.set(joinCode, sessionId);
+    });
 
     return {
       sessionId,
@@ -2260,6 +2350,22 @@ export class QuizSessionService implements SessionStatsLookup {
       stageConnectedCount: session.stageConnectedCount,
       stageAudioEnabled: session.stageAudioEnabled,
     };
+  }
+
+  canReadResults(
+    sessionId: string,
+    workspaceId: string,
+    userId: string | undefined,
+    isAdmin: boolean,
+    hostToken?: string,
+  ): boolean {
+    const session = this.requireSession(sessionId);
+    if (session.workspaceId !== workspaceId) return false;
+    if (hostToken || !userId) {
+      this.authorizeHost(sessionId, hostToken);
+      return true;
+    }
+    return isAdmin || session.createdBy === userId;
   }
 
   getAnalytics(

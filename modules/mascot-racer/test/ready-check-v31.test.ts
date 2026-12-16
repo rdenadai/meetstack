@@ -9,6 +9,7 @@ import {
 
 class InMemoryRafflePort implements RaffleServicePort {
   private sequence = 0;
+  lastDrawInput: unknown;
   private readonly participants = new Map<
     string,
     Array<{ id: string; name: string }>
@@ -39,6 +40,15 @@ class InMemoryRafflePort implements RaffleServicePort {
 
   async admin(code: string) {
     return { participants: this.participants.get(code) ?? [] };
+  }
+
+  async draw(_code: string, _hostToken: string, input: unknown) {
+    this.lastDrawInput = input;
+    return {
+      roundNumber: 1,
+      drawnAt: new Date().toISOString(),
+      revealAt: new Date().toISOString(),
+    };
   }
 
   async reveal(code: string) {
@@ -328,5 +338,36 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("serializes concurrent public reads when the race reaches the reveal boundary", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-25T16:00:00.000Z"));
+    const { racer, raffle } = setupService();
+    const race = racer.createRace({
+      title: "Concurrent Reveal",
+      durationSeconds: 5,
+    });
+    const session = await racer.createSession(race.id);
+    const participant = await racer.joinParticipant(session.code, {
+      name: "Racer",
+    });
+
+    await racer.updateParticipantSelection(session.code, participant.id, {
+      ready: true,
+    });
+    await racer.setRegistration(session.code, session.hostToken, false);
+    await racer.startRace(session.code, session.hostToken, {
+      skipCountdown: true,
+    });
+    expect(raffle.lastDrawInput).toEqual({ roundNumber: 1, count: 1 });
+    vi.advanceTimersByTime(5_001);
+
+    const states = await Promise.all(
+      Array.from({ length: 4 }, () => racer.getPublicState(session.code)),
+    );
+
+    expect(states.every((state) => state.status === "revealed")).toBe(true);
+    expect(states.every((state) => state.winners.length === 1)).toBe(true);
   });
 });

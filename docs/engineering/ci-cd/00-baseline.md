@@ -50,7 +50,7 @@
 | Build de produção                     | `pnpm build`                                                                                     | **PASS** (11/11 tarefas)                                                                                                                                              |
 | Validação Docker Compose              | `docker compose --profile local-db --profile local-redis --profile local-storage config --quiet` | **PASS** (5 serviços: `postgres`, `redis`, `rustfs`, `api`, `web`)                                                                                                    |
 | Auditoria de dependências prod        | `pnpm audit --prod --audit-level=high`                                                           | **FAIL — 2 vulnerabilidades HIGH** (`ws <8.23.0` via `GHSA-37g9-w4hg-h9qr` e `engine.io <6.6.13` via `GHSA-c8pq-854x-25q2`, transitivas de `socket.io` em `apps/api`) |
-| E2E Playwright (`navigation.spec.ts`) | `pnpm exec playwright test e2e/navigation.spec.ts`                                               | **FAIL (5/6)** — seletores legados do MVP (`MeetStack Event OS · MVP`) desatualizados frente à UI `v0.1.0`                                                            |
+| E2E Playwright (`navigation.spec.ts`) | `pnpm exec playwright test e2e/navigation.spec.ts`                                               | **FAIL (5/6)** — seletores legados do MVP (`MeetStack Event OS`) desatualizados frente à UI `v0.1.0`                                                                  |
 
 ---
 

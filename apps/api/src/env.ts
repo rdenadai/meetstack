@@ -68,7 +68,24 @@ export const envSchema = z
     TUNNEL_URL: z
       .preprocess(emptyToUndefined, z.string().url().optional())
       .describe("Cloudflare tunnel assigned public URL"),
-    CORS_ORIGIN: z.string().default("*"),
+    CORS_ORIGIN: z
+      .string()
+      .default(
+        "http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173",
+      )
+      .describe("Comma-separated CORS origin allowlist"),
+    TRUST_PROXY: optionalText.describe(
+      "Comma-separated list of trusted reverse-proxy IPs or CIDRs (defaults to loopback only)",
+    ),
+    MEETSTACK_BOOTSTRAP_TOKEN: optionalText,
+    SMTP_HOST: optionalText,
+    SMTP_PORT: z.preprocess(
+      emptyToUndefined,
+      z.coerce.number().int().positive().max(65535).optional(),
+    ),
+    SMTP_USER: optionalText,
+    SMTP_PASS: optionalText,
+    SMTP_FROM: optionalText,
   })
   .superRefine((env, context) => {
     const invalid = (path: string, message: string) =>

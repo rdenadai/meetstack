@@ -10,6 +10,7 @@ import {
   WorkspaceSettingsSchema,
 } from "@meetstack/contracts";
 import { SettingsRegistry } from "./settings-registry.js";
+import { writeJsonFileAtomic } from "../persistence/atomic-json-store.js";
 
 export interface SettingsAuditEntry {
   id: string;
@@ -31,6 +32,18 @@ interface PersistedSettingsState {
 export interface SettingsServiceOptions {
   registry?: SettingsRegistry;
   persistencePath?: string | null;
+}
+
+/**
+ * Legacy preferences stored before Appearance 3.0 have no themeFamily field.
+ * They must keep the MeetStack Original family explicitly instead of silently
+ * inheriting a later workspace default.
+ */
+function migrateLegacyUserPreferences(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if ("themeFamily" in record) return record;
+  return { ...record, themeFamily: "original" };
 }
 
 export class SettingsService {
@@ -68,7 +81,10 @@ export class SettingsService {
       const parsed = JSON.parse(raw) as PersistedSettingsState;
       if (parsed.preferencesByUser) {
         for (const [uid, prefs] of Object.entries(parsed.preferencesByUser)) {
-          this.preferencesByUser.set(uid, UserPreferencesSchema.parse(prefs));
+          this.preferencesByUser.set(
+            uid,
+            UserPreferencesSchema.parse(migrateLegacyUserPreferences(prefs)),
+          );
         }
       }
       if (parsed.workspaceSettings) {
@@ -86,28 +102,12 @@ export class SettingsService {
 
   private persistToDisk(): void {
     if (!this.persistencePath) return;
-    fs.mkdirSync(path.dirname(this.persistencePath), { recursive: true });
     const payload: PersistedSettingsState = {
       preferencesByUser: Object.fromEntries(this.preferencesByUser.entries()),
       workspaceSettings: Object.fromEntries(this.workspaceSettings.entries()),
       auditEntries: this.auditEntries.slice(-500),
     };
-    const temporaryPath = `${this.persistencePath}.${process.pid}.tmp`;
-    try {
-      fs.writeFileSync(
-        temporaryPath,
-        JSON.stringify(payload, null, 2),
-        "utf-8",
-      );
-      fs.renameSync(temporaryPath, this.persistencePath);
-    } catch (error) {
-      try {
-        fs.unlinkSync(temporaryPath);
-      } catch {
-        // The temporary file may not have been created.
-      }
-      throw error;
-    }
+    writeJsonFileAtomic(this.persistencePath, payload);
   }
 
   getUserPreferences(userId = "default-user"): UserPreferences {

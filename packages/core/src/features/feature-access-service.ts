@@ -8,6 +8,7 @@ import {
   FeatureAuditAction,
   FeatureAuditEvent,
   FeatureConfiguration,
+  FeatureConfigurationSchema,
   FeatureDecision,
   FeatureDefinition,
   FeatureImpact,
@@ -20,6 +21,7 @@ import {
   WorkspaceFeatureOverrideInput,
 } from "@meetstack/contracts";
 import { FeatureRegistry } from "./feature-registry.js";
+import { writeJsonFileAtomic } from "../persistence/atomic-json-store.js";
 
 export class FeatureNotFoundError extends Error {
   constructor(featureKey: string) {
@@ -92,7 +94,14 @@ export class FeatureAccessService {
   private readonly envKillSwitches: Set<string>;
   private readonly persistencePath: string | null;
   private readonly activeSessionsProvider?: (featureKey: string) => number;
-  private readonly onConfigurationChanged?: (event: FeatureAuditEvent) => void;
+  private readonly listeners = new Set<(event: FeatureAuditEvent) => void>();
+
+  subscribeConfigurationChanged(
+    listener: (event: FeatureAuditEvent) => void,
+  ): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   private readonly configurations = new Map<string, FeatureConfiguration>();
   private readonly auditEvents: FeatureAuditEvent[] = [];
@@ -111,7 +120,8 @@ export class FeatureAccessService {
         .filter(Boolean);
     this.envKillSwitches = new Set(envKillRaw);
     this.activeSessionsProvider = options.activeSessionsProvider;
-    this.onConfigurationChanged = options.onConfigurationChanged;
+    if (options.onConfigurationChanged)
+      this.subscribeConfigurationChanged(options.onConfigurationChanged);
 
     const isTestRuntime =
       process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
@@ -161,49 +171,64 @@ export class FeatureAccessService {
   }
 
   private loadFromDisk(): void {
-    if (!this.persistencePath || !fs.existsSync(this.persistencePath)) return;
+    if (!this.persistencePath) return;
+    let raw: string;
     try {
-      const raw = fs.readFileSync(this.persistencePath, "utf-8");
-      const parsed = JSON.parse(raw) as PersistedFeatureState;
-      if (typeof parsed.version === "number") {
-        this.configVersion = Math.max(this.configVersion, parsed.version);
-      }
-      if (Array.isArray(parsed.configurations)) {
-        for (const cfg of parsed.configurations) {
-          if (this.registry.has(cfg.featureKey)) {
-            this.configurations.set(
-              configKey(cfg.featureKey, cfg.scopeType, cfg.scopeId),
-              cfg,
-            );
-          }
-        }
-      }
-      if (Array.isArray(parsed.auditEvents)) {
-        this.auditEvents.push(...parsed.auditEvents);
-      }
-    } catch {
-      // Ignore corrupt local persistence file and fall back to registry defaults.
+      raw = fs.readFileSync(this.persistencePath, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
     }
+    // Invalid policy files must never silently reopen protected tools.
+    const parsed = JSON.parse(raw) as PersistedFeatureState;
+    if (!Array.isArray(parsed.configurations))
+      throw new Error("Invalid feature store");
+    for (const stored of parsed.configurations) {
+      if (!this.registry.has(stored.featureKey)) continue;
+      const cfg = FeatureConfigurationSchema.parse(stored);
+      // Older stores serialized the untouched registry default as public.
+      if (
+        cfg.version === 1 &&
+        cfg.updatedBy === "system" &&
+        cfg.allowed === true
+      ) {
+        delete cfg.allowed;
+      }
+      this.configurations.set(
+        configKey(cfg.featureKey, cfg.scopeType, cfg.scopeId),
+        cfg,
+      );
+    }
+    if (typeof parsed.version === "number")
+      this.configVersion = Math.max(this.configVersion, parsed.version);
+    if (Array.isArray(parsed.auditEvents))
+      this.auditEvents.push(...parsed.auditEvents);
   }
 
-  private persistToDisk(): void {
-    if (!this.persistencePath) return;
-    try {
-      const dir = path.dirname(this.persistencePath);
-      fs.mkdirSync(dir, { recursive: true });
-      const payload: PersistedFeatureState = {
-        version: this.configVersion,
-        configurations: Array.from(this.configurations.values()),
-        auditEvents: this.auditEvents.slice(-500),
-      };
-      fs.writeFileSync(
-        this.persistencePath,
-        JSON.stringify(payload, null, 2),
-        "utf-8",
-      );
-    } catch {
-      // Non-fatal persistence error; in-memory state remains authoritative.
+  private commitChange(event: FeatureAuditEvent): void {
+    if (this.persistencePath) {
+      try {
+        const payload: PersistedFeatureState = {
+          version: this.configVersion,
+          configurations: Array.from(this.configurations.values()),
+          auditEvents: this.auditEvents.slice(-500),
+        };
+        writeJsonFileAtomic(this.persistencePath, payload);
+      } catch (error) {
+        const key = configKey(event.featureKey, event.scopeType, event.scopeId);
+        if (event.previousState)
+          this.configurations.set(
+            key,
+            FeatureConfigurationSchema.parse(event.previousState),
+          );
+        else this.configurations.delete(key);
+        this.auditEvents.pop();
+        this.configVersion--;
+        this.decisionCache.clear();
+        throw error;
+      }
     }
+    for (const listener of this.listeners) listener(event);
   }
 
   private invalidateCache(): void {
@@ -653,12 +678,51 @@ export class FeatureAccessService {
     };
   }
 
+  // Entry policy is independent from availability and participant access.
+  // Scoped policy can further restrict, never relax, a global requirement.
+  requiresLogin(
+    featureKey: string,
+    context: FeatureResolutionContext = {},
+  ): boolean {
+    return (
+      this.getConfiguration(featureKey).allowed !== true ||
+      this.requiresSessionLogin(featureKey, context)
+    );
+  }
+
+  // Preserve pre-policy host-token delegation for existing sessions. An
+  // explicit private setting requires IAM as well as the scoped credential.
+  requiresSessionLogin(
+    featureKey: string,
+    context: FeatureResolutionContext = {},
+  ): boolean {
+    const parentKey = this.registry.get(featureKey)?.parentKey;
+    return (
+      (parentKey != null && this.requiresSessionLogin(parentKey, context)) ||
+      this.getConfiguration(featureKey).allowed === false ||
+      this.configurations.get(
+        configKey(
+          featureKey,
+          "ENVIRONMENT",
+          context.environment ?? this.environment,
+        ),
+      )?.allowed === false ||
+      this.configurations.get(
+        configKey(featureKey, "WORKSPACE", context.workspaceId ?? "default"),
+      )?.allowed === false
+    );
+  }
+
   getUserCapabilities(
     context: FeatureResolutionContext = {},
   ): UserCapabilities {
     const features: Record<string, FeatureDecision> = {};
     for (const def of this.registry.list()) {
-      features[def.key] = this.resolveAccess(def.key, context);
+      features[def.key] = {
+        ...this.resolveAccess(def.key, context),
+        requiresLogin: this.requiresLogin(def.key, context),
+        requiresSessionLogin: this.requiresSessionLogin(def.key, context),
+      };
     }
     return {
       workspaceId: context.workspaceId ?? "default",
@@ -686,7 +750,10 @@ export class FeatureAccessService {
       });
       return {
         definition,
-        configuration,
+        configuration: {
+          ...configuration,
+          allowed: configuration.allowed === true,
+        },
         effectiveDecision,
         workspaceOverrides: this.getWorkspaceOverrides(definition.key),
         activeSessionsCount: this.getActiveSessionsCount(definition.key),
@@ -823,6 +890,7 @@ export class FeatureAccessService {
       internalTesters: input.internalTesters ?? base.internalTesters,
       blockedOperations: input.blockedOperations ?? base.blockedOperations,
       rolloutPercentage: input.rolloutPercentage ?? base.rolloutPercentage,
+      allowed: input.allowed ?? existing?.allowed,
       updatedBy: actor.actorId,
       updatedAt: now,
       version: base.version + 1,
@@ -848,8 +916,7 @@ export class FeatureAccessService {
       activeSessionsAtChange: activeSessions,
       disablePolicy,
     });
-    this.persistToDisk();
-    this.onConfigurationChanged?.(event);
+    this.commitChange(event);
     return next;
   }
 
@@ -880,8 +947,7 @@ export class FeatureAccessService {
           reason: input.reason ?? "Workspace override removed",
           activeSessionsAtChange: this.getActiveSessionsCount(featureKey),
         });
-        this.persistToDisk();
-        this.onConfigurationChanged?.(event);
+        this.commitChange(event);
       }
       return null;
     }
@@ -896,6 +962,7 @@ export class FeatureAccessService {
     const next: FeatureConfiguration = {
       ...globalBase,
       ...(existing ?? {}),
+      allowed: existing?.allowed,
       featureKey,
       scopeType: "WORKSPACE",
       scopeId: workspaceId,
@@ -932,8 +999,7 @@ export class FeatureAccessService {
       activeSessionsAtChange: activeSessions,
       disablePolicy: next.disablePolicy,
     });
-    this.persistToDisk();
-    this.onConfigurationChanged?.(event);
+    this.commitChange(event);
     return next;
   }
 
@@ -979,8 +1045,7 @@ export class FeatureAccessService {
       activeSessionsAtChange: this.getActiveSessionsCount(featureKey),
       disablePolicy: input.disablePolicy,
     });
-    this.persistToDisk();
-    this.onConfigurationChanged?.(event);
+    this.commitChange(event);
     return next;
   }
 
@@ -1047,8 +1112,7 @@ export class FeatureAccessService {
       activeSessionsAtChange: this.getActiveSessionsCount(featureKey),
       disablePolicy: restored.disablePolicy,
     });
-    this.persistToDisk();
-    this.onConfigurationChanged?.(event);
+    this.commitChange(event);
     return restored;
   }
 

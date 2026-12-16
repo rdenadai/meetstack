@@ -1,3 +1,4 @@
+import { useEngagementPermissions } from "./EngagementAccess.js";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -94,6 +95,7 @@ export function WordCloudDashboard({
   onStartSession,
   onOpenResults,
 }: WordCloudDashboardProps) {
+  const can = useEngagementPermissions();
   const { t } = useTranslation(["wordCloud", "common"]);
   const [metrics, setMetrics] = useState<WordCloudDashboardMetrics | null>(
     null,
@@ -279,14 +281,16 @@ export function WordCloudDashboard({
           >
             <Edit3 className="h-3.5 w-3.5" />
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onStartSession(item.id)}
-            title="Iniciar sessão"
-          >
-            <Play className="h-3.5 w-3.5 text-primary" />
-          </Button>
+          {can("wordcloud.moderate") && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onStartSession(item.id)}
+              title="Iniciar sessão"
+            >
+              <Play className="h-3.5 w-3.5 text-primary" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -417,7 +421,11 @@ export function WordCloudDashboard({
         </div>
       )}
 
-      {loading ? (
+      {error ? (
+        <button type="button" onClick={() => void loadData()}>
+          {t("common:retry")}
+        </button>
+      ) : loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((n) => (
             <div
@@ -464,15 +472,17 @@ export function WordCloudDashboard({
                       <Edit3 className="h-3 w-3" />
                       Studio
                     </Button>
-                    <Button
-                      size="sm"
-                      disabled={item.status === "archived"}
-                      onClick={() => onStartSession(item.id)}
-                      className="h-7 gap-1 px-2.5 text-xs"
-                    >
-                      <Play className="h-3 w-3" />
-                      Iniciar
-                    </Button>
+                    {can("wordcloud.moderate") && (
+                      <Button
+                        size="sm"
+                        disabled={item.status === "archived"}
+                        onClick={() => onStartSession(item.id)}
+                        className="h-7 gap-1 px-2.5 text-xs"
+                      >
+                        <Play className="h-3 w-3" />
+                        Iniciar
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -631,16 +641,18 @@ export function WordCloudDashboard({
                     respostas · {formatDate(s.createdAt)}
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setHistoryTarget(null);
-                    onOpenResults(s.sessionId);
-                  }}
-                >
-                  Resultados
-                </Button>
+                {can("wordcloud.moderate") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setHistoryTarget(null);
+                      onOpenResults(s.sessionId);
+                    }}
+                  >
+                    Resultados
+                  </Button>
+                )}
               </div>
             ))}
           </div>

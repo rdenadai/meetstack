@@ -1,0 +1,2 @@
+# Validated false positive: hardcoded TRIVIAL_PASSWORDS blocklist entry ("password1234") in password strength validator
+d01c3ad8a07dc38110e414667506be00c4c81a5d:packages/core/src/iam/password.ts:generic-api-key:6

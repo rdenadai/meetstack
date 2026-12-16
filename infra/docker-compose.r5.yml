@@ -1,0 +1,67 @@
+# Disposable R5 validation override. Always use with docker-compose.yml.
+services:
+  postgres:
+    container_name: meetstack-r5-postgres
+    environment:
+      POSTGRES_USER: r5_meetstack
+      POSTGRES_PASSWORD: r5_postgres_secret
+      POSTGRES_DB: r5_meetstack
+    ports: !override
+      - "127.0.0.1:55532:5432"
+
+  redis:
+    container_name: meetstack-r5-redis
+    ports: !override
+      - "127.0.0.1:56579:6379"
+
+  rustfs:
+    container_name: meetstack-r5-rustfs
+    environment:
+      RUSTFS_ACCESS_KEY: r5_storage
+      RUSTFS_SECRET_KEY: r5_storage_secret
+    ports: !override
+      - "127.0.0.1:59500:9000"
+      - "127.0.0.1:59501:9001"
+
+  api:
+    container_name: meetstack-r5-api
+    environment:
+      NODE_ENV: production
+      MEETSTACK_BOOTSTRAP_TOKEN: r5-bootstrap-token
+      DATABASE_URL: postgres://r5_meetstack:r5_postgres_secret@postgres:5432/r5_meetstack
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://rustfs:9000
+      S3_PUBLIC_ENDPOINT: http://127.0.0.1:59500
+      S3_BUCKET: r5-meetstack-validation
+      S3_ACCESS_KEY_ID: r5_storage
+      S3_SECRET_ACCESS_KEY: r5_storage_secret
+      DATABASE_MODE: local
+      REDIS_MODE: local
+      STORAGE_MODE: local
+      PUBLIC_URL: http://127.0.0.1:3500
+      CORS_ORIGIN: http://localhost:3500,http://127.0.0.1:3500
+    ports: !override
+      - "127.0.0.1:3502:3001"
+
+  web:
+    container_name: meetstack-r5-web
+    ports: !override
+      - "127.0.0.1:3500:8080"
+
+  tunnel:
+    profiles: [never-start]
+    container_name: meetstack-r5-tunnel
+
+networks:
+  meetstack-network:
+    name: meetstack-r5-network
+
+volumes:
+  meetstack_api_data:
+    name: meetstack-r5-api-data
+  meetstack_postgres_data:
+    name: meetstack-r5-postgres-data
+  meetstack_redis_data:
+    name: meetstack-r5-redis-data
+  meetstack_rustfs_data:
+    name: meetstack-r5-rustfs-data

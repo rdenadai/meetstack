@@ -23,7 +23,7 @@ flowchart TD
     class ERP,CRM,MGMT future;
 ```
 
-> **Estado atual (`v0.1.0`):** A release `v0.1.0` entrega a fundação completa de **Live Engagement** (`live-presentations`, `live-raffle`, `live-interactions` com Live Quiz e Word Cloud, e `mascot-racer`) junto com o núcleo da plataforma (Settings 2.0, Module Manager, Feature Flags e infraestrutura híbrida local-first). O módulo `crm` está presente em estágio **Beta** (desativado por padrão via feature flag); **ERP** e **Event Management** permanecem fora do escopo da `v0.1.0`.
+> **Estado atual (`v0.2.0`, candidato homologado localmente — GO WITH RESERVATIONS, publicação pendente):** A linha `v0.2.0` consolida **Live Engagement** (`live-presentations`, `live-raffle`, `live-interactions` com Live Quiz e Word Cloud de 6 modos, e `mascot-racer`), IAM/RBAC dinâmico, `AtomicJsonStore` e Recovery Bundle v2.0.0, Settings Registry, Module Manager, Feature Flags e infraestrutura híbrida local-first. O branch de desenvolvimento `feat/settings-admin-3.0` adiciona Appearance 3.0/Theme Studio, Admin Center 4.0 e Documentation Portal; ainda não é uma release publicada. O módulo `crm` está presente em estágio **Beta** (desativado por padrão via feature flag); **Event Management** e **ERP** permanecem planejados.
 
 ---
 
@@ -49,7 +49,7 @@ meetstack/
 │   ├── live-raffle/             # Sorteios em tempo real com CSPRNG e revelação diferida
 │   ├── live-interactions/       # Live Quiz (pódio 3D, pontuação autoritativa) e Word Cloud em tempo real
 │   ├── mascot-racer/            # Corridas gamificadas de mascotes em Three.js com resultado autoritativo
-│   └── crm/                     # CRM de Eventos (Beta, desativado por padrão na v0.1.0)
+│   └── crm/                     # CRM de Eventos (Beta, desativado por padrão)
 │
 ├── docs/                        # Documentação técnica, guias publicados, design e ADRs
 └── e2e/                         # Suíte de testes ponta a ponta (Playwright)

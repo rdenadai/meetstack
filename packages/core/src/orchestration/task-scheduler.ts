@@ -5,17 +5,14 @@ import { SensitiveDataFilter } from "./sensitive-data-filter.js";
 import type {
   AgentName,
   OrchestrationConfig,
+  TaskInputCategory,
   TaskCheckpoint,
 } from "./types.js";
 
 export interface TaskInput {
   taskId: string;
   title: string;
-  category:
-    | "frontend_infra"
-    | "backend_database"
-    | "review_architecture_docs"
-    | "documentation_testing_refactor";
+  category: TaskInputCategory;
   description?: string;
   payload?: string;
   affectedFiles?: string[];
@@ -96,6 +93,7 @@ export class TaskScheduler {
       task = {
         taskId: input.taskId,
         title: input.title,
+        category: input.category,
         state: "PENDING",
         affectedFiles: input.affectedFiles || [],
         dependencies: input.dependencies || [],
@@ -143,6 +141,11 @@ export class TaskScheduler {
       payload: input.payload,
       affectedFiles: input.affectedFiles,
     });
+    task.category = input.category;
+    task.freeModelSafe = safetyCheck.safe;
+    task.sensitiveDataReasons = safetyCheck.safe
+      ? undefined
+      : safetyCheck.reasons;
 
     let selectedAgent: AgentName | undefined = chain.find((agent) => {
       if (agent === "opencode" && !safetyCheck.safe) {
@@ -304,8 +307,29 @@ export class TaskScheduler {
       };
     }
 
-    // Pick substitute
-    const substitute = available[0];
+    // Preserve specialization and fail closed for tasks that are not safe for free models.
+    const chain = task.category
+      ? this.getFallbackChain(this.getPreferredAgent(task.category))
+      : [];
+    const substitute = (chain.length > 0 ? chain : available).find(
+      (agent) =>
+        agent !== failingAgent &&
+        available.includes(agent) &&
+        (agent !== "opencode" || task.freeModelSafe === true),
+    );
+    if (!substitute) {
+      task.state = "BLOCKED";
+      task.blockedReason =
+        task.freeModelSafe === true
+          ? `Agente ${failingAgent} falhou e nenhum substituto compatível está disponível`
+          : "Fallback bloqueado: segurança do conteúdo não foi comprovada para modelos gratuitos";
+      this.checkpoints.saveCheckpoint(task);
+      return {
+        assigned: false,
+        task,
+        reason: task.blockedReason,
+      };
+    }
     task.state = "ASSIGNED";
     task.assignedAgent = substitute;
     this.checkpoints.saveCheckpoint(task);
@@ -444,6 +468,18 @@ export class TaskScheduler {
       task.state = "BLOCKED";
       task.blockedReason =
         "Homologação impedida: tarefa crítica não possui aprovação de revisão independente";
+      return this.checkpoints.saveCheckpoint(task);
+    }
+
+    if (!evidence.passed) {
+      task.state = "BLOCKED";
+      task.blockedReason =
+        "Conclusão impedida: os testes ou gates fornecidos falharam";
+      task.testEvidence = {
+        passed: false,
+        testCount: evidence.testCount,
+        timestamp: new Date().toISOString(),
+      };
       return this.checkpoints.saveCheckpoint(task);
     }
 

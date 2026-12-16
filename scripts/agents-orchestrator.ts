@@ -26,23 +26,21 @@ async function checkOpenCodeServiceHealth(): Promise<{
   running: boolean;
   url?: string;
 }> {
-  const serviceJsonPath = path.join(
-    os.homedir(),
-    ".config",
-    "opencode",
-    "service.json",
-  );
-  if (fs.existsSync(serviceJsonPath)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(serviceJsonPath, "utf-8"));
-      if (data.url) {
-        return { running: true, url: data.url };
-      }
-    } catch {
-      // ignore
-    }
-  }
-  return { running: true, url: "http://127.0.0.1:49374" };
+  const url = "http://127.0.0.1:49374";
+  return new Promise((resolve) => {
+    const req = http.get(`${url}/global/health`, { timeout: 1500 }, (res) => {
+      res.resume();
+      resolve({
+        running: res.statusCode !== undefined && res.statusCode < 500,
+        url,
+      });
+    });
+    req.on("error", () => resolve({ running: false, url }));
+    req.on("timeout", () => {
+      req.destroy();
+      resolve({ running: false, url });
+    });
+  });
 }
 
 async function main() {

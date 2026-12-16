@@ -11,6 +11,14 @@ import {
   RedisCache,
   PostgresPresentationRepository,
   InMemoryPresentationRepository,
+  PostgresIdentityRepository,
+  InMemoryIdentityRepository,
+  PostgresRbacRepository,
+  InMemoryRbacRepository,
+  AuthorizationService,
+  RbacService,
+  IdentityService,
+  createSmtpMailerFromEnv,
   type RafflePersistence,
 } from "@meetstack/core/server";
 import {
@@ -24,13 +32,19 @@ import { validateEnv } from "./env.js";
 async function start() {
   const env = validateEnv();
 
-  console.error("[DEBUG1] env.PORT:", env.PORT);
-  console.error("[DEBUG1] env.HOST:", env.HOST);
-  console.error("[DEBUG1] env.DATABASE_URL:", env.DATABASE_URL);
-  console.error("[DEBUG1] env.REDIS_URL:", env.REDIS_URL);
-  console.error("[DEBUG1] env.STORAGE_MODE:", env.STORAGE_MODE);
-  console.error("[DEBUG1] env.S3_ACCESS_KEY_ID:", env.S3_ACCESS_KEY_ID);
-  console.error("[DEBUG1] env.S3_SECRET_ACCESS_KEY:", env.S3_SECRET_ACCESS_KEY);
+  console.log("[MeetStack API] Boot configuration:", {
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+    host: env.HOST,
+    databaseMode: env.DATABASE_MODE,
+    databaseConfigured: Boolean(env.DATABASE_URL),
+    redisMode: env.REDIS_MODE,
+    redisConfigured: Boolean(env.REDIS_URL),
+    storageMode: env.STORAGE_MODE,
+    storageCredentialsConfigured: Boolean(
+      env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY,
+    ),
+  });
 
   const databaseOptions = databaseOptionsFromEnv(env);
   const database = databaseOptions
@@ -116,9 +130,40 @@ async function start() {
   const tunnelInterval = setInterval(() => void refreshQuickTunnel(), 15_000);
   tunnelInterval.unref?.();
 
+  // Fail-closed in production: never silently fall back to in-memory IAM/RBAC persistence
+  const mailer = createSmtpMailerFromEnv(env);
+  const identityRepo = database
+    ? new PostgresIdentityRepository(database.db)
+    : env.NODE_ENV === "production"
+      ? null
+      : new InMemoryIdentityRepository();
+  const rbacRepo = database
+    ? new PostgresRbacRepository(database.db)
+    : env.NODE_ENV === "production"
+      ? null
+      : new InMemoryRbacRepository(identityRepo ?? undefined);
+  const identityService = identityRepo
+    ? new IdentityService(identityRepo, {
+        bootstrapToken: env.MEETSTACK_BOOTSTRAP_TOKEN,
+        publicBaseUrl: env.PUBLIC_URL || env.LAN_URL || env.TUNNEL_URL,
+        mailer,
+      })
+    : null;
+  const authorizationService = rbacRepo
+    ? new AuthorizationService(rbacRepo)
+    : null;
+  const rbacService =
+    rbacRepo && identityRepo && authorizationService
+      ? new RbacService(rbacRepo, identityRepo, authorizationService)
+      : null;
+
   const server = buildServer({
     publicUrlResolver,
     sessionStore,
+    identityService,
+    rbacRepository: rbacRepo,
+    authorizationService,
+    rbacService,
     raffleService: new LiveRaffleService(raffleRepository, cache),
     presentationService: new LivePresentationService(
       database
@@ -139,29 +184,19 @@ async function start() {
     await database?.close();
   });
 
-  console.error("[DEBUG] About to enter startup sequence");
   try {
-    console.error("[DEBUG] Starting startup checks step 1/4: database health");
     if (database && !(await database.checkDbHealth())) {
-      console.error("[DEBUG] Database health FAILED");
       throw new Error("Database unavailable");
     }
-    console.error("[DEBUG] Database health check PASSED");
-    console.error("[DEBUG] Starting startup checks step 2/4: redis health");
     if (
       cache.strictMode &&
       !(await cache.checkHealth(env.REDIS_CONNECT_TIMEOUT_MS))
     ) {
-      console.error("[DEBUG] Redis health FAILED");
       throw new Error("Redis unavailable");
     }
-    console.error("[DEBUG] Redis health check PASSED");
-    console.error("[DEBUG] Starting startup checks step 3/4: storage bucket");
     await storage?.ensureBucket({
       createIfMissing: env.STORAGE_MODE === "local",
     });
-    console.error("[DEBUG] Storage bucket check PASSED");
-    console.error("[DEBUG] Starting startup checks step 4/4: server listen");
     const address = await server.listen({ port: env.PORT, host: env.HOST });
     console.log(
       `[MeetStack API] Server running at ${address} in ${env.NODE_ENV} mode`,
@@ -180,10 +215,8 @@ async function start() {
     }
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));
-    console.error("[DEBUG] Startup FAILED with error:", error);
-    console.error("[DEBUG] Startup FAILED stack trace:", error.stack);
     console.error(
-      "[MeetStack API] Startup failed; verify configuration and database readiness.",
+      `[MeetStack API] Startup failed (${error.name}): verify configuration and database readiness.`,
     );
     await server.close();
     process.exitCode = 1;

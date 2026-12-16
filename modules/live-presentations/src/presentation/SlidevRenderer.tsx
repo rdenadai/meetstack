@@ -143,7 +143,8 @@ export function SlidevRenderer({
         ref={iframeRef}
         src={toSafeUrl(iframeSrc)}
         title={title}
-        sandbox="allow-scripts allow-same-origin"
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
         allow="fullscreen"
         style={{ minHeight: "360px" }}
         className={`w-full h-full border-0 ${interactive ? "" : "pointer-events-none"}`}

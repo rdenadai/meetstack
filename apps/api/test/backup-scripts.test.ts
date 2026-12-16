@@ -7,9 +7,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 /**
- * Covers the failure paths of the operational scripts that run before any
- * Docker interaction. Everything asserted here is observable without a
- * running PostgreSQL container, a live database or an S3 endpoint.
+ * Covers the failure paths of the Recovery Bundle v2.0.0 operational scripts
+ * that run before any Docker interaction.
  */
 
 const rootDir = path.resolve(
@@ -58,237 +57,291 @@ function sha256(content: string): string {
   return crypto.createHash("sha256").update(content).digest("hex");
 }
 
-function manifest(overrides: Record<string, unknown> = {}): unknown {
-  return {
-    backupId: "meetstack_backup_2026-01-01_00-00-00",
-    timestamp: "2026-01-01T00:00:00.000Z",
-    database: {
-      file: "postgres/meetstack_db_2026-01-01_00-00-00.dump",
-      sha256: "0".repeat(64),
-    },
-    storage: { mode: "off", objectCount: 0, sizeBytes: 0, objects: [] },
-    ...overrides,
-  };
-}
-
-let backupDir: string;
+let bundleDir: string;
 
 beforeEach(async () => {
-  backupDir = await fs.mkdtemp(
+  bundleDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "meetstack-backup-scripts-"),
   );
 });
 
 afterEach(async () => {
-  await fs.rm(backupDir, { recursive: true, force: true });
+  await fs.rm(bundleDir, { recursive: true, force: true });
 });
 
-async function writeManifest(content: unknown, name = "manifest.json") {
-  const dir = path.join(backupDir, "manifests");
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, name), JSON.stringify(content, null, 2));
+async function writeBundleManifest(overrides: Record<string, unknown> = {}) {
+  const manifest = {
+    formatVersion: "2.0.0",
+    backupId: "backup_test_v2",
+    timestamp: "2026-12-14T00:00:00.000Z",
+    database: { file: "database/meetstack.dump" },
+    checksums: {},
+    ...overrides,
+  };
+  await fs.writeFile(
+    path.join(bundleDir, "manifest.json"),
+    JSON.stringify(manifest, null, 2),
+  );
+  await fs.writeFile(path.join(bundleDir, "checksums.sha256"), "");
 }
 
-async function writeDump(content: string, relativePath: string) {
-  const target = path.join(backupDir, relativePath);
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, content);
-}
-
-describe("backup-verify script", () => {
-  it("fails when the manifest directory does not exist", async () => {
+describe("backup-verify script (Recovery Bundle v2.0.0)", () => {
+  it("fails when manifest.json is missing", async () => {
     const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
+      BACKUP_BUNDLE: bundleDir,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      `Manifest directory not found at ${path.join(backupDir, "manifests")}. Run 'make backup' first.`,
-    );
+    expect(result.stderr).toContain("manifest.json missing");
   });
 
-  it("fails when the manifest directory holds no manifests", async () => {
-    await fs.mkdir(path.join(backupDir, "manifests"), { recursive: true });
-    await fs.writeFile(path.join(backupDir, "manifests", "notes.txt"), "x");
+  it("fails when formatVersion is incompatible", async () => {
+    await writeBundleManifest({ formatVersion: "1.0.0" });
 
     const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
+      BACKUP_BUNDLE: bundleDir,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      `No backup manifests found in ${path.join(backupDir, "manifests")}. Run 'make backup' first.`,
-    );
+    expect(result.stderr).toContain("incompatible formatVersion");
   });
 
-  it("fails when the manifest omits the database file reference", async () => {
-    await writeManifest(manifest({ database: { sha256: "0".repeat(64) } }));
+  it("fails when a referenced file checksum mismatches", async () => {
+    const dumpRel = "database/meetstack.dump";
+    const dumpPath = path.join(bundleDir, dumpRel);
+    await fs.mkdir(path.dirname(dumpPath), { recursive: true });
+    await fs.writeFile(dumpPath, "corrupted-dump");
+    await writeBundleManifest({
+      checksums: { [dumpRel]: sha256("original-dump") },
+    });
+    await fs.writeFile(
+      path.join(bundleDir, "checksums.sha256"),
+      `${sha256("original-dump")}  ${dumpRel}\n`,
+    );
 
     const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
+      BACKUP_BUNDLE: bundleDir,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      "Manifest is missing database file reference.",
-    );
+    expect(result.stderr).toContain(`checksum mismatch: ${dumpRel}`);
   });
 
-  it("fails when the referenced dump is absent from disk", async () => {
-    await writeManifest(manifest());
+  it("fails when a referenced file is missing from disk", async () => {
+    const dumpRel = "database/meetstack.dump";
+    await writeBundleManifest({
+      checksums: { [dumpRel]: sha256("original-dump") },
+    });
+    await fs.writeFile(
+      path.join(bundleDir, "checksums.sha256"),
+      `${sha256("original-dump")}  ${dumpRel}\n`,
+    );
 
     const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
+      BACKUP_BUNDLE: bundleDir,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      `Database dump file not found on disk: ${path.join(backupDir, "postgres", "meetstack_db_2026-01-01_00-00-00.dump")}`,
-    );
-  });
-
-  it("reports a checksum mismatch for a corrupted dump", async () => {
-    const relativePath = "postgres/meetstack_db_2026-01-01_00-00-00.dump";
-    await writeDump("dump-payload", relativePath);
-    await writeManifest(
-      manifest({
-        database: { file: relativePath, sha256: "f".repeat(64) },
-      }),
-    );
-
-    const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("PostgreSQL dump checksum mismatch!");
-    expect(result.stderr).toContain(`Computed: ${sha256("dump-payload")}`);
-  });
-
-  it("passes the checksum gate before attempting the Docker TOC inspection", async () => {
-    const relativePath = "postgres/meetstack_db_2026-01-01_00-00-00.dump";
-    await writeDump("dump-payload", relativePath);
-    await writeManifest(
-      manifest({
-        database: { file: relativePath, sha256: sha256("dump-payload") },
-      }),
-    );
-
-    const result = await runScript("backup-verify.ts", {
-      BACKUP_DIR: backupDir,
-    });
-
-    expect(result.stdout).toContain("Verifying manifest:");
-    expect(result.stdout).toContain(`SHA-256 match: ${sha256("dump-payload")}`);
-    expect(result.stderr).not.toContain("checksum mismatch");
+    expect(result.stderr).toContain(`missing bundle file: ${dumpRel}`);
   });
 });
 
-describe("restore-test script", () => {
-  it("fails when the manifest directory does not exist", async () => {
-    const result = await runScript("restore-test.ts", {
-      BACKUP_DIR: backupDir,
-      RESTORE_TEST_DB: "meetstack_restore_test",
-      CONFIRM_LIVE_RESTORE: undefined,
+describe("backup script (Recovery Bundle v2.0.0)", () => {
+  it("refuses to operate on the main stack without CONFIRM_MAIN_STACK=sim", async () => {
+    const result = await runScript("backup.ts", {
+      BACKUP_DIR: bundleDir,
+      COMPOSE_PROJECT: "meetstack",
+      POSTGRES_CONTAINER: "meetstack-postgres",
+      CONFIRM_MAIN_STACK: undefined,
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      `Manifest directory not found at ${path.join(backupDir, "manifests")}. Run 'make backup' first.`,
-    );
-  });
-
-  it("fails when the manifest directory holds no manifests", async () => {
-    await fs.mkdir(path.join(backupDir, "manifests"), { recursive: true });
-
-    const result = await runScript("restore-test.ts", {
-      BACKUP_DIR: backupDir,
-      RESTORE_TEST_DB: "meetstack_restore_test",
-      CONFIRM_LIVE_RESTORE: undefined,
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("No backup manifests found in");
-  });
-
-  it("refuses to restore into the active database without explicit confirmation", async () => {
-    await writeManifest(manifest());
-
-    const result = await runScript("restore-test.ts", {
-      BACKUP_DIR: backupDir,
-      RESTORE_TEST_DB: "meetstack",
-      POSTGRES_DB: "meetstack",
-      CONFIRM_LIVE_RESTORE: undefined,
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      "DANGER: Attempted restore into active database 'meetstack'!",
-    );
-    expect(result.stderr).toContain("CONFIRM_LIVE_RESTORE=sim");
-  });
-
-  it("fails on a manifest without a database file reference", async () => {
-    await writeManifest(manifest({ database: undefined }));
-
-    const result = await runScript("restore-test.ts", {
-      BACKUP_DIR: backupDir,
-      RESTORE_TEST_DB: "meetstack_restore_test",
-      POSTGRES_DB: "meetstack",
-      CONFIRM_LIVE_RESTORE: undefined,
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      "Manifest is missing database file reference.",
-    );
-  });
-
-  it("fails when the referenced dump is absent from disk", async () => {
-    await writeManifest(manifest());
-
-    const result = await runScript("restore-test.ts", {
-      BACKUP_DIR: backupDir,
-      RESTORE_TEST_DB: "meetstack_restore_test",
-      POSTGRES_DB: "meetstack",
-      CONFIRM_LIVE_RESTORE: undefined,
-    });
-
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("Database dump file not found on disk:");
+    expect(result.stderr).toContain("Refusing main stack");
   });
 });
 
-describe("backup script", () => {
-  it("requires DATABASE_URL in external database mode", async () => {
-    const result = await runScript("backup.ts", {
-      BACKUP_DIR: backupDir,
-      DATABASE_MODE: "external",
-      DATABASE_URL: undefined,
-      STORAGE_MODE: "off",
+describe("restore script (Recovery Bundle v2.0.0)", () => {
+  it("rejects non-numeric API_STATE_UID or API_STATE_GID before Docker interaction", async () => {
+    await writeBundleManifest();
+    const result = await runScript("restore.ts", {
+      BACKUP_BUNDLE: bundleDir,
+      ALLOW_TARGET_OVERWRITE: "1",
+      API_STATE_UID: "root",
+      API_STATE_GID: "1001",
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(
-      "DATABASE_URL is required when DATABASE_MODE=external",
-    );
+    expect(result.stderr).toContain("Invalid API_STATE_UID/API_STATE_GID");
   });
 
-  it("creates the backup directory layout before reaching the database dump", async () => {
-    const result = await runScript("backup.ts", {
-      BACKUP_DIR: backupDir,
-      DATABASE_MODE: "external",
-      DATABASE_URL: undefined,
-      STORAGE_MODE: "off",
-    });
+  it("does not use chmod -R 777 for local-state restoration", async () => {
+    const restoreSource = await fs.readFile(
+      path.join(rootDir, "scripts/restore.ts"),
+      "utf8",
+    );
+    expect(restoreSource).not.toContain("777");
+    expect(restoreSource).toContain("chown -R ${stateUid}:${stateGid} /target");
+  });
+});
 
-    expect(result.code).toBe(1);
-    for (const sub of ["postgres", "storage", "manifests"]) {
-      const stats = await fs.stat(path.join(backupDir, sub));
-      expect(stats.isDirectory()).toBe(true);
+describe("migrate-local-state script", () => {
+  const storeFiles = [
+    "features-state.json",
+    "module-settings.json",
+    "settings-state.json",
+    "mascot-racer.json",
+    "quizzes.json",
+    "quiz-sessions.json",
+    "word-clouds.json",
+  ];
+
+  it("migrates all 7 legacy stores safely, idempotently, and with minimal permissions", async () => {
+    const legacyDir = path.join(bundleDir, "legacy");
+    const targetDir = path.join(bundleDir, "target");
+    await fs.mkdir(legacyDir, { recursive: true });
+    for (const file of storeFiles) {
+      await fs.writeFile(
+        path.join(legacyDir, file),
+        JSON.stringify({ store: file, migratedFrom: "v0.1.2" }),
+      );
     }
-    await expect(fs.readdir(path.join(backupDir, "postgres"))).resolves.toEqual(
-      [],
+
+    const first = await runScript("migrate-local-state.ts", {
+      LEGACY_STATE_DIR: legacyDir,
+      TARGET_STATE_DIR: targetDir,
+    });
+    expect(first.code).toBe(0);
+    const firstReport = JSON.parse(first.stdout);
+    expect(firstReport.stores).toHaveLength(7);
+    for (const entry of firstReport.stores) {
+      expect(entry.status).toBe("migrated");
+      expect(entry.sourceSha256).toBe(entry.targetSha256);
+    }
+
+    const dirStat = await fs.stat(targetDir);
+    expect(dirStat.mode & 0o777).toBe(0o700);
+    for (const file of storeFiles) {
+      const fileStat = await fs.stat(path.join(targetDir, file));
+      expect(fileStat.mode & 0o777).toBe(0o600);
+      // Source remains intact
+      expect(await fs.readFile(path.join(legacyDir, file), "utf8")).toContain(
+        file,
+      );
+    }
+
+    // Second run must be idempotent
+    const second = await runScript("migrate-local-state.ts", {
+      LEGACY_STATE_DIR: legacyDir,
+      TARGET_STATE_DIR: targetDir,
+    });
+    expect(second.code).toBe(0);
+    const secondReport = JSON.parse(second.stdout);
+    for (const entry of secondReport.stores) {
+      expect(entry.status).toBe("already_migrated");
+    }
+  });
+
+  it("detects conflicts without overwriting existing target files", async () => {
+    const legacyDir = path.join(bundleDir, "legacy-conflict");
+    const targetDir = path.join(bundleDir, "target-conflict");
+    await fs.mkdir(legacyDir, { recursive: true });
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(
+      path.join(legacyDir, "quizzes.json"),
+      JSON.stringify({ version: "legacy" }),
     );
+    await fs.writeFile(
+      path.join(targetDir, "quizzes.json"),
+      JSON.stringify({ version: "current" }),
+    );
+
+    const result = await runScript("migrate-local-state.ts", {
+      LEGACY_STATE_DIR: legacyDir,
+      TARGET_STATE_DIR: targetDir,
+    });
+    expect(result.code).toBe(2);
+    const report = JSON.parse(result.stdout);
+    const quizEntry = report.stores.find(
+      (s: { file: string }) => s.file === "quizzes.json",
+    );
+    expect(quizEntry.status).toBe("conflict");
+    expect(
+      await fs.readFile(path.join(targetDir, "quizzes.json"), "utf8"),
+    ).toBe(JSON.stringify({ version: "current" }));
+  });
+
+  it("rejects invalid JSON in legacy store without copying", async () => {
+    const legacyDir = path.join(bundleDir, "legacy-invalid");
+    const targetDir = path.join(bundleDir, "target-invalid");
+    await fs.mkdir(legacyDir, { recursive: true });
+    await fs.writeFile(path.join(legacyDir, "word-clouds.json"), "{broken");
+
+    const result = await runScript("migrate-local-state.ts", {
+      LEGACY_STATE_DIR: legacyDir,
+      TARGET_STATE_DIR: targetDir,
+    });
+    expect(result.code).toBe(1);
+    const report = JSON.parse(result.stdout);
+    const wcEntry = report.stores.find(
+      (s: { file: string }) => s.file === "word-clouds.json",
+    );
+    expect(wcEntry.status).toBe("invalid_json");
+    await expect(
+      fs.access(path.join(targetDir, "word-clouds.json")),
+    ).rejects.toThrow();
+  });
+
+  it("refuses to operate on the main stack without CONFIRM_MAIN_STACK=sim", async () => {
+    const result = await runScript("migrate-local-state.ts", {
+      SOURCE_CONTAINER: "meetstack-api",
+      TARGET_STATE_VOLUME: "meetstack_api_data",
+      CONFIRM_MAIN_STACK: undefined,
+    });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("Refusing main stack migration");
+  });
+
+  it("supports DRY_RUN=1 without writing target files", async () => {
+    const legacyDir = path.join(bundleDir, "legacy-dry");
+    const targetDir = path.join(bundleDir, "target-dry");
+    await fs.mkdir(legacyDir, { recursive: true });
+    await fs.writeFile(
+      path.join(legacyDir, "settings-state.json"),
+      JSON.stringify({ preferencesByUser: {} }),
+    );
+
+    const result = await runScript("migrate-local-state.ts", {
+      LEGACY_STATE_DIR: legacyDir,
+      TARGET_STATE_DIR: targetDir,
+      DRY_RUN: "1",
+    });
+    expect(result.code).toBe(0);
+    const report = JSON.parse(result.stdout);
+    const entry = report.stores.find(
+      (s: { file: string }) => s.file === "settings-state.json",
+    );
+    expect(entry.status).toBe("would_migrate");
+    await expect(
+      fs.access(path.join(targetDir, "settings-state.json")),
+    ).rejects.toThrow();
+  });
+
+  it("fails explicitly in Docker mode when SOURCE_CONTAINER does not exist", async () => {
+    const result = await runScript("migrate-local-state.ts", {
+      SOURCE_CONTAINER: "meetstack-nonexistent-container-r4",
+      TARGET_STATE_VOLUME: "meetstack-nonexistent-volume-r4",
+    });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      "Source container not found or inaccessible",
+    );
+  });
+
+  it("does not suppress operational errors with 2>/dev/null || true", async () => {
+    const source = await fs.readFile(
+      path.join(rootDir, "scripts/migrate-local-state.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("2>/dev/null || true");
   });
 });

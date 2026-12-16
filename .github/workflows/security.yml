@@ -80,9 +80,9 @@ jobs:
           while IFS= read -r file; do
             [ -z "$file" ] && continue
             case "$file" in
-              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|.github/PULL_REQUEST_TEMPLATE.md|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
+              *.md|LICENSE|docs/*|demo-pipeline/*|.github/ISSUE_TEMPLATE/*|scripts/validate-docs.mjs|scripts/validate-readme-parity.mjs)
                 ;;
-              apps/*|modules/*|packages/*|e2e/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
+              apps/*|modules/*|packages/*|e2e/*|infra/*|.github/*|scripts/*|Makefile|playwright.config.ts|vitest.config.*|docker-compose.yml|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|tsconfig.base.json|turbo.json|eslint.config.js)
                 TOUCHES_RUNTIME="true"
                 DOCS_PATHS_ONLY="false"
                 ;;
@@ -94,6 +94,7 @@ jobs:
 
           if [ "$TOUCHES_RUNTIME" = "false" ] && [ "$DOCS_PATHS_ONLY" = "true" ]; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Detected lightweight docs-only change (lightweight_commit=${LIGHTWEIGHT_COMMIT})."
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           fi
@@ -166,13 +167,13 @@ jobs:
 
       - name: Initialize CodeQL
         if: needs.detect-changes.outputs.docs_only != 'true'
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: javascript-typescript
 
       - name: Perform CodeQL Analysis
         if: needs.detect-changes.outputs.docs_only != 'true'
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
   container-scan:
     name: Container Image Scan (Trivy - ${{ matrix.target }})
@@ -199,9 +200,18 @@ jobs:
         if: needs.detect-changes.outputs.docs_only != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Configure Docker Hub mirror
+        if: needs.detect-changes.outputs.docs_only != 'true'
+        run: |
+          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > /tmp/daemon.json 2>/dev/null || echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       - name: Setup Docker Buildx
         if: needs.detect-changes.outputs.docs_only != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
 
       - name: Build ${{ matrix.target }} image for scan
         if: needs.detect-changes.outputs.docs_only != 'true'
@@ -236,7 +246,7 @@ jobs:
 
       - name: Upload Trivy SARIF report (${{ matrix.target }})
         if: always() && needs.detect-changes.outputs.docs_only != 'true' && steps.sarif-check.outputs.exists == 'true'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: trivy-${{ matrix.target }}.sarif
           category: trivy-${{ matrix.target }}

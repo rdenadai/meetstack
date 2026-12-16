@@ -10,6 +10,20 @@ import {
 import { Button, Card, CardContent } from "@meetstack/ui";
 import type { FeatureDecision } from "@meetstack/contracts";
 import { useFeatureAccess } from "../context/CapabilitiesContext.js";
+import { EngagementAccess } from "@meetstack/module-live-interactions";
+import type { PermissionKey } from "@meetstack/contracts";
+import {
+  AuthenticationGate,
+  requestGlobalLogin,
+} from "./AuthenticationGate.js";
+import {
+  Cloud,
+  Gift,
+  Presentation,
+  Settings,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 
 interface FeatureGuardProps {
   featureKey: string;
@@ -152,3 +166,80 @@ export function RouteFeatureBoundary({
 
   return <>{children}</>;
 }
+
+export function ToolAccessBoundary({
+  featureKey,
+  permission,
+  onBack,
+  children,
+}: {
+  featureKey: string;
+  permission: PermissionKey;
+  onBack?: () => void;
+  children: React.ReactNode;
+}) {
+  const { decision, loading } = useFeatureAccess(featureKey);
+  if (loading) return null;
+  if (decision?.requiresLogin === false) return <>{children}</>;
+  return (
+    <EngagementAccess
+      permission={permission}
+      loginGate={
+        <AuthenticationGate
+          title={TOOL_ACCESS_METADATA[featureKey]?.title ?? featureKey}
+          description={
+            TOOL_ACCESS_METADATA[featureKey]?.description ??
+            "Entre na sua conta para continuar."
+          }
+          icon={TOOL_ACCESS_METADATA[featureKey]?.icon ?? Lock}
+          onLogin={() => requestGlobalLogin(window.location.pathname)}
+          onBack={onBack}
+        />
+      }
+    >
+      {children}
+    </EngagementAccess>
+  );
+}
+
+const TOOL_ACCESS_METADATA: Record<
+  string,
+  { title: string; description: string; icon: typeof Lock }
+> = {
+  presentations: {
+    title: "Apresentações ao vivo",
+    description:
+      "Entre na sua conta para criar, gerenciar e controlar suas apresentações em tempo real.",
+    icon: Presentation,
+  },
+  draws: {
+    title: "Sorteios ao vivo",
+    description:
+      "Entre na sua conta para criar sorteios, gerenciar participantes e revelar os ganhadores.",
+    icon: Gift,
+  },
+  interactions: {
+    title: "Quiz ao vivo",
+    description:
+      "Entre na sua conta para criar quizzes e experiências interativas para sua audiência.",
+    icon: Sparkles,
+  },
+  mascot_racer: {
+    title: "Mascot Racer",
+    description:
+      "Entre na sua conta para organizar corridas gamificadas e gerenciar participantes.",
+    icon: Trophy,
+  },
+  settings: {
+    title: "Configurações",
+    description:
+      "Entre na sua conta para gerenciar as configurações e preferências do seu ambiente.",
+    icon: Settings,
+  },
+  word_cloud: {
+    title: "Nuvem de palavras",
+    description:
+      "Entre na sua conta para coletar e visualizar as contribuições da sua audiência.",
+    icon: Cloud,
+  },
+};

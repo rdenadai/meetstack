@@ -2,11 +2,11 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional explicit SemVer version (X.Y.Z). Must be strictly greater than latest stable tag."
+        description: "Optional explicit stable SemVer version (X.Y.Z). Must be strictly greater than latest stable tag."
         required: false
         type: string
 
@@ -19,39 +19,81 @@ concurrency:
 
 jobs:
   verify-branch:
-    name: Verify Release Branch & SemVer Eligibility
+    name: Verify Release Ref, Documentation & SemVer Eligibility
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
     outputs:
-      should_release: ${{ steps.semver.outputs.should_release }}
+      should_release: ${{ steps.tag_release.outputs.should_release || steps.semver.outputs.should_release }}
+      version: ${{ steps.tag_release.outputs.version || steps.semver.outputs.version }}
+      tag: ${{ steps.tag_release.outputs.tag || steps.semver.outputs.tag }}
     steps:
-      - name: Enforce refs/heads/main
-        run: |
-          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
-            echo "Release aborted: releases are strictly restricted to refs/heads/main (got ${GITHUB_REF})."
-            exit 1
-          fi
-          echo "Verified branch: ${GITHUB_REF} @ ${GITHUB_SHA}"
-
-      - name: Checkout repository for SemVer check
+      - name: Checkout repository for release ref validation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Enforce release ref and ancestry
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if ! printf '%s\n' "${GITHUB_REF}" | grep -Eq '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+              echo "Release aborted: tag push must match vX.Y.Z or vX.Y.Z-prerelease (got ${GITHUB_REF})."
+              exit 1
+            fi
+            git fetch origin main --depth=50 || true
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+              echo "Release aborted: ${GITHUB_SHA} is not an ancestor of origin/main."
+              exit 1
+            fi
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+              echo "Release aborted: workflow dispatch must run from refs/heads/main (got ${GITHUB_REF})."
+              exit 1
+            fi
+          else
+            echo "Release aborted: unsupported event ${GITHUB_EVENT_NAME}."
+            exit 1
+          fi
+          echo "Verified branch: ${GITHUB_REF} @ ${GITHUB_SHA}"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
+      - name: Validate tag against release documentation manifest
+        id: tag_release
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/release/validate-release-docs.mjs \
+            --version "${TAG#v}" \
+            --tag "${TAG}" \
+            --verify-tag-ref \
+            --require-zero-pending \
+            --notes-path /tmp/release-notes.md \
+            --emit-github-output
+
       - name: Check Conventional Commit release eligibility
         id: semver
+        if: github.event_name == 'workflow_dispatch'
         env:
           INPUT_VERSION: ${{ inputs.version }}
           RELEASE_NOTES_PATH: /tmp/release-notes.md
         run: node scripts/release-semver.mjs
+
+      - name: Validate versioned release documentation for manual dispatch
+        if: github.event_name == 'workflow_dispatch' && steps.semver.outputs.should_release == 'true'
+        env:
+          VERSION: ${{ steps.semver.outputs.version }}
+        run: |
+          node scripts/release/validate-release-docs.mjs \
+            --version "${VERSION}" \
+            --require-zero-pending \
+            --notes-path /tmp/release-notes.md
 
   ci-gate:
     name: Mandatory Release CI Gate
@@ -64,7 +106,7 @@ jobs:
   publish-release:
     name: Publish Semantic Release
     needs: [verify-branch, ci-gate]
-    if: github.ref == 'refs/heads/main' && needs.verify-branch.outputs.should_release == 'true'
+    if: ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && needs.verify-branch.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -81,30 +123,48 @@ jobs:
         with:
           node-version: 26
 
-      - name: Compute & validate Semantic Version
-        id: semver
+      - name: Validate release docs, tag identity & prepare GitHub Release notes
         env:
-          INPUT_VERSION: ${{ inputs.version }}
-          RELEASE_NOTES_PATH: /tmp/release-notes.md
-        run: node scripts/release-semver.mjs
+          VERSION: ${{ needs.verify-branch.outputs.version }}
+          TAG: ${{ needs.verify-branch.outputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "${EVENT_NAME}" = "push" ]; then
+            node scripts/release/validate-release-docs.mjs \
+              --version "${VERSION}" \
+              --tag "${TAG}" \
+              --verify-tag-ref \
+              --require-zero-pending \
+              --notes-path /tmp/release-notes.md
+          else
+            node scripts/release/validate-release-docs.mjs \
+              --version "${VERSION}" \
+              --require-zero-pending \
+              --notes-path /tmp/release-notes.md
+          fi
 
       - name: Verify HEAD matches validated GITHUB_SHA
-        if: steps.semver.outputs.should_release == 'true'
-        env:
-          COMPUTED_SHA: ${{ steps.semver.outputs.head_sha }}
         run: |
-          if [ "${COMPUTED_SHA}" != "${GITHUB_SHA}" ]; then
-            echo "SHA mismatch: expected ${GITHUB_SHA}, got ${COMPUTED_SHA}"
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "${HEAD_SHA}" != "${GITHUB_SHA}" ]; then
+            echo "SHA mismatch: expected ${GITHUB_SHA}, got ${HEAD_SHA}"
             exit 1
           fi
 
-      - name: Create GitHub Release for validated SHA
-        if: steps.semver.outputs.should_release == 'true'
+      - name: Create GitHub Release using versioned release notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.semver.outputs.tag }}
-          HAS_NOTES: ${{ steps.semver.outputs.has_notes }}
+          TAG: ${{ needs.verify-branch.outputs.tag }}
         run: |
+          if [ -z "${TAG}" ]; then
+            echo "Release tag is empty; aborting."
+            exit 1
+          fi
+          if [ ! -s /tmp/release-notes.md ]; then
+            echo "Versioned release notes are missing; aborting."
+            exit 1
+          fi
+
           REMOTE_LINE=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" "refs/tags/${TAG}" | head -n 1 || true)
           if [ -n "${REMOTE_LINE}" ]; then
             EXISTING_SHA=$(echo "${REMOTE_LINE}" | awk '{print $1}')
@@ -116,14 +176,13 @@ jobs:
             exit 1
           fi
 
-          if [ "${HAS_NOTES}" = "true" ]; then
-            gh release create "${TAG}" \
-              --target "${GITHUB_SHA}" \
-              --title "MeetStack ${TAG}" \
-              --notes-file /tmp/release-notes.md
-          else
-            gh release create "${TAG}" \
-              --target "${GITHUB_SHA}" \
-              --title "MeetStack ${TAG}" \
-              --generate-notes
-          fi
+          PRE_FLAG=""
+          case "${TAG}" in
+            *-*) PRE_FLAG="--prerelease" ;;
+          esac
+
+          gh release create "${TAG}" \
+            --target "${GITHUB_SHA}" \
+            --title "MeetStack ${TAG}" \
+            --notes-file /tmp/release-notes.md \
+            ${PRE_FLAG}

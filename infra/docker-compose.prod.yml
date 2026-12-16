@@ -1,0 +1,65 @@
+# ==============================================================================
+# MeetStack — Docker Compose Production Overrides
+# Minimal port exposure, hardening, restart policies, and resource limits
+# ==============================================================================
+
+services:
+  postgres:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - local-db
+
+  redis:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - local-redis
+
+  rustfs:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - local-storage
+
+  api:
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports: []  # No ports exposed in production (Tunnel provides access)
+    environment:
+      NODE_ENV=production
+
+  web:
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports: []  # No ports exposed in production (Tunnel provides access)
+
+  tunnel:
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - tunnel
