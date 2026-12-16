@@ -1,6 +1,6 @@
 {
   "title": "Configurações",
-  "subtitle": "Gerencie preferências pessoais, workspace, módulos e infraestrutura.",
+  "subtitle": "Gerencie workspace, usuários, módulos e infraestrutura.",
   "active": "Ativo",
   "searchPlaceholder": "Buscar configurações...",
   "searchEmpty": "Nenhuma configuração encontrada.",
@@ -35,6 +35,23 @@
     "security": "Segurança",
     "audit": "Auditoria",
     "about": "Sobre o MeetStack"
+  },
+  "adminCenter": {
+    "title": "Admin Center 4.0",
+    "subtitle": "Painel de administração avançado",
+    "statusLabels": {
+      "enabled": "Habilitado",
+      "disabled": "Desativado"
+    },
+    "roles": {
+      "admin": "Administrador",
+      "organizer": "Organizador",
+      "host": "Anfitrião",
+      "moderator": "Moderador",
+      "presenter": "Apresentador",
+      "participant": "Participante",
+      "viewer": "Visualizador"
+    }
   },
   "overview": {
     "infraNote": "Operação Local-First • Clique para detalhes dos serviços",
@@ -138,11 +155,26 @@
     "description": "Descrição",
     "defaultLanguage": "Idioma padrão",
     "accentColor": "Cor de destaque",
+    "identityTitle": "Identidade visual",
+    "identityDesc": "Defina a cor institucional e deixe claro como as preferências são priorizadas.",
+    "brandingTabs": {
+      "palette": "Padrões visuais",
+      "precedence": "Precedência de cores"
+    },
+    "colorPrecedenceTitle": "Precedência de cores",
+    "systemDefault": "Padrão do sistema",
+    "institutionalColor": "Cor institucional do workspace",
+    "personalAccent": "Acento pessoal",
+    "inheritsWorkspace": "herda do workspace",
+    "colorPrecedenceDesc": "O acento pessoal tem precedência para a sua conta; sem acento pessoal, o workspace usa a cor institucional e, por fim, o padrão do sistema.",
     "pendingChanges": "Alterações pendentes",
     "discard": "Descartar",
     "save": "Salvar alterações",
     "saved": "Configurações do workspace salvas.",
-    "saveError": "Falha ao salvar alterações."
+    "saveError": "Falha ao salvar alterações.",
+    "previewScope": "Prévia do padrão compartilhado",
+    "defaultScopeNotice": "Aplica-se a quem não definiu preferências pessoais. Preferências pessoais explícitas permanecem intactas.",
+    "personalOverrides": "Overrides pessoais"
   },
   "infra": {
     "refresh": "Atualizar",
@@ -179,7 +211,39 @@
     "criticalDesc": "Os módulos settings, feature_flags e auth são protegidos contra desativação acidental.",
     "workspaceIsolation": "Isolamento por Workspace",
     "workspaceIsolationDesc": "Overrides de workspace não podem contornar bloqueios globais nem Kill Switches.",
-    "enforced": "Imposto"
+    "enforced": "Imposto",
+    "tabs": {
+      "governance": "Governança e proteção",
+      "access": "Controle de acesso"
+    }
+  },
+  "accountSecurity": {
+    "guidelinesTitle": "Requisitos e diretrizes de segurança",
+    "guidelinesDesc": "Política aplicada pelo servidor e boas práticas recomendadas para sua conta.",
+    "requirementLength": "Comprimento da senha",
+    "requirementLengthDesc": "A senha deve ter no mínimo 12 e no máximo 128 caracteres. Esse é o único requisito obrigatório validado pelo servidor.",
+    "requirementComplexity": "Complexidade",
+    "requirementComplexityDesc": "Não há exigência de maiúsculas, números ou símbolos. Prefira uma frase-senha longa, única e que não seja reutilizada em outros serviços.",
+    "notRequired": "Não exigida",
+    "requirementRotation": "Troca de senha",
+    "requirementRotationDesc": "A alteração exige a senha atual. Não existe expiração automática de senha no sistema.",
+    "requirementSessions": "Sessões e acesso",
+    "requirementSessionsDesc": "Encerre sessões que você não reconhece. Operações administrativas passam pela validação de privilégios (RBAC) e ficam registradas na auditoria."
+  },
+  "users": {
+    "preferencesTitle": "Preferências",
+    "preferencesLoading": "Carregando preferências...",
+    "preferencesLoadError": "Não foi possível carregar as preferências do usuário."
+  },
+  "pagination": {
+    "pageOf": "Página {{page}} de {{total}}",
+    "range": "({{start}}–{{end}})",
+    "showing": "Exibindo {{start}}–{{end}} de {{total}}",
+    "perPage": "Por página",
+    "first": "Primeira página",
+    "previous": "Página anterior",
+    "next": "Próxima página",
+    "last": "Última página"
   },
   "access": {
     "title": "Controle de acesso",
@@ -236,6 +300,104 @@
   "modules": {
     "title": "Módulos e funcionalidades",
     "subtitle": "Controle disponibilidade em tempo real, estágios de maturidade, overrides por workspace e auditoria.",
+    "overview": {
+      "title": "Visão geral dos módulos",
+      "description": "Uma leitura operacional do catálogo, disponibilidade e riscos atuais.",
+      "total": "Registros gerenciáveis",
+      "modules": "módulos",
+      "features": "features",
+      "sessions": "sessões ativas",
+      "protected": "Componentes protegidos",
+      "overrides": "overrides",
+      "alerts": "Alertas operacionais",
+      "healthy": "Nenhum risco detectado",
+      "review": "Revisar antes de alterar",
+      "availability": "Distribuição por disponibilidade",
+      "availabilityDesc": "Estado configurado dos registros gerenciáveis.",
+      "maturity": "Maturidade",
+      "maturityDesc": "Distribuição por estágio de evolução.",
+      "domains": "Domínios",
+      "domainsDesc": "Acesse rapidamente um recorte do catálogo.",
+      "records": "registros",
+      "effective": "efetivos",
+      "operationalAlerts": "Alertas operacionais",
+      "noAlerts": "Tudo saudável: não há alertas operacionais ativos.",
+      "recentChanges": "Mudanças administrativas recentes",
+      "auditLoading": "Carregando histórico...",
+      "auditUnavailable": "Histórico indisponível para esta sessão.",
+      "auditEmpty": "Nenhuma mudança de módulo recente."
+    },
+    "domains": {
+      "live-engagement": {
+        "title": "Engajamento ao vivo",
+        "description": "Interações, apresentações e experiências em tempo real."
+      },
+      "business": {
+        "title": "Negócios",
+        "description": "Capacidades de gestão e operação do negócio."
+      },
+      "platform": {
+        "title": "Plataforma",
+        "description": "Recursos transversais, catálogo e documentação."
+      },
+      "system-core": {
+        "title": "Núcleo do sistema",
+        "description": "Administração, acesso e componentes protegidos do sistema."
+      }
+    },
+    "kinds": {
+      "module": "Módulo",
+      "submodule": "Submódulo",
+      "feature": "Feature",
+      "operation": "Operação"
+    },
+    "configTabs": {
+      "overview": "Visão geral",
+      "features": "Features",
+      "dependencies": "Dependências",
+      "access": "Acesso",
+      "history": "Histórico"
+    },
+    "configure": "Configurar",
+    "override": "Override",
+    "name": "Nome",
+    "version": "Versão",
+    "active": "Ativo",
+    "inactive": "Inativo",
+    "systemActor": "Sistema",
+    "kind": "Tipo de recurso",
+    "effectiveState": "Estado efetivo",
+    "blocked": "Bloqueado",
+    "different": "Diferente",
+    "clearFilters": "Limpar filtros",
+    "mobileTabSelect": "Selecionar domínio",
+    "key": "Chave",
+    "apply": "Aplicar",
+    "workspaceSaved": "Override do workspace salvo.",
+    "killSwitchOn": "Ativar Kill Switch",
+    "killSwitchOff": "Desativar Kill Switch",
+    "confirm": {
+      "title": "Confirmar alteração operacional",
+      "description": "Você está prestes a {{action}} para {{name}}.",
+      "risk": "Risco",
+      "dependents": "Dependentes",
+      "sessions": "Sessões ativas",
+      "sessionsShort": "Sessões",
+      "overrides": "Overrides",
+      "loadingImpact": "Calculando impacto...",
+      "confirm": "Confirmar alteração",
+      "killSwitch": "ativar o kill switch"
+    },
+    "config": {
+      "features": "Features e operações vinculadas",
+      "noChildren": "Nenhum recurso filho direto.",
+      "featuresDescription": "Os recursos vinculados são governados pelo catálogo e pelas permissões do módulo pai.",
+      "children": "Filhos diretos",
+      "dependencies": "Dependências",
+      "access": "Acesso e permissões",
+      "accessDescription": "As permissões efetivas continuam sob o RBAC do servidor.",
+      "rolesLink": "Perfis e permissões"
+    },
     "critical": "Crítico",
     "criticalProtected": "Módulos críticos do sistema não podem ser desativados.",
     "saved": "Configuração do módulo atualizada.",
@@ -246,6 +408,9 @@
     "loading": "Carregando catálogo de módulos...",
     "empty": "Nenhum módulo está registrado no catálogo.",
     "filteredEmpty": "Nenhum módulo corresponde aos filtros selecionados.",
+    "treeTitle": "Módulos",
+    "treeCount": "{{visible}} de {{total}}",
+    "treeTotal": "{{total}} módulos",
     "errors": {
       "unauthorizedTitle": "Sessão administrativa necessária",
       "unauthorizedDescription": "Sua sessão administrativa é inválida ou expirou. Autentique-se novamente para continuar.",
@@ -302,6 +467,7 @@
     },
     "impactTitle": "Impacto operacional",
     "workspaceOverrides": "Overrides por Workspace",
+    "workspaceOverridesProtected": "Overrides não estão disponíveis para componentes críticos do sistema.",
     "auditHistory": "Histórico e Rollback",
     "rollback": "Reverter último",
     "unavailableTitle": "Módulo indisponível",
@@ -336,6 +502,256 @@
       "BETA": "Beta",
       "STABLE": "Estável",
       "DEPRECATED": "Descontinuado"
+    }
+  },
+  "dataRecovery": {
+    "cliNoticeTitle": "Operações executadas via CLI operacional",
+    "cliNoticeDesc": "Backups destrutivos e restaurações não são disparados pelo navegador; execute os comandos após verificar quiescência e permissões.",
+    "tabs": {
+      "protection": "Proteção dos dados",
+      "recovery": "Recuperação",
+      "update": "Atualização",
+      "documentation": "Documentação"
+    },
+    "protectionTitle": "Proteção dos dados",
+    "protectionDesc": "Componentes duráveis incluídos no modelo Local-First.",
+    "badges": {
+      "durable": "Durável",
+      "apiState": "Volume de estado da API"
+    },
+    "protection": {
+      "postgresTitle": "PostgreSQL",
+      "postgresDescription": "Estado relacional, IAM, sessões, auditoria e módulos.",
+      "objectsTitle": "RustFS / S3",
+      "objectsDescription": "Objetos e índice de checksums do storage compatível com S3.",
+      "jsonTitle": "Stores JSON aplicáveis",
+      "jsonDescription": "Estado local durável usado por módulos e recursos operacionais."
+    },
+    "recoveryTitle": "Recuperação",
+    "recoveryDesc": "Comandos homologados pelo Makefile para criar, verificar e restaurar bundles.",
+    "recovery": {
+      "backupTitle": "Backup completo",
+      "backupDescription": "PostgreSQL, objetos, configuração, metadados e stores JSON quando disponíveis.",
+      "verifyTitle": "Verificação de integridade",
+      "verifyDescription": "Valida manifest, checksums, dump e índice de objetos.",
+      "restoreTitle": "Restauração confirmada",
+      "restoreDescription": "Restaura um bundle após quiescência e confirmações operacionais.",
+      "restoreVerifyTitle": "Restore-test isolado",
+      "restoreVerifyDescription": "Testa a restauração em banco isolado sem alterar o ambiente principal."
+    },
+    "updateTitle": "Atualização",
+    "updateDesc": "Migrations são aplicadas pelo mecanismo oficial do projeto.",
+    "update": {
+      "migrationTitle": "Migrations Drizzle",
+      "migrationDescription": "Aplica migrations versionadas de forma idempotente.",
+      "checklistTitle": "Checklist operacional",
+      "backupBefore": "Faça backup antes de migrar.",
+      "idempotent": "Use migrations versionadas e idempotentes.",
+      "cliOnly": "Execute migrations somente pela CLI oficial."
+    },
+    "documentationTitle": "Documentação",
+    "documentationDesc": "Runbooks e limites operacionais para recuperação e rollback.",
+    "documentation": {
+      "persistenceTitle": "Backup e recuperação",
+      "persistenceDescription": "Durabilidade, bundles de backup e procedimentos de recuperação.",
+      "upgradeTitle": "Upgrade, rollback e troubleshooting",
+      "upgradeDescription": "Atualização segura, rollback e diagnóstico de falhas operacionais."
+    },
+    "copyCommand": "Copiar comando",
+    "copied": "Copiado",
+    "openDocs": "Abrir documentação"
+  },
+  "quickSettings": {
+    "profileTitle": "Meu perfil",
+    "profileDesc": "Atualize suas informações pessoais sem sair da página atual.",
+    "passwordTitle": "Alterar senha",
+    "passwordDesc": "Atualize a senha da sua conta. Outras sessões serão encerradas por segurança.",
+    "languageTitle": "Idioma da interface",
+    "languageDesc": "Escolha o idioma exibido no MeetStack e na documentação.",
+    "languageSaved": "Idioma atualizado.",
+    "appearanceTitle": "Aparência",
+    "appearanceDesc": "Escolha o tema visual da interface. A pré-visualização é imediata.",
+    "appearanceSaved": "Aparência atualizada.",
+    "accentTitle": "Cor de destaque",
+    "accentDesc": "Um toque pessoal para o seu workspace.",
+    "accentSaved": "Cor de destaque atualizada.",
+    "applyAccent": "Aplicar cor",
+    "accentScopeNotice": "A personalização afeta somente a sua interface.",
+    "saveError": "Não foi possível salvar a preferência.",
+    "sessionExpired": "Sua sessão expirou. Faça login novamente para continuar."
+  },
+  "accent": {
+    "title": "Cor de destaque",
+    "desc": "Personaliza a cor de destaque da sua interface pessoal sem alterar o workspace.",
+    "previewTitle": "Pré-visualização",
+    "previewDesc": "Seleções, foco e ações primárias usam esta cor.",
+    "restoreDefault": "Restaurar padrão",
+    "previewSidebarItem": "Item ativo da sidebar",
+    "previewButton": "Botão primário",
+    "previewLink": "Link",
+    "previewFocus": "Foco",
+    "paletteTitle": "Paleta de cores",
+    "previewLight": "Claro",
+    "previewDark": "Escuro",
+    "previewAriaLabel": "Pré-visualização da cor de destaque",
+    "previewNav": {
+      "ariaLabel": "Navegação da pré-visualização",
+      "overview": "Visão geral",
+      "live": "Apresentações ao vivo",
+      "raffles": "Sorteios",
+      "settings": "Configurações"
+    },
+    "previewMain": {
+      "workspaceLabel": "Workspace",
+      "greeting": "Olá",
+      "greetingNamed": "Olá, {{name}}",
+      "quickActionTitle": "Ação rápida",
+      "quickActionDescription": "Comece uma nova experiência.",
+      "primaryAction": "Criar agora",
+      "secondaryAction": "Ver detalhes",
+      "switch": "Ativo",
+      "checkbox": "Confirmado"
+    },
+    "colors": {
+      "sage": "Sálvia",
+      "emerald": "Verde",
+      "blue": "Azul",
+      "cyan": "Ciano",
+      "indigo": "Índigo",
+      "violet": "Violeta",
+      "teal": "Turquesa",
+      "fuchsia": "Fúcsia",
+      "amber": "Âmbar",
+      "pink": "Rosa",
+      "rose": "Carmim",
+      "red": "Vermelho",
+      "orange": "Laranja",
+      "lime": "Lima",
+      "neutral": "Neutro"
+    },
+    "inheritedShort": "herdando do workspace",
+    "inheritWorkspace": "Herdar padrão do workspace"
+  },
+  "themeStudio": {
+    "title": "Aparência",
+    "description": "Personalize família visual, modo, cor de destaque e densidade da sua interface.",
+    "tabs": {
+      "themes": "Temas",
+      "colors": "Cores",
+      "interface": "Interface"
+    },
+    "tabsLabel": "Seções de aparência",
+    "apply": "Aplicar alterações",
+    "pending": "Alterações pendentes",
+    "saved": "Aparência atualizada.",
+    "saveError": "Não foi possível salvar a aparência. Tente novamente.",
+    "invalid": "As preferências selecionadas não são válidas.",
+    "modeLabels": {
+      "light": "Claro",
+      "dark": "Escuro",
+      "system": "Sistema"
+    },
+    "modes": {
+      "title": "Modo de aparência",
+      "description": "Claro, escuro ou seguindo o sistema operacional.",
+      "lightDesc": "Superfícies claras e leitura diurna.",
+      "darkDesc": "Superfícies escuras para baixa luz.",
+      "systemDesc": "Acompanha o tema do sistema operacional."
+    },
+    "families": {
+      "title": "Família visual",
+      "description": "Superfícies, bordas e contraste. A cor de destaque é independente."
+    },
+    "inherit": {
+      "usingWorkspaceMode": "Usando padrão do workspace: {{mode}}",
+      "overrideMode": "Preferência pessoal ativa",
+      "useWorkspaceMode": "Herdar padrão do workspace ({{mode}})",
+      "usingWorkspaceFamily": "Usando padrão do workspace: {{family}}",
+      "overrideFamily": "Família pessoal ativa",
+      "useWorkspaceFamily": "Herdar padrão do workspace ({{family}})",
+      "inherited": "herdando"
+    },
+    "colors": {
+      "title": "Cor de destaque",
+      "description": "Ações primárias, links, seleção e foco. As cores semânticas permanecem independentes.",
+      "scopeTitle": "Escopo e precedência",
+      "scopeDescription": "Sua escolha pessoal tem precedência sobre o padrão do workspace. Sem escolha pessoal, a cor institucional é herdada.",
+      "workspaceColor": "Workspace",
+      "personalColor": "Pessoal"
+    },
+    "density": {
+      "title": "Densidade da interface",
+      "description": "Ajusta tabelas, formulários e navegação sem alterar os mínimos de toque.",
+      "compactDesc": "Tabelas densas e menos espaçamento para produtividade.",
+      "comfortableDesc": "Equilíbrio padrão entre espaço e legibilidade.",
+      "spaciousDesc": "Mais espaço para formulários e navegação."
+    },
+    "preview": {
+      "title": "Pré-visualização",
+      "viewLabel": "Contexto da pré-visualização",
+      "views": {
+        "workspace": "Workspace",
+        "admin": "Admin Center",
+        "docs": "Documentação"
+      },
+      "greetingLabel": "Workspace",
+      "greeting": "Olá, Marina",
+      "primaryAction": "Nova sessão",
+      "secondaryAction": "Exportar",
+      "activeSessions": "Sessões ativas",
+      "operational": "Ativo",
+      "switch": "Ativo",
+      "quickFilter": "Filtro rápido",
+      "inputPlaceholder": "Nome do evento",
+      "selected": "Selecionado",
+      "hover": "Hover",
+      "tableTitle": "Últimas sessões",
+      "tableName": "Sessão",
+      "tableStatus": "Status",
+      "tableCount": "Participantes",
+      "warning": "Alerta",
+      "info": "Info",
+      "error": "Erro",
+      "adminContext": "Administração",
+      "adminTitle": "Saúde dos serviços",
+      "save": "Salvar alterações",
+      "degraded": "Degradado",
+      "auditFilter": "Filtrar auditoria...",
+      "autoRefresh": "Atualização automática",
+      "adminTableTitle": "Usuários e perfis",
+      "adminTableUser": "Usuário",
+      "adminTableRole": "Perfil",
+      "docsContext": "Documentação",
+      "docsTitle": "Guia de arquitetura",
+      "docsParagraph": "Tokens semânticos centralizam superfícies, bordas e ações para toda a interface.",
+      "docsLink": "Ver arquitetura",
+      "docsToc": "Nesta página",
+      "docsTocOverview": "Visão geral",
+      "docsTocTokens": "Tokens",
+      "docsTocExamples": "Exemplos",
+      "docsTableToken": "Token",
+      "docsTableUse": "Uso",
+      "docsTableSurface": "Superfície base",
+      "docsTableAction": "Ações primárias",
+      "destructive": "Destrutivo",
+      "navOverview": "Visão geral",
+      "navPresentations": "Apresentações",
+      "navQuiz": "Quiz ao vivo",
+      "navSettings": "Configurações",
+      "adminNavOverview": "Visão geral",
+      "adminNavUsers": "Usuários",
+      "adminNavModules": "Módulos",
+      "adminNavAudit": "Auditoria",
+      "adminBrand": "Admin",
+      "docsBrand": "Docs",
+      "docsCrumb": "Documentação / Guia rápido",
+      "workspaceCrumb": "Workspace / Visão geral",
+      "adminCrumb": "Admin Center / Visão geral",
+      "search": "Buscar...",
+      "docsNavStart": "Começando",
+      "docsNavAdmin": "Administração",
+      "docsNavDev": "Desenvolvedores",
+      "docsNavChangelog": "Novidades"
     }
   }
 }

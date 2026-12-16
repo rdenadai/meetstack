@@ -34,6 +34,18 @@ export interface SettingsServiceOptions {
   persistencePath?: string | null;
 }
 
+/**
+ * Legacy preferences stored before Appearance 3.0 have no themeFamily field.
+ * They must keep the MeetStack Original family explicitly instead of silently
+ * inheriting a later workspace default.
+ */
+function migrateLegacyUserPreferences(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if ("themeFamily" in record) return record;
+  return { ...record, themeFamily: "original" };
+}
+
 export class SettingsService {
   readonly registry: SettingsRegistry;
   private readonly persistencePath: string | null;
@@ -69,7 +81,10 @@ export class SettingsService {
       const parsed = JSON.parse(raw) as PersistedSettingsState;
       if (parsed.preferencesByUser) {
         for (const [uid, prefs] of Object.entries(parsed.preferencesByUser)) {
-          this.preferencesByUser.set(uid, UserPreferencesSchema.parse(prefs));
+          this.preferencesByUser.set(
+            uid,
+            UserPreferencesSchema.parse(migrateLegacyUserPreferences(prefs)),
+          );
         }
       }
       if (parsed.workspaceSettings) {

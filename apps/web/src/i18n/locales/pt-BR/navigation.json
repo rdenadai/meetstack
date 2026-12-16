@@ -1,6 +1,6 @@
 {
   "brandName": "MeetStack",
-  "brandSubtitle": "Event OS · MVP",
+  "brandSubtitle": "Event OS",
   "catalog": "Catálogo",
   "tools": "Engajamento ao vivo",
   "livePresentations": "Apresentações ao vivo",
@@ -14,6 +14,10 @@
   "liveEngagement": "Engajamento ao vivo",
   "docs": "Documentação",
   "settings": "Configurações",
+  "changePassword": "Senha e segurança",
+  "changePasswordHint": "Alterar senha e sessões ativas",
+  "appearance": "Aparência e cor",
+  "appearanceHint": "Tema, cor de destaque e densidade",
   "expandSidebar": "Expandir barra lateral",
   "collapseSidebar": "Recolher barra lateral",
   "openMenu": "Abrir menu de navegação",
@@ -48,10 +52,30 @@
       "title": "Configurações",
       "subtitle": "Preferências do sistema, diagnóstico e estado da infraestrutura",
       "category": "Sistema"
+    },
+    "adminCenter": {
+      "title": "Admin Center 4.0",
+      "subtitle": "Painel de administração avançado",
+      "category": "Administração"
     }
   },
   "collapseTools": "Ocultar ferramentas",
   "expandTools": "Mostrar ferramentas",
   "userLoggedIn": "Usuário",
+  "signOut": "Sair da conta",
+  "userMenu": {
+    "label": "Menu da conta",
+    "accountGroup": "Minha conta",
+    "profile": "Meu perfil",
+    "changePassword": "Alterar senha",
+    "personalizationGroup": "Personalização",
+    "language": "Idioma",
+    "appearance": "Aparência",
+    "accentColor": "Cor de destaque",
+    "generalGroup": "Geral",
+    "allSettings": "Todas as configurações",
+    "sessionGroup": "Sessão",
+    "interface": "Interface"
+  },
   "access:default": "default"
 }

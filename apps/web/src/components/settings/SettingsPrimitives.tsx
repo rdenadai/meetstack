@@ -1,7 +1,15 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Check, AlertCircle, Loader2 } from "lucide-react";
-import { Badge, cn } from "@meetstack/ui";
+import {
+  Check,
+  AlertCircle,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+import { Badge, Button, cn } from "@meetstack/ui";
 import type { SettingsScope } from "@meetstack/contracts";
 import type { SaveStatus } from "../../context/UserPreferencesContext.js";
 
@@ -103,7 +111,7 @@ export function SettingsRow({
   title: string;
   description?: string;
   scope?: SettingsScope;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   return (
     <div
@@ -129,7 +137,164 @@ export function SettingsRow({
           </p>
         )}
       </div>
-      <div className="shrink-0 flex items-center">{children}</div>
+      {children ? (
+        <div className="shrink-0 flex items-center">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
+export function getSettingsPaginationRange(
+  page: number,
+  totalPages: number,
+  totalItems: number,
+  pageSize: number,
+): { safePage: number; safeTotalPages: number; start: number; end: number } {
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(1, page), safeTotalPages);
+  const safePageSize = Math.max(1, pageSize);
+  return {
+    safePage,
+    safeTotalPages,
+    start:
+      totalItems === 0
+        ? 0
+        : Math.min(totalItems, (safePage - 1) * safePageSize + 1),
+    end: Math.min(totalItems, safePage * safePageSize),
+  };
+}
+
+export function SettingsPagination({
+  page,
+  totalPages,
+  onPageChange,
+  totalItems,
+  pageSize,
+  pageSizeOptions = [10, 20, 50],
+  onPageSizeChange,
+  hideWhenSinglePage = false,
+  className,
+}: {
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  totalItems?: number;
+  pageSize?: number;
+  pageSizeOptions?: number[];
+  onPageSizeChange?: (nextSize: number) => void;
+  hideWhenSinglePage?: boolean;
+  className?: string;
+}) {
+  const { t } = useTranslation("settings");
+  if (totalItems === 0 || (hideWhenSinglePage && totalPages <= 1)) return null;
+
+  const safeTotalPages = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(1, page), safeTotalPages);
+  const rangeStart =
+    typeof totalItems === "number" && typeof pageSize === "number"
+      ? getSettingsPaginationRange(page, totalPages, totalItems, pageSize).start
+      : undefined;
+  const rangeEnd =
+    typeof totalItems === "number" && typeof pageSize === "number"
+      ? getSettingsPaginationRange(page, totalPages, totalItems, pageSize).end
+      : undefined;
+
+  return (
+    <div
+      data-testid="settings-pagination"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 text-xs text-muted-foreground",
+        className,
+      )}
+    >
+      <span className="tabular-nums" aria-live="polite" aria-atomic="true">
+        {typeof totalItems === "number" && typeof pageSize === "number"
+          ? t(
+              "settings:pagination.showing",
+              "Exibindo {{start}}–{{end}} de {{total}}",
+              {
+                start: rangeStart,
+                end: rangeEnd,
+                total: totalItems,
+              },
+            )
+          : t("settings:pagination.pageOf", "Página {{page}} de {{total}}", {
+              page: safePage,
+              total: safeTotalPages,
+            })}
+      </span>
+      <div className="flex flex-wrap items-center gap-3">
+        {onPageSizeChange && typeof pageSize === "number" && (
+          <label className="flex items-center gap-1.5">
+            <span>{t("settings:pagination.perPage", "Por página")}</span>
+            <select
+              value={pageSize}
+              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              data-testid="settings-pagination-size"
+              aria-label={t("settings:pagination.perPage", "Por página")}
+              className="h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+            >
+              {pageSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span className="tabular-nums">
+          {t("settings:pagination.pageOf", "Página {{page}} de {{total}}", {
+            page: safePage,
+            total: safeTotalPages,
+          })}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 w-7 p-0"
+            disabled={safePage <= 1}
+            onClick={() => onPageChange(1)}
+            aria-label={t("settings:pagination.first", "Primeira página")}
+            data-testid="settings-pagination-first"
+          >
+            <ChevronsLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 w-7 p-0"
+            disabled={safePage <= 1}
+            onClick={() => onPageChange(Math.max(1, safePage - 1))}
+            aria-label={t("settings:pagination.previous", "Página anterior")}
+            data-testid="settings-pagination-prev"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 w-7 p-0"
+            disabled={safePage >= safeTotalPages}
+            onClick={() => onPageChange(Math.min(safeTotalPages, safePage + 1))}
+            aria-label={t("settings:pagination.next", "Próxima página")}
+            data-testid="settings-pagination-next"
+          >
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 w-7 p-0"
+            disabled={safePage >= safeTotalPages}
+            onClick={() => onPageChange(safeTotalPages)}
+            aria-label={t("settings:pagination.last", "Última página")}
+            data-testid="settings-pagination-last"
+          >
+            <ChevronsRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

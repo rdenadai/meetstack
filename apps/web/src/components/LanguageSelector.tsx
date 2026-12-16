@@ -24,7 +24,7 @@ export function LanguageSelector({
   disabled = false,
 }: LanguageSelectorProps = {}) {
   const { i18n, t } = useTranslation("common");
-  const { preferences, updatePreferences } = useUserPreferences();
+  const { preferences, updatePreferences, scoped } = useUserPreferences();
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -71,13 +71,17 @@ export function LanguageSelector({
   }, []);
 
   const handleSelect = async (code: SupportedLanguage) => {
-    await setLanguage(code);
+    if (!scoped) {
+      await setLanguage(code);
+    }
     if (onChange) {
       onChange(code);
     } else {
       await updatePreferences({ language: code });
     }
-    localStorage.setItem("meetstack_language", code);
+    if (!scoped) {
+      localStorage.setItem("meetstack_language", code);
+    }
     setIsOpen(false);
   };
 

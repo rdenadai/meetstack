@@ -9,7 +9,6 @@ import {
   House,
   Loader2,
   LogIn,
-  LogOut,
   Presentation,
   Settings,
   Sparkles,
@@ -19,6 +18,7 @@ import {
   Zap,
   X,
 } from "lucide-react";
+import { UserAccountMenu } from "./quick-settings/UserAccountMenu.js";
 import { cn, MeetStackLogo, setStudioCsrf } from "@meetstack/ui";
 import { livePresentationsManifest } from "@meetstack/module-live-presentations/manifest";
 import { liveRaffleManifest } from "@meetstack/module-live-raffle/manifest";
@@ -51,7 +51,10 @@ export type NavRoute =
 /** Cookie-backed authentication adapter using the canonical auth API contract. */
 export interface SidebarAuthAdapter {
   getSession: (signal?: AbortSignal) => Promise<SessionIdentity | null>;
-  login: (credentials: { email: string; password: string }) => Promise<void>;
+  login: (credentials: {
+    identifier: string;
+    password: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -59,6 +62,7 @@ export type SessionIdentity = Pick<
   PublicUser,
   "name" | "email" | "avatarKey"
 > & {
+  username?: string | undefined;
   avatar?: string | undefined;
 };
 
@@ -159,6 +163,8 @@ const DEFAULT_AUTH: SidebarAuthAdapter = {
     }
     return {
       name: profile.name,
+      username:
+        typeof profile.username === "string" ? profile.username : undefined,
       email: profile.email,
       avatarKey:
         typeof profile.avatarKey === "string" ? profile.avatarKey : null,
@@ -206,7 +212,13 @@ export function Sidebar({
         : en,
     });
   const { preferences, updatePreferences } = useUserPreferences();
-  const { isAllowed, isVisibleInNav, refreshCapabilities } = useCapabilities();
+  const {
+    isAllowed,
+    isVisibleInNav,
+    refreshCapabilities,
+    authUser,
+    authRoles,
+  } = useCapabilities();
   const [adaptiveCollapsed, setAdaptiveCollapsed] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -353,7 +365,19 @@ export function Sidebar({
   const profileButtonRef = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const user = session.user;
+  const sessionUser = session.user;
+  const user = sessionUser
+    ? {
+        name: authUser?.name ?? sessionUser.name,
+        email: authUser?.email ?? sessionUser.email,
+        avatarKey: authUser?.avatarKey ?? sessionUser.avatarKey,
+        avatar: sessionUser.avatar,
+      }
+    : null;
+  const effectiveRoleLabel =
+    authRoles.length > 0
+      ? authRoles.map((r) => r.displayName).join(", ")
+      : (authUser?.role ?? tr("userLoggedIn", "Usuário", "User"));
   useEffect(() => {
     setAvatarFailed(false);
   }, [user?.avatar]);
@@ -412,7 +436,7 @@ export function Sidebar({
     setAuthError("");
     pendingRequest.current?.abort();
     try {
-      await auth.login({ email: email.trim(), password });
+      await auth.login({ identifier: email.trim(), password });
       const confirmed = await refreshSession();
       if (!confirmed) throw new Error("Session not confirmed");
       setLoginOpen(false);
@@ -427,8 +451,8 @@ export function Sidebar({
         error instanceof AuthHttpError && [400, 401, 403].includes(error.status)
           ? tr(
               "invalidCredentials",
-              "Credenciais inválidas.",
-              "Invalid credentials.",
+              "Usuário, e-mail ou senha inválidos.",
+              "Invalid username, email or password.",
             )
           : tr(
               "loginFailed",
@@ -499,8 +523,8 @@ export function Sidebar({
           ? "min-h-9 gap-2.5 px-2.5 py-1.5"
           : "min-h-10 gap-3 px-3 py-2",
       active
-        ? "bg-accent text-foreground font-semibold"
-        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+        ? "bg-selected text-selected-foreground font-semibold shadow-[inset_2px_0_0_hsl(var(--primary))]"
+        : "text-muted-foreground hover:bg-accent/70 hover:text-foreground",
     );
   function navItem(
     route: NavRoute,
@@ -584,8 +608,8 @@ export function Sidebar({
       )}
       <aside
         className={cn(
-          "flex min-h-0 shrink-0 flex-col border-r border-border bg-background",
-          "md:sticky md:top-0 md:z-auto md:h-dvh md:transition-[width] md:duration-200 motion-reduce:transition-none",
+          "flex min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground",
+          "md:sticky md:top-0 md:z-40 md:h-dvh md:transition-[width] md:duration-200 motion-reduce:transition-none",
           isMobile
             ? "fixed inset-y-0 left-0 z-50 w-72 max-w-[90vw] shadow-xl"
             : collapsed
@@ -597,7 +621,7 @@ export function Sidebar({
       >
         <header
           className={cn(
-            "flex shrink-0 items-center border-b border-border",
+            "flex shrink-0 items-center border-b border-sidebar-border",
             collapsed
               ? "flex-col gap-2 px-2 py-3"
               : "justify-between gap-2 p-4",
@@ -713,11 +737,38 @@ export function Sidebar({
               )}
             </section>
             <section className="mt-auto space-y-1 border-t border-border/60 pt-4">
-              {navItem(
-                "docs",
-                tr("docs", "Documentação", "Documentation"),
-                BookOpen,
-              )}
+              <a
+                href="/docs"
+                data-testid="sidebar-nav-docs"
+                onClick={(e) => {
+                  if (
+                    e.button !== 0 ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey
+                  ) {
+                    return;
+                  }
+                  e.preventDefault();
+                  handleSelect("docs");
+                }}
+                title={
+                  collapsed
+                    ? tr("docs", "Documentação", "Documentation")
+                    : undefined
+                }
+                aria-label={tr("docs", "Documentação", "Documentation")}
+                aria-current={currentRoute === "docs" ? "page" : undefined}
+                className={itemClass(currentRoute === "docs", false)}
+              >
+                <BookOpen className="h-4 w-4 shrink-0" />
+                {!collapsed && (
+                  <span className="min-w-0 truncate">
+                    {tr("docs", "Documentação", "Documentation")}
+                  </span>
+                )}
+              </a>
             </section>
           </div>
         </nav>
@@ -757,8 +808,10 @@ export function Sidebar({
                   user ? setMenuOpen((open) => !open) : openLogin()
                 }
                 aria-label={user ? displayName : loginLabel}
+                aria-haspopup={user ? "menu" : undefined}
                 aria-expanded={user ? menuOpen : undefined}
                 aria-controls={user && menuOpen ? `${id}-profile` : undefined}
+                data-testid="sidebar-user-trigger"
                 title={
                   collapsed ? (user ? displayName : loginLabel) : undefined
                 }
@@ -813,51 +866,22 @@ export function Sidebar({
               </button>
             )}
             {menuOpen && user && (
-              <div
-                id={`${id}-profile`}
-                className={cn(
-                  "absolute z-[60] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg",
-                  collapsed
-                    ? "bottom-2 left-full ml-2 w-56"
-                    : "bottom-full left-3 right-3 mb-1",
-                )}
-              >
-                <div className="px-2 py-2">
-                  <div
-                    className="truncate text-sm font-semibold"
-                    title={displayName}
-                  >
-                    {displayName}
-                  </div>
-                  <div
-                    className="truncate text-xs text-muted-foreground"
-                    title={user.email}
-                  >
-                    {user.email}
-                  </div>
-                </div>
-                <div className="my-1 border-t border-border" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    handleSelect("settings");
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Settings className="h-4 w-4" />
-                  {tr("settings", "Configurações", "Settings")}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleLogout()}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-destructive hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                >
-                  <LogOut className="h-4 w-4" />
-                  {tr("signOut", "Sair da conta", "Sign out")}
-                </button>
-              </div>
+              <UserAccountMenu
+                id={id}
+                open={menuOpen}
+                onOpenChange={setMenuOpen}
+                collapsed={collapsed}
+                user={{
+                  name: displayName,
+                  email: user.email,
+                  avatarKey: user.avatarKey,
+                  effectiveRoleLabel,
+                }}
+                busy={busy}
+                onNavigateSettings={() => handleSelect("settings")}
+                onLogout={() => void handleLogout()}
+                triggerRef={profileButtonRef}
+              />
             )}
             {!loginOpen && authError && (
               <p role="alert" className="mt-2 text-xs text-destructive">
@@ -930,12 +954,12 @@ export function Sidebar({
           </div>
           <div className="space-y-2">
             <label htmlFor={`${id}-email`} className="text-sm font-medium">
-              {tr("email", "E-mail", "Email")}
+              {tr("identifier", "Usuário ou e-mail", "Username or email")}
             </label>
             <input
               id={`${id}-email`}
-              name="email"
-              type="email"
+              name="identifier"
+              type="text"
               autoComplete="username"
               required
               value={email}

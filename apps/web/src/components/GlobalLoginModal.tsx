@@ -105,15 +105,15 @@ export function GlobalLoginModal({
           aria-labelledby="modal-title-1"
         >
           <input
-            type="email"
+            type="text"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder={t("modal:emailPlaceholder", "E-mail")}
+            placeholder={t("modal:identifierPlaceholder", "Usuário ou e-mail")}
             className={cn(
-              "w-full px-3 py-2 rounded-lg border border-border bg-background text-background transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary/30",
+              "w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary/30",
               "placeholder:text-muted-foreground",
             )}
-            aria-label={t("modal:emailLabel", "E-mail")}
+            aria-label={t("modal:identifierLabel", "Usuário ou e-mail")}
             autoComplete="username"
             required
           />

@@ -72,6 +72,50 @@ export const DEFAULT_SETTINGS_REGISTRY: SettingsRegistryItem[] = [
     ],
   },
   {
+    key: "user.themeFamily",
+    category: "appearance",
+    scope: "USER",
+    type: "enum",
+    defaultValue: null,
+    requiredPermissions: [],
+    requiredFeature: null,
+    persistenceStrategy: "user-profile",
+    editable: true,
+    requiresRestart: false,
+    sensitive: false,
+    title: "Família visual",
+    description:
+      "Escolha a família de superfícies e contrastes ou herde o padrão do workspace.",
+    searchKeywords: [
+      "familia",
+      "tema",
+      "theme family",
+      "original",
+      "graphite",
+      "slate",
+      "midnight",
+      "stone",
+      "studio",
+    ],
+  },
+  {
+    key: "user.accentColor",
+    category: "appearance",
+    scope: "USER",
+    type: "enum",
+    defaultValue: null,
+    requiredPermissions: [],
+    requiredFeature: null,
+    persistenceStrategy: "user-profile",
+    editable: true,
+    requiresRestart: false,
+    sensitive: false,
+    title: "Cor de destaque",
+    description:
+      "Personaliza a cor de destaque da sua interface pessoal sem alterar o workspace.",
+    searchKeywords: ["cor", "destaque", "accent", "color", "paleta", "tema"],
+  },
+  {
     key: "user.density",
     category: "appearance",
     scope: "USER",
@@ -258,6 +302,37 @@ export const DEFAULT_SETTINGS_REGISTRY: SettingsRegistryItem[] = [
     ],
   },
 
+  {
+    key: "workspace.visualDefaults",
+    category: "branding",
+    scope: "WORKSPACE",
+    type: "string",
+    defaultValue: {
+      defaultThemeFamily: "original",
+      defaultAppearanceMode: "dark",
+      accentColor: "#356c58",
+    },
+    requiredPermissions: ["settings.manage"],
+    requiredFeature: null,
+    persistenceStrategy: "workspace-config",
+    editable: true,
+    requiresRestart: false,
+    sensitive: false,
+    title: "Padrões visuais do workspace",
+    description:
+      "Família de tema padrão, modo padrão e cor institucional aplicados a quem não definiu preferências pessoais.",
+    searchKeywords: [
+      "identidade",
+      "visual",
+      "tema",
+      "familia",
+      "modo",
+      "cor institucional",
+      "branding",
+      "workspace",
+    ],
+  },
+
   // System Administration
   {
     key: "system.modules",
@@ -376,6 +451,29 @@ export const DEFAULT_SETTINGS_REGISTRY: SettingsRegistryItem[] = [
       "diagnostico",
     ],
   },
+  ...[
+    ["profile", "USER", "user-profile", ""],
+    ["account-security", "USER", "user-profile", ""],
+    ["users", "SYSTEM", "system-config", "users.read"],
+    ["roles", "SYSTEM", "system-config", "roles.read"],
+    ["data-recovery", "SYSTEM", "system-config", "settings.manage"],
+  ].map(([category, scope, persistenceStrategy, permission]) => ({
+    key: `settings.${category ?? "general"}`,
+    category: category as SettingsRegistryItem["category"],
+    scope: scope as SettingsRegistryItem["scope"],
+    type: "action" as const,
+    defaultValue: null,
+    requiredPermissions: permission ? [permission] : [],
+    requiredFeature: null,
+    persistenceStrategy:
+      persistenceStrategy as SettingsRegistryItem["persistenceStrategy"],
+    editable: true,
+    requiresRestart: false,
+    sensitive: false,
+    title: category ?? "settings",
+    description: `Manage ${category ?? "settings"} settings`,
+    searchKeywords: [category ?? "settings"],
+  })),
 ];
 
 export class SettingsRegistry {
@@ -397,13 +495,25 @@ export class SettingsRegistry {
   listForCaller(
     options: {
       role?: string;
+      permissions?: readonly string[];
       isFeatureAllowed?: (featureKey: string) => boolean;
     } = {},
   ): SettingsRegistryItem[] {
-    const isAdmin = options.role === "admin";
+    const permissions = new Set(options.permissions ?? []);
+    if (!options.permissions && options.role === "admin") {
+      for (const item of this.listAll()) {
+        for (const permission of item.requiredPermissions)
+          permissions.add(permission);
+      }
+    }
     return this.listAll().filter((item) => {
       if (item.sensitive) return false;
-      if (item.requiredPermissions.includes("admin") && !isAdmin) return false;
+      if (
+        item.requiredPermissions.some(
+          (permission) => !permissions.has(permission),
+        )
+      )
+        return false;
       if (
         item.requiredFeature &&
         options.isFeatureAllowed &&

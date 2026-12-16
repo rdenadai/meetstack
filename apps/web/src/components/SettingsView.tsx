@@ -2,118 +2,197 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
-  ArrowLeft,
   Building2,
-  ChevronRight,
-  Eye,
-  Globe,
+  DatabaseBackup,
   History,
   Info,
   Layers,
   LayoutGrid,
+  Lock,
   Palette,
-  Search,
-  Settings,
   Shield,
-  Sliders,
-  X,
+  Users,
 } from "lucide-react";
-import { Button, Input, cn } from "@meetstack/ui";
+import { Button, cn } from "@meetstack/ui";
 import type {
   InfrastructureReport,
   SettingsCategoryId,
   SettingsRegistryItem,
 } from "@meetstack/contracts";
 import { useCapabilities } from "../context/CapabilitiesContext.js";
-import { useUserPreferences } from "../context/UserPreferencesContext.js";
+import { AdministrationLayout } from "../layouts/AdministrationLayout.js";
+import { AdminSidebar, type AdminNavGroup } from "./admin/AdminSidebar.js";
+import { AdminSearchDialog } from "./admin/AdminSearchDialog.js";
 import { ModuleManagerView } from "./ModuleManagerView.js";
-import { SettingsSaveIndicator } from "./settings/SettingsPrimitives.js";
-import {
-  AccessibilityPanel,
-  AppearancePanel,
-  GeneralPreferencesPanel,
-  LanguageRegionPanel,
-  SettingsOverviewPanel,
-} from "./settings/SettingsPersonalPanels.js";
+import { SettingsOverviewPanel } from "./settings/SettingsPersonalPanels.js";
 import {
   AboutSystemPanel,
   AuditLogPanel,
   InfrastructureCenterPanel,
   SecurityAdminPanel,
+  WorkspaceBrandingPanel,
   WorkspaceSettingsPanel,
 } from "./settings/SettingsAdminPanels.js";
+import { UsersAdminPanel } from "./settings/UsersAdminPanel.js";
+import { RolesAdminPanel } from "./settings/RolesAdminPanel.js";
+import { DataRecoveryPanel } from "./settings/DataRecoveryPanel.js";
+import { hasAnyAdminCapability } from "../lib/admin-navigation.js";
 
 const VALID_CATEGORIES: SettingsCategoryId[] = [
   "overview",
-  "general",
-  "appearance",
-  "language",
-  "accessibility",
   "workspace",
+  "branding",
+  "users",
+  "roles",
+  "security",
   "modules",
   "infrastructure",
-  "security",
+  "data-recovery",
   "audit",
   "about",
 ];
 
-function parseCategoryFromUrl(): SettingsCategoryId {
-  if (typeof window === "undefined") return "overview";
-  const match = window.location.pathname.match(/\/settings\/([a-z-]+)/i);
+const FORM_LAYOUT_CATEGORIES: ReadonlySet<SettingsCategoryId> = new Set([
+  "workspace",
+  "branding",
+  "security",
+]);
+
+const DATA_LAYOUT_CATEGORIES: ReadonlySet<SettingsCategoryId> = new Set([
+  "users",
+  "roles",
+  "modules",
+  "audit",
+]);
+
+interface SettingsRouteState {
+  category: SettingsCategoryId;
+  userId: string | null;
+  roleSubMode: "list" | "create" | "view" | "edit";
+  roleId: string | null;
+}
+
+function parseSettingsRouteFromUrl(): SettingsRouteState {
+  if (typeof window === "undefined") {
+    return {
+      category: "overview",
+      userId: null,
+      roleSubMode: "list",
+      roleId: null,
+    };
+  }
+  const path = window.location.pathname.replace(/\/+$/, "");
+  const usersDetail = path.match(/^\/(?:settings|admin)\/users\/([^/]+)$/i);
+  if (usersDetail?.[1]) {
+    return {
+      category: "users",
+      userId: decodeURIComponent(usersDetail[1]),
+      roleSubMode: "list",
+      roleId: null,
+    };
+  }
+  if (/^\/(?:settings|admin)\/roles\/new$/i.test(path)) {
+    return {
+      category: "roles",
+      userId: null,
+      roleSubMode: "create",
+      roleId: null,
+    };
+  }
+  const roleEdit = path.match(/^\/(?:settings|admin)\/roles\/([^/]+)\/edit$/i);
+  if (roleEdit?.[1]) {
+    return {
+      category: "roles",
+      userId: null,
+      roleSubMode: "edit",
+      roleId: decodeURIComponent(roleEdit[1]),
+    };
+  }
+  const roleView = path.match(/^\/(?:settings|admin)\/roles\/([^/]+)$/i);
+  if (roleView?.[1]) {
+    return {
+      category: "roles",
+      userId: null,
+      roleSubMode: "view",
+      roleId: decodeURIComponent(roleView[1]),
+    };
+  }
+  const match = path.match(/^\/(?:settings|admin)\/([a-z-]+)$/i);
   const candidate = match?.[1]?.toLowerCase() as SettingsCategoryId | undefined;
   if (candidate && VALID_CATEGORIES.includes(candidate)) {
-    return candidate;
+    return {
+      category: candidate,
+      userId: null,
+      roleSubMode: "list",
+      roleId: null,
+    };
   }
-  return "overview";
+  return {
+    category: "overview",
+    userId: null,
+    roleSubMode: "list",
+    roleId: null,
+  };
 }
 
-interface NavGroup {
-  id: string;
-  label: string;
-  items: {
-    id: SettingsCategoryId;
-    label: string;
-    icon: typeof Settings;
-    testId?: string;
-    visible: boolean;
-  }[];
-}
-
-export function SettingsView() {
+export function SettingsView({
+  onReturnToWorkspace,
+}: {
+  onReturnToWorkspace?: () => void;
+} = {}) {
   const { t } = useTranslation(["settings", "common"]);
-  const { isAllowed } = useCapabilities();
-  const { saveStatus } = useUserPreferences();
+  const {
+    isAllowed,
+    hasPermission,
+    authUser,
+    permissionsStatus,
+    permissionsError,
+    refreshAuth,
+  } = useCapabilities();
 
-  const [activeCategory, setActiveCategory] =
-    useState<SettingsCategoryId>(parseCategoryFromUrl);
-  const [mobileShowContent, setMobileShowContent] = useState<boolean>(
-    () => parseCategoryFromUrl() !== "overview",
+  const [routeState, setRouteState] = useState<SettingsRouteState>(
+    parseSettingsRouteFromUrl,
   );
-  const [searchQuery, setSearchQuery] = useState("");
+  const activeCategory = routeState.category;
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [registryItems, setRegistryItems] = useState<SettingsRegistryItem[]>(
     [],
   );
-  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const [infraSummary, setInfraSummary] = useState<InfrastructureReport | null>(
     null,
   );
 
-  const canManageModules = isAllowed("feature_flags", true);
-
-  // Per-item RBAC visibility for navigation groups
-  // These feature keys map to the PERMISSION_KEYS defined in packages/contracts/src/iam.ts
-  const canManageRoles = isAllowed("roles.manage", false);
-  const canManageSettings = isAllowed("settings.manage", false);
-  const canViewAudit = isAllowed("audit.read", false);
+  const isAdmin = authUser?.role === "admin";
+  const canManageModules =
+    hasPermission("modules.manage") || isAllowed("feature_flags", false);
+  const canReadUsers = hasPermission("users.read");
+  const canReadRoles = hasPermission("roles.read");
+  const canManageSettings = hasPermission("settings.manage") || isAdmin;
+  const canViewAudit = hasPermission("audit.read");
+  const hasAdminAccess = hasAnyAdminCapability(
+    hasPermission,
+    authUser,
+    isAllowed,
+  );
 
   useEffect(() => {
     const onPopState = () => {
-      const cat = parseCategoryFromUrl();
-      setActiveCategory(cat);
-      setMobileShowContent(cat !== "overview");
+      setRouteState(parseSettingsRouteFromUrl());
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
 
   useEffect(() => {
@@ -132,10 +211,13 @@ export function SettingsView() {
   }, []);
 
   useEffect(() => {
-    if (activeCategory !== "infrastructure" && activeCategory !== "overview") {
+    if (
+      !canManageSettings ||
+      (activeCategory !== "infrastructure" && activeCategory !== "overview")
+    ) {
       return;
     }
-    fetch("/api/settings/infrastructure")
+    fetch("/api/settings/infrastructure", { credentials: "include" })
       .then((res) =>
         res.ok ? (res.json() as Promise<InfrastructureReport>) : null,
       )
@@ -143,73 +225,44 @@ export function SettingsView() {
         if (data) setInfraSummary(data);
       })
       .catch(() => {});
-  }, [activeCategory]);
+  }, [activeCategory, canManageSettings]);
 
-  const selectCategory = (
-    cat: SettingsCategoryId,
-    highlightSettingKey: string | null = null,
-  ) => {
-    setActiveCategory(cat);
-    setMobileShowContent(true);
-    setSearchQuery("");
-    setHighlightedKey(highlightSettingKey);
-
-    if (typeof window !== "undefined") {
-      const targetPath = cat === "overview" ? "/settings" : `/settings/${cat}`;
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ category: cat }, "", targetPath);
-      }
+  const navigateSettingsPath = (targetPath: string) => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname !== targetPath
+    ) {
+      window.history.pushState({}, "", targetPath);
     }
-
-    if (highlightSettingKey) {
-      window.setTimeout(() => {
-        const el = document.getElementById(`setting-${highlightSettingKey}`);
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 80);
-      window.setTimeout(() => setHighlightedKey(null), 2600);
-    }
+    setRouteState(parseSettingsRouteFromUrl());
   };
 
-  const navGroups: NavGroup[] = useMemo(
+  const selectCategory = (cat: SettingsCategoryId) => {
+    const targetPath = cat === "overview" ? "/settings" : `/settings/${cat}`;
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname !== targetPath
+    ) {
+      window.history.pushState({ category: cat }, "", targetPath);
+    }
+    setRouteState({
+      category: cat,
+      userId: null,
+      roleSubMode: "list",
+      roleId: null,
+    });
+  };
+
+  const navGroups: AdminNavGroup[] = useMemo(
     () => [
       {
         id: "overview",
-        label: t("settings:groups.home", "Início"),
+        label: t("settings:groups.home", "Geral"),
         items: [
           {
             id: "overview",
             label: t("settings:nav.overview", "Visão geral"),
             icon: LayoutGrid,
-            visible: true,
-          },
-        ],
-      },
-      {
-        id: "personal",
-        label: t("settings:groups.personal", "Preferências pessoais"),
-        items: [
-          {
-            id: "general",
-            label: t("settings:nav.general", "Geral"),
-            icon: Sliders,
-            visible: true,
-          },
-          {
-            id: "appearance",
-            label: t("settings:nav.appearance", "Aparência"),
-            icon: Palette,
-            visible: true,
-          },
-          {
-            id: "language",
-            label: t("settings:nav.language", "Idioma e região"),
-            icon: Globe,
-            visible: true,
-          },
-          {
-            id: "accessibility",
-            label: t("settings:nav.accessibility", "Acessibilidade"),
-            icon: Eye,
             visible: true,
           },
         ],
@@ -222,7 +275,37 @@ export function SettingsView() {
             id: "workspace",
             label: t("settings:nav.workspace", "Informações gerais"),
             icon: Building2,
-            visible: true,
+            visible: canManageSettings,
+          },
+          {
+            id: "branding",
+            label: t("settings:nav.branding", "Identidade visual"),
+            icon: Palette,
+            visible: canManageSettings,
+          },
+        ],
+      },
+      {
+        id: "identity",
+        label: t("settings:groups.identity", "Identidade e acesso"),
+        items: [
+          {
+            id: "users",
+            label: t("settings:nav.users", "Usuários"),
+            icon: Users,
+            visible: canReadUsers,
+          },
+          {
+            id: "roles",
+            label: t("settings:nav.roles", "Perfis e permissões"),
+            icon: Shield,
+            visible: canReadRoles,
+          },
+          {
+            id: "security",
+            label: t("settings:nav.security", "Segurança e sessões"),
+            icon: Lock,
+            visible: canManageSettings,
           },
         ],
       },
@@ -235,25 +318,25 @@ export function SettingsView() {
             label: t("settings:nav.modules", "Módulos e funcionalidades"),
             icon: Layers,
             testId: "settings-tab-modules",
-            visible: canManageModules || canManageRoles,
+            visible: canManageModules,
           },
           {
             id: "infrastructure",
-            label: t("settings:nav.infrastructure", "Informações do sistema"),
+            label: t("settings:nav.infrastructure", "Infraestrutura"),
             icon: Activity,
             visible: canManageSettings,
           },
           {
-            id: "security",
-            label: t("settings:nav.security", "Segurança"),
-            icon: Shield,
-            visible: canManageRoles,
+            id: "data-recovery",
+            label: t("settings:nav.dataRecovery", "Dados e recuperação"),
+            icon: DatabaseBackup,
+            visible: canManageSettings,
           },
           {
             id: "audit",
             label: t("settings:nav.audit", "Auditoria"),
             icon: History,
-            visible: canManageRoles || canViewAudit,
+            visible: canViewAudit,
           },
         ],
       },
@@ -265,241 +348,225 @@ export function SettingsView() {
             id: "about",
             label: t("settings:nav.about", "Sobre o MeetStack"),
             icon: Info,
-            visible: true,
+            visible: hasAdminAccess,
           },
         ],
       },
     ],
-    [t, canManageModules],
+    [
+      t,
+      canManageSettings,
+      canReadUsers,
+      canReadRoles,
+      canManageModules,
+      canViewAudit,
+      hasAdminAccess,
+    ],
   );
 
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return registryItems
-      .filter((item) => {
-        const inTitle = item.title.toLowerCase().includes(q);
-        const inDesc = item.description.toLowerCase().includes(q);
-        const inKeywords = item.searchKeywords.some((kw) =>
-          kw.toLowerCase().includes(q),
-        );
-        return inTitle || inDesc || inKeywords;
-      })
-      .slice(0, 8);
-  }, [registryItems, searchQuery]);
+  const allowedCategories = useMemo(() => {
+    const set = new Set<SettingsCategoryId>();
+    for (const g of navGroups) {
+      for (const item of g.items) {
+        if (item.visible) set.add(item.id);
+      }
+    }
+    return set;
+  }, [navGroups]);
 
   const activeItemLabel = useMemo(() => {
     for (const g of navGroups) {
       const found = g.items.find((i) => i.id === activeCategory);
       if (found) return found.label;
     }
-    return t("settings:title", "Configurações");
+    return t("settings:adminCenter.badge", "Admin Center");
   }, [navGroups, activeCategory, t]);
 
-  const isWideCategory =
-    activeCategory === "modules" ||
-    activeCategory === "infrastructure" ||
-    activeCategory === "audit";
+  const breadcrumbs = useMemo(() => {
+    const root = {
+      label: t("settings:adminCenter.badge", "Admin Center"),
+      onClick:
+        activeCategory !== "overview"
+          ? () => selectCategory("overview")
+          : undefined,
+    };
+    if (activeCategory === "overview") return [root];
+    return [root, { label: activeItemLabel }];
+  }, [activeCategory, activeItemLabel, t]);
+
+  const handleReturn = () => {
+    if (onReturnToWorkspace) {
+      onReturnToWorkspace();
+      return;
+    }
+    window.history.pushState({}, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
+  const handleOpenDocs = () => {
+    window.history.pushState({}, "", "/docs");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
+  const sidebarNode = (isMobileDrawer = false) => (
+    <AdminSidebar
+      groups={navGroups}
+      activeCategory={activeCategory}
+      collapsed={sidebarCollapsed}
+      isMobileDrawer={isMobileDrawer}
+      onSelectCategory={selectCategory}
+      onOpenDocs={handleOpenDocs}
+      onReturnToWorkspace={handleReturn}
+      onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+      onCloseMobile={() => setMobileSidebarOpen(false)}
+    />
+  );
+
+  const containerClass = FORM_LAYOUT_CATEGORIES.has(activeCategory)
+    ? "max-w-[960px] mx-auto w-full"
+    : DATA_LAYOUT_CATEGORIES.has(activeCategory)
+      ? "max-w-none w-full"
+      : "max-w-7xl mx-auto w-full";
 
   return (
-    <div
-      className="flex flex-col gap-6 w-full overflow-x-hidden animate-in fade-in-0 duration-200"
-      data-testid="settings-workspace"
+    <AdministrationLayout
+      sidebarContent={sidebarNode(false)}
+      mobileSidebarContent={sidebarNode(true)}
+      sidebarCollapsed={sidebarCollapsed}
+      onToggleSidebarCollapse={() => setSidebarCollapsed((c) => !c)}
+      mobileSidebarOpen={mobileSidebarOpen}
+      onMobileSidebarOpenChange={setMobileSidebarOpen}
+      breadcrumbs={breadcrumbs}
+      onOpenSearch={() => setSearchOpen(true)}
     >
-      {/* Top Header + Search */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border">
-        <div className="flex items-center gap-3">
-          {mobileShowContent && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setMobileShowContent(false)}
-              className="lg:hidden h-8 px-2"
-              aria-label={t("common:back", "Voltar")}
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Button>
-          )}
-          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-            <Settings className="w-4 h-4" />
-          </div>
-          <div>
-            {activeCategory !== "overview" && (
-              <div className="text-xs text-muted-foreground">
-                {t("settings:title", "Configurações")}
-              </div>
-            )}
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-              {activeCategory === "overview"
-                ? t("settings:title", "Configurações")
-                : activeItemLabel}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <SettingsSaveIndicator status={saveStatus} />
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t(
-                "settings:searchPlaceholder",
-                "Buscar configurações...",
-              )}
-              className="pl-8 pr-7 h-8 text-xs"
-              data-testid="settings-search-input"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label="Limpar busca"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-
-            {/* Contextual Search Results Popover */}
-            {searchQuery.trim().length > 0 && (
-              <div
-                data-testid="settings-search-results"
-                className="absolute right-0 mt-1.5 w-full sm:w-80 rounded-xl border border-border bg-card shadow-xl z-40 p-1.5 space-y-0.5 max-h-80 overflow-y-auto"
-              >
-                {searchResults.length === 0 ? (
-                  <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                    {t(
-                      "settings:searchEmpty",
-                      "Nenhuma configuração encontrada.",
-                    )}
-                  </div>
-                ) : (
-                  searchResults.map((res) => (
-                    <button
-                      key={res.key}
-                      type="button"
-                      data-testid={`search-result-${res.key}`}
-                      onClick={() => selectCategory(res.category, res.key)}
-                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-accent transition-colors space-y-0.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">
-                          {res.title}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground capitalize">
-                          {res.category}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground line-clamp-1">
-                        {res.description}
-                      </p>
-                    </button>
-                  ))
+      <div
+        className={cn(
+          containerClass,
+          "space-y-6 animate-in fade-in-0 duration-150",
+        )}
+        data-testid="settings-workspace"
+      >
+        {permissionsStatus === "unavailable" && (
+          <div
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            data-testid="settings-permissions-unavailable-banner"
+          >
+            <div>
+              <span className="font-semibold text-foreground">
+                {t(
+                  "settings:permissionsUnavailableTitle",
+                  "Não foi possível verificar suas permissões administrativas.",
                 )}
-              </div>
-            )}
+              </span>{" "}
+              <span className="text-muted-foreground">
+                {permissionsError ?? "Serviço temporariamente indisponível."}
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void refreshAuth()}
+              className="h-7 text-xs self-start sm:self-center"
+              data-testid="settings-permissions-retry-btn"
+            >
+              {t("common:retry", "Tentar novamente")}
+            </Button>
           </div>
-        </div>
+        )}
+
+        {permissionsStatus === "loading" ? (
+          <div
+            className="rounded-xl border border-border bg-card p-6 text-xs text-muted-foreground"
+            data-testid="settings-admin-loading"
+          >
+            {t("settings:loadingPermissions", "Verificando permissões...")}
+          </div>
+        ) : permissionsStatus === "unauthorized" || !authUser ? (
+          <div
+            className="rounded-xl border border-border bg-card p-8 text-center space-y-3"
+            data-testid="settings-admin-unauthorized"
+          >
+            <p className="text-sm font-semibold text-foreground">
+              {t("settings:adminAuthTitle", "Autenticação necessária")}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "settings:adminAuthDesc",
+                "Entre com uma conta autorizada para acessar o Admin Center.",
+              )}
+            </p>
+            <Button size="sm" variant="outline" onClick={handleReturn}>
+              {t("settings:adminCenter.backToWorkspace", "Voltar ao workspace")}
+            </Button>
+          </div>
+        ) : !hasAdminAccess ? (
+          <div
+            className="rounded-xl border border-border bg-card p-8 text-center space-y-3"
+            data-testid="settings-admin-forbidden"
+          >
+            <p className="text-sm font-semibold text-foreground">
+              {t(
+                "settings:adminForbiddenTitle",
+                "Acesso administrativo restrito",
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "settings:adminForbiddenDesc",
+                "Sua conta não possui permissões administrativas. Utilize o menu do usuário para gerenciar suas preferências pessoais.",
+              )}
+            </p>
+            <Button size="sm" variant="outline" onClick={handleReturn}>
+              {t("settings:adminCenter.backToWorkspace", "Voltar ao workspace")}
+            </Button>
+          </div>
+        ) : (
+          <>
+            {activeCategory === "overview" && (
+              <SettingsOverviewPanel
+                onSelectCategory={selectCategory}
+                infraSummary={infraSummary}
+                canManageModules={canManageModules}
+              />
+            )}
+            {activeCategory === "workspace" && <WorkspaceSettingsPanel />}
+            {activeCategory === "branding" && <WorkspaceBrandingPanel />}
+            {activeCategory === "users" && (
+              <UsersAdminPanel
+                selectedUserId={routeState.userId}
+                onNavigatePath={navigateSettingsPath}
+              />
+            )}
+            {activeCategory === "roles" && (
+              <RolesAdminPanel
+                subMode={routeState.roleSubMode}
+                selectedRoleId={routeState.roleId}
+                onNavigatePath={navigateSettingsPath}
+              />
+            )}
+            {activeCategory === "security" && <SecurityAdminPanel />}
+            {activeCategory === "modules" && (
+              <ModuleManagerView onNavigatePath={navigateSettingsPath} />
+            )}
+            {activeCategory === "infrastructure" && (
+              <InfrastructureCenterPanel />
+            )}
+            {activeCategory === "data-recovery" && <DataRecoveryPanel />}
+            {activeCategory === "audit" && <AuditLogPanel />}
+            {activeCategory === "about" && <AboutSystemPanel />}
+          </>
+        )}
       </div>
 
-      {/* 2-Region Settings Workspace (Contextual Nav + Content) */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Contextual Settings Navigation (240px on Desktop, List on Mobile/Tablet when mobileShowContent=false) */}
-        <aside
-          aria-label={t("settings:title", "Configurações")}
-          className={cn(
-            "w-full lg:w-60 shrink-0 space-y-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto",
-            mobileShowContent ? "hidden lg:block" : "block",
-          )}
-          data-testid="settings-contextual-nav"
-          data-density-surface
-        >
-          {navGroups.map((group) => {
-            const visibleItems = group.items.filter((i) => i.visible);
-            if (visibleItems.length === 0) return null;
-            return (
-              <div key={group.id} className="space-y-1">
-                <div className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-                  {group.label}
-                </div>
-                <div className="space-y-0.5">
-                  {visibleItems.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeCategory === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-testid={item.testId ?? `settings-nav-${item.id}`}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => selectCategory(item.id)}
-                        className={cn(
-                          "w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left",
-                          active
-                            ? "bg-primary/10 text-primary font-semibold"
-                            : "text-muted-foreground hover:text-foreground hover:bg-accent/50",
-                        )}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <Icon
-                            className={cn(
-                              "w-3.5 h-3.5 shrink-0",
-                              active ? "text-primary" : "text-muted-foreground",
-                            )}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5 lg:hidden text-muted-foreground/60" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </aside>
-
-        {/* Active Category Content */}
-        <main
-          className={cn(
-            "flex-1 min-w-0 w-full",
-            !mobileShowContent ? "hidden lg:block" : "block",
-            isWideCategory ? "max-w-none" : "max-w-3xl",
-          )}
-        >
-          {activeCategory === "overview" && (
-            <SettingsOverviewPanel
-              onSelectCategory={(cat) => selectCategory(cat)}
-              infraSummary={infraSummary}
-              canManageModules={canManageModules}
-            />
-          )}
-          {activeCategory === "general" && (
-            <GeneralPreferencesPanel highlightedKey={highlightedKey} />
-          )}
-          {activeCategory === "appearance" && (
-            <AppearancePanel
-              highlightedKey={highlightedKey}
-              onOpenAccessibility={() => selectCategory("accessibility")}
-            />
-          )}
-          {activeCategory === "language" && (
-            <LanguageRegionPanel highlightedKey={highlightedKey} />
-          )}
-          {activeCategory === "accessibility" && (
-            <AccessibilityPanel highlightedKey={highlightedKey} />
-          )}
-          {activeCategory === "workspace" && <WorkspaceSettingsPanel />}
-          {activeCategory === "modules" && <ModuleManagerView />}
-          {activeCategory === "infrastructure" && <InfrastructureCenterPanel />}
-          {activeCategory === "security" && <SecurityAdminPanel />}
-          {activeCategory === "audit" && <AuditLogPanel />}
-          {activeCategory === "about" && <AboutSystemPanel />}
-        </main>
-      </div>
-    </div>
+      <AdminSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        items={registryItems}
+        allowedCategories={allowedCategories}
+        onSelect={(cat) => selectCategory(cat)}
+      />
+    </AdministrationLayout>
   );
 }
 

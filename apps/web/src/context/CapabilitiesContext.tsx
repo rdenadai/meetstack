@@ -6,13 +6,30 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import type { FeatureDecision, UserCapabilities } from "@meetstack/contracts";
+import type {
+  EffectivePermissions,
+  FeatureDecision,
+  PermissionKey,
+  PublicUser,
+  UserCapabilities,
+} from "@meetstack/contracts";
+import { setStudioCsrf } from "@meetstack/ui";
 
 interface CapabilitiesContextValue {
   capabilities: UserCapabilities | null;
+  authUser: PublicUser | null;
+  authRoles: EffectivePermissions["roles"];
+  authPermissions: PermissionKey[];
+  authLoading: boolean;
+  permissionsStatus:
+    "loading" | "ready" | "unauthorized" | "forbidden" | "unavailable";
+  permissionsError: string | null;
   loading: boolean;
   error: string | null;
   refreshCapabilities: () => Promise<void>;
+  refreshAuth: () => Promise<void>;
+  hasPermission: (permission: PermissionKey) => boolean;
+  hasAnyPermission: (permissions: readonly PermissionKey[]) => boolean;
   getDecision: (featureKey: string) => FeatureDecision | undefined;
   isAllowed: (featureKey: string, fallback?: boolean) => boolean;
   isVisibleInNav: (featureKey: string, fallback?: boolean) => boolean;
@@ -30,8 +47,70 @@ export function CapabilitiesProvider({
   const [capabilities, setCapabilities] = useState<UserCapabilities | null>(
     null,
   );
+  const [authUser, setAuthUser] = useState<PublicUser | null>(null);
+  const [authRoles, setAuthRoles] = useState<EffectivePermissions["roles"]>([]);
+  const [authPermissions, setAuthPermissions] = useState<PermissionKey[]>([]);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [permissionsStatus, setPermissionsStatus] = useState<
+    "loading" | "ready" | "unauthorized" | "forbidden" | "unavailable"
+  >("loading");
+  const [permissionsError, setPermissionsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshAuth = useCallback(async () => {
+    setAuthLoading(true);
+    setPermissionsStatus("loading");
+    setPermissionsError(null);
+    try {
+      const [meRes, permsRes] = await Promise.all([
+        fetch("/api/auth/me", { credentials: "include" }),
+        fetch("/api/auth/me/permissions", { credentials: "include" }),
+      ]);
+      if (meRes.ok) {
+        const meData = (await meRes.json()) as {
+          user: PublicUser;
+          csrfToken?: string;
+        };
+        if (typeof meData.csrfToken === "string") {
+          setStudioCsrf(meData.csrfToken);
+        }
+        setAuthUser(meData.user ?? null);
+      } else {
+        setAuthUser(null);
+      }
+      if (permsRes.ok) {
+        const permsData = (await permsRes.json()) as EffectivePermissions;
+        setAuthRoles(permsData.roles ?? []);
+        setAuthPermissions(permsData.permissions ?? []);
+        setPermissionsStatus("ready");
+        setPermissionsError(null);
+      } else {
+        setAuthRoles([]);
+        setAuthPermissions([]);
+        if (permsRes.status === 401) {
+          setPermissionsStatus("unauthorized");
+          setPermissionsError("UNAUTHORIZED");
+        } else if (permsRes.status === 403) {
+          setPermissionsStatus("forbidden");
+          setPermissionsError("FORBIDDEN");
+        } else {
+          setPermissionsStatus("unavailable");
+          setPermissionsError(`HTTP ${permsRes.status}`);
+        }
+      }
+    } catch (err) {
+      setAuthUser(null);
+      setAuthRoles([]);
+      setAuthPermissions([]);
+      setPermissionsStatus("unavailable");
+      setPermissionsError(
+        err instanceof Error ? err.message : "Failed to load permissions",
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
 
   const refreshCapabilities = useCallback(async () => {
     try {
@@ -58,7 +137,35 @@ export function CapabilitiesProvider({
 
   useEffect(() => {
     void refreshCapabilities();
-  }, [refreshCapabilities]);
+    void refreshAuth();
+  }, [refreshCapabilities, refreshAuth]);
+
+  useEffect(() => {
+    const onAuthChanged = () => {
+      void refreshAuth();
+      void refreshCapabilities();
+    };
+    window.addEventListener("meetstack:auth-changed", onAuthChanged);
+    window.addEventListener("meetstack:auth-session-changed", onAuthChanged);
+    return () => {
+      window.removeEventListener("meetstack:auth-changed", onAuthChanged);
+      window.removeEventListener(
+        "meetstack:auth-session-changed",
+        onAuthChanged,
+      );
+    };
+  }, [refreshAuth, refreshCapabilities]);
+
+  const hasPermission = useCallback(
+    (permission: PermissionKey) => authPermissions.includes(permission),
+    [authPermissions],
+  );
+
+  const hasAnyPermission = useCallback(
+    (permissions: readonly PermissionKey[]) =>
+      permissions.some((p) => authPermissions.includes(p)),
+    [authPermissions],
+  );
 
   const getDecision = useCallback(
     (featureKey: string) => capabilities?.features[featureKey],
@@ -86,18 +193,36 @@ export function CapabilitiesProvider({
   const value = useMemo(
     () => ({
       capabilities,
+      authUser,
+      authRoles,
+      authPermissions,
+      authLoading,
+      permissionsStatus,
+      permissionsError,
       loading,
       error,
       refreshCapabilities,
+      refreshAuth,
+      hasPermission,
+      hasAnyPermission,
       getDecision,
       isAllowed,
       isVisibleInNav,
     }),
     [
       capabilities,
+      authUser,
+      authRoles,
+      authPermissions,
+      authLoading,
+      permissionsStatus,
+      permissionsError,
       loading,
       error,
       refreshCapabilities,
+      refreshAuth,
+      hasPermission,
+      hasAnyPermission,
       getDecision,
       isAllowed,
       isVisibleInNav,

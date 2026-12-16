@@ -107,13 +107,15 @@ describe("Settings Experience 2.0 API", () => {
     expect(patchRes.json().theme).toBe("system");
     expect(patchRes.json().density).toBe("compact");
 
-    // Different user still has defaults even if attempting x-user-id spoof
+    // Different user still has defaults (inheritance sentinels) even if attempting x-user-id spoof
     const otherRes = await app.inject({
       method: "GET",
       url: "/api/settings/preferences",
       headers: { ...user2.headers, "x-user-id": user1.userId },
     });
-    expect(otherRes.json().theme).toBe("dark");
+    expect(otherRes.json().theme).toBeNull();
+    expect(otherRes.json().themeFamily).toBeNull();
+    expect(otherRes.json().accentColor).toBeNull();
 
     const resetRes = await app.inject({
       method: "POST",
@@ -121,8 +123,62 @@ describe("Settings Experience 2.0 API", () => {
       headers: user1.headers,
     });
     expect(resetRes.statusCode).toBe(200);
-    expect(resetRes.json().theme).toBe("dark");
+    expect(resetRes.json().theme).toBeNull();
+    expect(resetRes.json().themeFamily).toBeNull();
     expect(resetRes.json().density).toBe("comfortable");
+  });
+
+  it("allows admins to read and update another user's preferences and blocks non-admins", async () => {
+    const target = await createAndLoginRoleUser(app, admin, {
+      name: "Admin Pref Target",
+      email: "admin-pref-target@meetstack.test",
+      password: "TargetPass#2026!",
+      role: "viewer",
+    });
+
+    const deniedRead = await app.inject({
+      method: "GET",
+      url: `/api/admin/users/${target.userId}/preferences`,
+      headers: target.headers,
+    });
+    expect(deniedRead.statusCode).toBe(403);
+
+    const deniedPatch = await app.inject({
+      method: "PATCH",
+      url: `/api/admin/users/${target.userId}/preferences`,
+      headers: target.headers,
+      payload: { theme: "light" },
+    });
+    expect(deniedPatch.statusCode).toBe(403);
+
+    const readRes = await app.inject({
+      method: "GET",
+      url: `/api/admin/users/${target.userId}/preferences`,
+      headers: admin.headers,
+    });
+    expect(readRes.statusCode).toBe(200);
+    expect(readRes.json().theme).toBeNull();
+    expect(readRes.json().themeFamily).toBeNull();
+
+    const patchRes = await app.inject({
+      method: "PATCH",
+      url: `/api/admin/users/${target.userId}/preferences`,
+      headers: admin.headers,
+      payload: { theme: "light", density: "compact", language: "en" },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    expect(patchRes.json().theme).toBe("light");
+    expect(patchRes.json().density).toBe("compact");
+    expect(patchRes.json().language).toBe("en");
+
+    const targetPrefs = await app.inject({
+      method: "GET",
+      url: "/api/settings/preferences",
+      headers: target.headers,
+    });
+    expect(targetPrefs.statusCode).toBe(200);
+    expect(targetPrefs.json().theme).toBe("light");
+    expect(targetPrefs.json().language).toBe("en");
   });
 
   it("enforces admin RBAC on workspace updates and audit endpoint", async () => {

@@ -1,6 +1,6 @@
 {
   "title": "Settings",
-  "subtitle": "Manage personal preferences, workspace, modules, and infrastructure.",
+  "subtitle": "Manage workspace, users, modules, and infrastructure.",
   "active": "Active",
   "searchPlaceholder": "Search settings...",
   "searchEmpty": "No matching settings found.",
@@ -35,6 +35,23 @@
     "security": "Security",
     "audit": "Audit log",
     "about": "About MeetStack"
+  },
+  "adminCenter": {
+    "title": "Admin Center 4.0",
+    "subtitle": "Advanced administration panel",
+    "statusLabels": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "roles": {
+      "admin": "Admin",
+      "organizer": "Organizer",
+      "host": "Host",
+      "moderator": "Moderator",
+      "presenter": "Presenter",
+      "participant": "Participant",
+      "viewer": "Viewer"
+    }
   },
   "overview": {
     "infraNote": "Local-First operation • Click for service details",
@@ -138,11 +155,26 @@
     "description": "Description",
     "defaultLanguage": "Default language",
     "accentColor": "Accent color",
+    "identityTitle": "Visual identity",
+    "identityDesc": "Set the institutional color and make preference precedence clear.",
+    "brandingTabs": {
+      "palette": "Visual defaults",
+      "precedence": "Color precedence"
+    },
+    "colorPrecedenceTitle": "Color precedence",
+    "systemDefault": "System default",
+    "institutionalColor": "Workspace institutional color",
+    "personalAccent": "Personal accent",
+    "inheritsWorkspace": "inherits from workspace",
+    "colorPrecedenceDesc": "Personal accent takes precedence for your account; without one, the workspace uses its institutional color and then the system default.",
     "pendingChanges": "Pending changes",
     "discard": "Discard",
     "save": "Save changes",
     "saved": "Workspace settings saved.",
-    "saveError": "Failed to save changes."
+    "saveError": "Failed to save changes.",
+    "previewScope": "Shared default preview",
+    "defaultScopeNotice": "Applies to users without personal preferences. Explicit personal preferences remain intact.",
+    "personalOverrides": "Personal overrides"
   },
   "infra": {
     "refresh": "Refresh",
@@ -179,7 +211,39 @@
     "criticalDesc": "Modules settings, feature_flags, and auth are protected against accidental disablement.",
     "workspaceIsolation": "Workspace Isolation",
     "workspaceIsolationDesc": "Workspace overrides cannot bypass global blocks or Kill Switches.",
-    "enforced": "Enforced"
+    "enforced": "Enforced",
+    "tabs": {
+      "governance": "Governance & protection",
+      "access": "Access control"
+    }
+  },
+  "accountSecurity": {
+    "guidelinesTitle": "Security requirements and guidelines",
+    "guidelinesDesc": "Policy enforced by the server plus recommended practices for your account.",
+    "requirementLength": "Password length",
+    "requirementLengthDesc": "Passwords must be at least 12 and at most 128 characters. This is the only mandatory requirement validated by the server.",
+    "requirementComplexity": "Complexity",
+    "requirementComplexityDesc": "Uppercase letters, numbers and symbols are not required. Prefer a long, unique passphrase that you do not reuse on other services.",
+    "notRequired": "Not required",
+    "requirementRotation": "Password change",
+    "requirementRotationDesc": "Changing the password requires the current one. The system does not expire passwords automatically.",
+    "requirementSessions": "Sessions and access",
+    "requirementSessionsDesc": "Revoke sessions you do not recognize. Administrative operations go through privilege validation (RBAC) and are recorded in the audit log."
+  },
+  "users": {
+    "preferencesTitle": "Preferences",
+    "preferencesLoading": "Loading preferences...",
+    "preferencesLoadError": "Could not load the user's preferences."
+  },
+  "pagination": {
+    "pageOf": "Page {{page}} of {{total}}",
+    "range": "({{start}}–{{end}})",
+    "showing": "Showing {{start}}–{{end}} of {{total}}",
+    "perPage": "Per page",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page"
   },
   "access": {
     "title": "Access control",
@@ -236,6 +300,104 @@
   "modules": {
     "title": "Modules & Features",
     "subtitle": "Control real-time availability, lifecycle stages, workspace overrides, and audit history.",
+    "overview": {
+      "title": "Module overview",
+      "description": "An operational view of the catalog, availability, and current risks.",
+      "total": "Manageable records",
+      "modules": "modules",
+      "features": "features",
+      "sessions": "active sessions",
+      "protected": "Protected components",
+      "overrides": "overrides",
+      "alerts": "Operational alerts",
+      "healthy": "No risks detected",
+      "review": "Review before changing",
+      "availability": "Availability distribution",
+      "availabilityDesc": "Configured state across manageable records.",
+      "maturity": "Maturity",
+      "maturityDesc": "Distribution by evolution stage.",
+      "domains": "Domains",
+      "domainsDesc": "Jump to a focused slice of the catalog.",
+      "records": "records",
+      "effective": "effective",
+      "operationalAlerts": "Operational alerts",
+      "noAlerts": "Healthy: there are no active operational alerts.",
+      "recentChanges": "Recent administrative changes",
+      "auditLoading": "Loading history...",
+      "auditUnavailable": "History is unavailable for this session.",
+      "auditEmpty": "No recent module changes."
+    },
+    "domains": {
+      "live-engagement": {
+        "title": "Live engagement",
+        "description": "Interactions, presentations, and real-time experiences."
+      },
+      "business": {
+        "title": "Business",
+        "description": "Business management and operating capabilities."
+      },
+      "platform": {
+        "title": "Platform",
+        "description": "Cross-cutting resources, catalog, and documentation."
+      },
+      "system-core": {
+        "title": "System core",
+        "description": "Administration, access, and protected system components."
+      }
+    },
+    "kinds": {
+      "module": "Module",
+      "submodule": "Submodule",
+      "feature": "Feature",
+      "operation": "Operation"
+    },
+    "configTabs": {
+      "overview": "Overview",
+      "features": "Features",
+      "dependencies": "Dependencies",
+      "access": "Access",
+      "history": "History"
+    },
+    "configure": "Configure",
+    "override": "Override",
+    "name": "Name",
+    "version": "Version",
+    "active": "Active",
+    "inactive": "Inactive",
+    "systemActor": "System",
+    "kind": "Resource type",
+    "effectiveState": "Effective state",
+    "blocked": "Blocked",
+    "different": "Different",
+    "clearFilters": "Clear filters",
+    "mobileTabSelect": "Select domain",
+    "key": "Key",
+    "apply": "Apply",
+    "workspaceSaved": "Workspace override saved.",
+    "killSwitchOn": "Activate Kill Switch",
+    "killSwitchOff": "Deactivate Kill Switch",
+    "confirm": {
+      "title": "Confirm operational change",
+      "description": "You are about to {{action}} for {{name}}.",
+      "risk": "Risk",
+      "dependents": "Dependents",
+      "sessions": "Active sessions",
+      "sessionsShort": "Sessions",
+      "overrides": "Overrides",
+      "loadingImpact": "Calculating impact...",
+      "confirm": "Confirm change",
+      "killSwitch": "activate the kill switch"
+    },
+    "config": {
+      "features": "Linked features and operations",
+      "noChildren": "No direct child resources.",
+      "featuresDescription": "Linked resources remain governed by the catalog and parent module permissions.",
+      "children": "Direct children",
+      "dependencies": "Dependencies",
+      "access": "Access and permissions",
+      "accessDescription": "Effective permissions remain governed by server-side RBAC.",
+      "rolesLink": "Roles and permissions"
+    },
     "critical": "Critical",
     "criticalProtected": "System-critical modules cannot be disabled.",
     "saved": "Module configuration updated.",
@@ -246,6 +408,9 @@
     "loading": "Loading module catalog...",
     "empty": "No modules are registered in the catalog.",
     "filteredEmpty": "No modules match the selected filters.",
+    "treeTitle": "Modules",
+    "treeCount": "{{visible}} of {{total}}",
+    "treeTotal": "{{total}} modules",
     "errors": {
       "unauthorizedTitle": "Administrative session required",
       "unauthorizedDescription": "Your administrative session is invalid or has expired. Sign in again to continue.",
@@ -302,6 +467,7 @@
     },
     "impactTitle": "Operational impact",
     "workspaceOverrides": "Workspace Overrides",
+    "workspaceOverridesProtected": "Overrides are unavailable for system-critical components.",
     "auditHistory": "History & Rollback",
     "rollback": "Rollback latest",
     "unavailableTitle": "Module unavailable",
@@ -336,6 +502,256 @@
       "BETA": "Beta",
       "STABLE": "Stable",
       "DEPRECATED": "Deprecated"
+    }
+  },
+  "dataRecovery": {
+    "cliNoticeTitle": "Operations run through the operational CLI",
+    "cliNoticeDesc": "Destructive backups and restores are not triggered by the browser; run commands after verifying quiescence and permissions.",
+    "tabs": {
+      "protection": "Data protection",
+      "recovery": "Recovery",
+      "update": "Updates",
+      "documentation": "Documentation"
+    },
+    "protectionTitle": "Data protection",
+    "protectionDesc": "Durable components included in the Local-First model.",
+    "badges": {
+      "durable": "Durable",
+      "apiState": "API state volume"
+    },
+    "protection": {
+      "postgresTitle": "PostgreSQL",
+      "postgresDescription": "Relational state, IAM, sessions, audit, and modules.",
+      "objectsTitle": "RustFS / S3",
+      "objectsDescription": "Objects and checksum index for S3-compatible storage.",
+      "jsonTitle": "Applicable JSON stores",
+      "jsonDescription": "Durable local state used by modules and operational features."
+    },
+    "recoveryTitle": "Recovery",
+    "recoveryDesc": "Makefile-approved commands for creating, verifying, and restoring bundles.",
+    "recovery": {
+      "backupTitle": "Full backup",
+      "backupDescription": "PostgreSQL, objects, configuration, metadata, and available JSON stores.",
+      "verifyTitle": "Integrity verification",
+      "verifyDescription": "Validates the manifest, checksums, dump, and object index.",
+      "restoreTitle": "Confirmed restore",
+      "restoreDescription": "Restores a bundle after quiescence and operational confirmations.",
+      "restoreVerifyTitle": "Isolated restore test",
+      "restoreVerifyDescription": "Tests restoration in an isolated database without changing the primary environment."
+    },
+    "updateTitle": "Updates",
+    "updateDesc": "Migrations are applied through the project's official mechanism.",
+    "update": {
+      "migrationTitle": "Drizzle migrations",
+      "migrationDescription": "Applies versioned migrations idempotently.",
+      "checklistTitle": "Operational checklist",
+      "backupBefore": "Back up before migrating.",
+      "idempotent": "Use versioned, idempotent migrations.",
+      "cliOnly": "Run migrations only through the official CLI."
+    },
+    "documentationTitle": "Documentation",
+    "documentationDesc": "Runbooks and operational boundaries for recovery and rollback.",
+    "documentation": {
+      "persistenceTitle": "Backup and recovery",
+      "persistenceDescription": "Durability, backup bundles, and recovery procedures.",
+      "upgradeTitle": "Upgrade, rollback, and troubleshooting",
+      "upgradeDescription": "Safe updates, rollback, and operational failure diagnosis."
+    },
+    "copyCommand": "Copy command",
+    "copied": "Copied",
+    "openDocs": "Open documentation"
+  },
+  "quickSettings": {
+    "profileTitle": "My profile",
+    "profileDesc": "Update your personal details without leaving the current page.",
+    "passwordTitle": "Change password",
+    "passwordDesc": "Update your account password. Other sessions will be signed out for security.",
+    "languageTitle": "Interface language",
+    "languageDesc": "Choose the language displayed across MeetStack and documentation.",
+    "languageSaved": "Language updated.",
+    "appearanceTitle": "Appearance",
+    "appearanceDesc": "Choose the visual theme of the interface. Preview applies immediately.",
+    "appearanceSaved": "Appearance updated.",
+    "accentTitle": "Accent color",
+    "accentDesc": "A personal touch for your workspace.",
+    "accentSaved": "Accent color updated.",
+    "applyAccent": "Apply color",
+    "accentScopeNotice": "This customization affects only your interface.",
+    "saveError": "Could not save preference.",
+    "sessionExpired": "Your session expired. Sign in again to continue."
+  },
+  "accent": {
+    "title": "Accent color",
+    "desc": "Customize the accent color of your personal interface without changing the workspace.",
+    "previewTitle": "Preview",
+    "previewDesc": "Selections, focus, and primary actions use this color.",
+    "restoreDefault": "Restore default",
+    "previewSidebarItem": "Active sidebar item",
+    "previewButton": "Primary button",
+    "previewLink": "Link",
+    "previewFocus": "Focus",
+    "paletteTitle": "Color palette",
+    "previewLight": "Light",
+    "previewDark": "Dark",
+    "previewAriaLabel": "Accent color preview",
+    "previewNav": {
+      "ariaLabel": "Preview navigation",
+      "overview": "Overview",
+      "live": "Live presentations",
+      "raffles": "Raffles",
+      "settings": "Settings"
+    },
+    "previewMain": {
+      "workspaceLabel": "Workspace",
+      "greeting": "Hello",
+      "greetingNamed": "Hello, {{name}}",
+      "quickActionTitle": "Quick action",
+      "quickActionDescription": "Start a new experience.",
+      "primaryAction": "Create now",
+      "secondaryAction": "View details",
+      "switch": "Active",
+      "checkbox": "Confirmed"
+    },
+    "colors": {
+      "sage": "Sage",
+      "emerald": "Green",
+      "blue": "Blue",
+      "cyan": "Cyan",
+      "indigo": "Indigo",
+      "violet": "Violet",
+      "teal": "Teal",
+      "fuchsia": "Fuchsia",
+      "amber": "Amber",
+      "pink": "Pink",
+      "rose": "Rose",
+      "red": "Red",
+      "orange": "Orange",
+      "lime": "Lime",
+      "neutral": "Neutral"
+    },
+    "inheritedShort": "inheriting from workspace",
+    "inheritWorkspace": "Inherit workspace default"
+  },
+  "themeStudio": {
+    "title": "Appearance",
+    "description": "Customize visual family, mode, accent color, and density for your interface.",
+    "tabs": {
+      "themes": "Themes",
+      "colors": "Colors",
+      "interface": "Interface"
+    },
+    "tabsLabel": "Appearance sections",
+    "apply": "Apply changes",
+    "pending": "Pending changes",
+    "saved": "Appearance updated.",
+    "saveError": "Could not save appearance. Please try again.",
+    "invalid": "The selected preferences are not valid.",
+    "modeLabels": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "modes": {
+      "title": "Appearance mode",
+      "description": "Light, dark, or follow the operating system.",
+      "lightDesc": "Light surfaces for daytime reading.",
+      "darkDesc": "Dark surfaces for low light.",
+      "systemDesc": "Follows the operating system theme."
+    },
+    "families": {
+      "title": "Visual family",
+      "description": "Surfaces, borders, and contrast. Accent color remains independent."
+    },
+    "inherit": {
+      "usingWorkspaceMode": "Using workspace default: {{mode}}",
+      "overrideMode": "Personal preference active",
+      "useWorkspaceMode": "Inherit workspace default ({{mode}})",
+      "usingWorkspaceFamily": "Using workspace default: {{family}}",
+      "overrideFamily": "Personal family active",
+      "useWorkspaceFamily": "Inherit workspace default ({{family}})",
+      "inherited": "inheriting"
+    },
+    "colors": {
+      "title": "Accent color",
+      "description": "Primary actions, links, selection, and focus. Semantic colors stay independent.",
+      "scopeTitle": "Scope and precedence",
+      "scopeDescription": "Your personal choice takes precedence over the workspace default. Without a personal choice, the institutional color is inherited.",
+      "workspaceColor": "Workspace",
+      "personalColor": "Personal"
+    },
+    "density": {
+      "title": "Interface density",
+      "description": "Adjusts tables, forms, and navigation without reducing touch targets.",
+      "compactDesc": "Denser tables and tighter spacing for productivity.",
+      "comfortableDesc": "Default balance between space and legibility.",
+      "spaciousDesc": "More room for forms and navigation."
+    },
+    "preview": {
+      "title": "Preview",
+      "viewLabel": "Preview context",
+      "views": {
+        "workspace": "Workspace",
+        "admin": "Admin Center",
+        "docs": "Documentation"
+      },
+      "greetingLabel": "Workspace",
+      "greeting": "Hello, Marina",
+      "primaryAction": "New session",
+      "secondaryAction": "Export",
+      "activeSessions": "Active sessions",
+      "operational": "Active",
+      "switch": "On",
+      "quickFilter": "Quick filter",
+      "inputPlaceholder": "Event name",
+      "selected": "Selected",
+      "hover": "Hover",
+      "tableTitle": "Recent sessions",
+      "tableName": "Session",
+      "tableStatus": "Status",
+      "tableCount": "Participants",
+      "warning": "Warning",
+      "info": "Info",
+      "error": "Error",
+      "adminContext": "Administration",
+      "adminTitle": "Service health",
+      "save": "Save changes",
+      "degraded": "Degraded",
+      "auditFilter": "Filter audit...",
+      "autoRefresh": "Auto refresh",
+      "adminTableTitle": "Users and roles",
+      "adminTableUser": "User",
+      "adminTableRole": "Role",
+      "docsContext": "Documentation",
+      "docsTitle": "Architecture guide",
+      "docsParagraph": "Semantic tokens centralize surfaces, borders, and actions across the interface.",
+      "docsLink": "View architecture",
+      "docsToc": "On this page",
+      "docsTocOverview": "Overview",
+      "docsTocTokens": "Tokens",
+      "docsTocExamples": "Examples",
+      "docsTableToken": "Token",
+      "docsTableUse": "Usage",
+      "docsTableSurface": "Base surface",
+      "docsTableAction": "Primary actions",
+      "destructive": "Destructive",
+      "navOverview": "Overview",
+      "navPresentations": "Live presentations",
+      "navQuiz": "Live quiz",
+      "navSettings": "Settings",
+      "adminNavOverview": "Overview",
+      "adminNavUsers": "Users",
+      "adminNavModules": "Modules",
+      "adminNavAudit": "Audit",
+      "adminBrand": "Admin",
+      "docsBrand": "Docs",
+      "docsCrumb": "Documentation / Quick guide",
+      "workspaceCrumb": "Workspace / Overview",
+      "adminCrumb": "Admin Center / Overview",
+      "search": "Search...",
+      "docsNavStart": "Getting started",
+      "docsNavAdmin": "Administration",
+      "docsNavDev": "Developers",
+      "docsNavChangelog": "What's new"
     }
   }
 }

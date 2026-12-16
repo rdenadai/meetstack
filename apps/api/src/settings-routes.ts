@@ -11,6 +11,7 @@ import {
   FeatureAccessService,
   SettingsService,
   type S3StorageAdapter,
+  type IdentityRepository,
 } from "@meetstack/core/server";
 import type { CriticalRateLimiter } from "./critical-rate-limiter.js";
 import { extractFeatureContext } from "./feature-guard.js";
@@ -24,6 +25,7 @@ export interface SettingsRoutesOptions {
   redisHealthCheck?: () => Promise<boolean>;
   storage?: S3StorageAdapter;
   limiter: CriticalRateLimiter;
+  identityRepo?: IdentityRepository;
 }
 
 async function enforceDiagnosticRateLimit(
@@ -52,12 +54,16 @@ export function registerSettingsRoutes(
     dbHealthCheck,
     redisHealthCheck,
     storage,
+    identityRepo,
   } = options;
 
   app.get("/api/settings/registry", async (request) => {
     const ctx = extractFeatureContext(request);
     const items = settingsService.registry.listForCaller({
       role: ctx.role,
+      permissions: (
+        request.auth as { permissions?: readonly string[] } | undefined
+      )?.permissions,
       isFeatureAllowed: (key) => featureAccess.resolveAccess(key, ctx).allowed,
     });
     return { items };
@@ -85,6 +91,69 @@ export function registerSettingsRoutes(
   app.post("/api/settings/preferences/reset", async (request) => {
     const userId = request.auth?.userId ?? "default-user";
     return settingsService.resetUserPreferences(userId);
+  });
+
+  app.get("/api/admin/users/:id/preferences", async (request, reply) => {
+    if (!requireAdmin(request, reply)) return;
+    const { id } = request.params as { id?: string };
+    if (!id?.trim()) {
+      return reply.code(400).send({ error: "Invalid user id" });
+    }
+    if (identityRepo) {
+      const user = await identityRepo.findUserById(id);
+      if (!user) {
+        return reply.code(404).send({
+          error: "Usuário não encontrado.",
+          code: "USER_NOT_FOUND",
+        });
+      }
+    }
+    return settingsService.getUserPreferences(id);
+  });
+
+  app.patch("/api/admin/users/:id/preferences", async (request, reply) => {
+    if (!requireAdmin(request, reply)) return;
+    const { id } = request.params as { id?: string };
+    if (!id?.trim()) {
+      return reply.code(400).send({ error: "Invalid user id" });
+    }
+    const parsed = UpdateUserPreferencesInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({
+        error: "Invalid user preferences payload",
+        details: parsed.error.flatten(),
+      });
+    }
+    if (identityRepo) {
+      const user = await identityRepo.findUserById(id);
+      if (!user) {
+        return reply.code(404).send({
+          error: "Usuário não encontrado.",
+          code: "USER_NOT_FOUND",
+        });
+      }
+    }
+    return reply
+      .type("application/json")
+      .send(settingsService.updateUserPreferences(id, parsed.data));
+  });
+
+  app.post("/api/admin/users/:id/preferences/reset", async (request, reply) => {
+    if (!requireAdmin(request, reply)) return;
+    const { id } = request.params as { id?: string };
+    if (!id?.trim()) {
+      return reply.code(400).send({ error: "Invalid user id" });
+    }
+    if (identityRepo) {
+      const user = await identityRepo.findUserById(id);
+      if (!user) {
+        return reply.code(404).send({
+          error: "Usuário não encontrado.",
+          code: "USER_NOT_FOUND",
+        });
+      }
+    }
+    return settingsService.resetUserPreferences(id);
   });
 
   app.get("/api/settings/workspace", async (request) => {
@@ -214,6 +283,22 @@ export function registerSettingsRoutes(
         details: storageDetails,
       });
 
+      const tunnelConfigured = Boolean(process.env.CLOUDFLARE_TUNNEL_TOKEN);
+      services.push({
+        key: "cloudflare-tunnel",
+        name: "Cloudflare Tunnel",
+        category: "Rede e acesso",
+        status: tunnelConfigured ? "unknown" : "disabled",
+        mode: tunnelConfigured ? "configured" : "disabled",
+        latencyMs: null,
+        version: null,
+        lastCheckedAt: nowIso,
+        critical: false,
+        details: tunnelConfigured
+          ? "Token configurado; estado do túnel depende do runtime externo."
+          : "Nenhum túnel Cloudflare configurado nesta execução.",
+      });
+
       const hasOfflineCritical = services.some(
         (s) => s.critical && s.status === "offline",
       );
@@ -265,6 +350,17 @@ export function registerSettingsRoutes(
     if (!(await enforceDiagnosticRateLimit(request, reply, options.limiter)))
       return;
     if (!requireAdmin(request, reply)) return;
+    const query = request.query as {
+      category?: string;
+      search?: string;
+      limit?: string;
+    };
+    const limit = Math.min(
+      200,
+      Math.max(1, Number.parseInt(query.limit ?? "100", 10) || 100),
+    );
+    const category = query.category?.trim().toLowerCase();
+    const search = query.search?.trim().toLowerCase();
     const featureEvents = featureAccess.getHistory().map((ev) => ({
       id: ev.id,
       timestamp: ev.timestamp,
@@ -283,6 +379,23 @@ export function registerSettingsRoutes(
       result: "success" as const,
     }));
 
+    const iamEvents = identityRepo
+      ? (await identityRepo.listAuditLogs(limit)).map((ev) => ({
+          id: ev.id,
+          timestamp: ev.createdAt.toISOString(),
+          actorId: ev.actorUserId ?? null,
+          actorRole: ev.actorRole,
+          category: "iam",
+          target: ev.targetId,
+          scope: ev.workspaceId ?? "global",
+          action: ev.action,
+          previousValue: null,
+          newValue: null,
+          reason: null,
+          result: "success" as const,
+        }))
+      : [];
+
     const settingEvents = settingsService.getAuditEntries().map((ev) => ({
       id: ev.id,
       timestamp: ev.timestamp,
@@ -298,10 +411,51 @@ export function registerSettingsRoutes(
       result: "success" as const,
     }));
 
-    const events = [...featureEvents, ...settingEvents].sort(
-      (a, b) =>
-        new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+    const rawEvents = [...featureEvents, ...settingEvents, ...iamEvents];
+    const actorIds = Array.from(
+      new Set(
+        rawEvents
+          .map((event) => event.actorId)
+          .filter((actorId): actorId is string =>
+            Boolean(actorId && actorId !== "system"),
+          ),
+      ),
     );
+    const actorNames = new Map<string, string>();
+    if (identityRepo) {
+      await Promise.all(
+        actorIds.map(async (actorId) => {
+          try {
+            const actor = await identityRepo.findUserById(actorId);
+            actorNames.set(actorId, actor?.name?.trim() || "Usuário removido");
+          } catch {
+            actorNames.set(actorId, "Ator desconhecido");
+          }
+        }),
+      );
+    }
+
+    const events = rawEvents
+      .map((event) => ({
+        ...event,
+        actorName:
+          !event.actorId || event.actorId === "system"
+            ? "Sistema"
+            : (actorNames.get(event.actorId) ?? "Ator desconhecido"),
+      }))
+      .filter((event) => !category || event.category === category)
+      .filter(
+        (event) =>
+          !search ||
+          `${event.actorName} ${event.actorId ?? ""} ${event.action} ${event.target}`
+            .toLowerCase()
+            .includes(search),
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+      )
+      .slice(0, limit);
 
     return { events };
   });
