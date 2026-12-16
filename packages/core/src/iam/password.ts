@@ -3,7 +3,7 @@ import argon2 from "argon2";
 
 const TRIVIAL_PASSWORDS = new Set([
   "123456789012",
-  "password1234",
+  "password1234", // gitleaks:allow
   "qwertyuiop12",
   "meetstack123",
   "administrator",
@@ -35,13 +35,16 @@ export function deriveUsernameBase(nameOrEmail: string): string {
   const source = nameOrEmail.includes("@")
     ? (nameOrEmail.split("@")[0] ?? nameOrEmail)
     : nameOrEmail;
-  const ascii = source
+  const normalized = source
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, ".")
-    .replace(/^[._-]+|[._-]+$/g, "")
-    .replace(/\.{2,}/g, ".");
+    .replace(/[^a-z0-9._-]+/g, ".");
+  let start = 0;
+  let end = normalized.length;
+  while (start < end && "._-".includes(normalized[start]!)) start++;
+  while (end > start && "._-".includes(normalized[end - 1]!)) end--;
+  const ascii = normalized.slice(start, end).replace(/\.{2,}/g, ".");
   const base =
     ascii.length >= 3
       ? ascii.slice(0, 32)

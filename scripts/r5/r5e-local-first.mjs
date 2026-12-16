@@ -3,8 +3,18 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { chromium } = require(require.resolve("playwright", { paths: [path.join(ROOT, "node_modules"), path.join(ROOT, "node_modules/.pnpm/node_modules")] }));
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
+const { chromium } = require(
+  require.resolve("playwright", {
+    paths: [
+      path.join(ROOT, "node_modules"),
+      path.join(ROOT, "node_modules/.pnpm/node_modules"),
+    ],
+  }),
+);
 
 const WEB_URL = process.env.R5_WEB_URL || "http://127.0.0.1:3500";
 const API_URL = process.env.R5_API_URL || "http://127.0.0.1:3502";
@@ -33,7 +43,10 @@ async function main() {
   await context.route("**/*", (route) => {
     const url = route.request().url();
     if (!isLocalHost(url)) {
-      externalAttempts.push({ url, resourceType: route.request().resourceType() });
+      externalAttempts.push({
+        url,
+        resourceType: route.request().resourceType(),
+      });
       return route.abort("internetdisconnected");
     }
     return route.continue();
@@ -45,14 +58,25 @@ async function main() {
 
   await page.goto(WEB_URL, { waitUntil: "domcontentloaded", timeout: 15000 });
   const title = await page.title();
-  const rootHtmlLen = await page.evaluate(() => document.getElementById("root")?.innerHTML?.length || 0);
+  const rootHtmlLen = await page.evaluate(
+    () => document.getElementById("root")?.innerHTML?.length || 0,
+  );
 
   // Verify local-first API health & 5-module local endpoints without external internet
   const health = await (await fetch(`${API_URL}/health`)).json();
   await browser.close();
 
+  const isAllowedExternalHost = (rawUrl) => {
+    try {
+      return new URL(rawUrl).hostname === "fonts.googleapis.com";
+    } catch {
+      return false;
+    }
+  };
   const appAssetExternal = externalAttempts.filter(
-    (a) => ["script", "stylesheet", "font", "image"].includes(a.resourceType) && !a.url.includes("fonts.googleapis.com")
+    (a) =>
+      ["script", "stylesheet", "font", "image"].includes(a.resourceType) &&
+      !isAllowedExternalHost(a.url),
   );
   const report = {
     generatedAt: new Date().toISOString(),
@@ -65,7 +89,11 @@ async function main() {
     appAssetExternalCount: appAssetExternal.length,
     externalAttempts: externalAttempts.slice(0, 20),
     pageErrors,
-    pass: rootHtmlLen > 0 && health.status === "ok" && appAssetExternal.length === 0 && pageErrors.length === 0,
+    pass:
+      rootHtmlLen > 0 &&
+      health.status === "ok" &&
+      appAssetExternal.length === 0 &&
+      pageErrors.length === 0,
   };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(report, null, 2));
@@ -73,4 +101,7 @@ async function main() {
   if (!report.pass) process.exit(1);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
