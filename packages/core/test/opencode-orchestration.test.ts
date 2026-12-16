@@ -510,6 +510,28 @@ describe("OpenCode Free Multi-Model Orchestration & Fallback (Prompt 05)", () =>
     expect(result.agent).not.toBe("opencode");
   });
 
+  it("Cenário 20b: mantém bloqueio de dados sensíveis durante fallback", () => {
+    const sensitiveTask = {
+      taskId: "task-secret-fallback",
+      title: "Review .env credentials",
+      category: "documentation_testing_refactor" as const,
+      affectedFiles: [".env.production"],
+    };
+
+    const initial = taskScheduler.scheduleTask(sensitiveTask);
+    expect(initial.assigned).toBe(true);
+    expect(initial.agent).not.toBe("opencode");
+
+    const fallback = taskScheduler.handleTaskFailure(
+      "task-secret-fallback",
+      initial.agent!,
+      "temporary agent failure",
+    );
+
+    expect(fallback.assigned).toBe(true);
+    expect(fallback.agent).not.toBe("opencode");
+  });
+
   // 21. Catálogo oficial de 12 modelos 100% gratuitos (Prompt 05 Free Beam update)
   it("Cenário 21: Catálogo oficial de 12 modelos gratuitos autorizados com custo $0.00", () => {
     const defaultRegistry = new FreeModelRegistry();

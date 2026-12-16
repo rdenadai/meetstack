@@ -14,7 +14,7 @@ SHELL := /bin/bash
         demo demo-install demo-record demo-render demo-gif demo-screenshots demo-clean \
         explainer explainer-pt explainer-en explainer-voice explainer-audio explainer-render \
         explainer-subtitles explainer-preview explainer-validate explainer-clean \
-        phase1b1 phase1b2 phase1b3 security-review backup backup-verify restore restore-verify
+        backup backup-verify restore restore-verify
 
 
 # Colors for terminal output
@@ -219,6 +219,15 @@ docker-validate: ## Validate compose configuration and environment
 
 docker-doctor: ## Run doctor script to verify infrastructure setup
 	@npx tsx scripts/infra-status.ts
+
+infra-status: ## Display local-first infrastructure status and active modes
+	@npx tsx scripts/infra-status.ts
+
+infra-check: ## Run live TCP/HTTP connectivity checks
+	@npx tsx scripts/infra-check.ts
+
+storage-smoke: ## Run the storage smoke test
+	@pnpm exec tsx scripts/storage-smoke.ts
 
 r1-config: ## Render the isolated R1 Compose configuration
 	$(R1_COMPOSE) --profile local-db --profile local-redis --profile local-storage config
@@ -435,20 +444,8 @@ explainer: explainer-pt explainer-en ## Build both pt-BR and en-US Product Expla
 	@echo -e "$(COLOR_SUCCESS)[MeetStack Explainer] Bilingual Product Explainer pipeline completed!$(COLOR_RESET)"
 
 # ------------------------------------------------------------------------------
-# Phase 1 Security Hardening
+# Backup, Verify & Recovery
 # ------------------------------------------------------------------------------
-
-phase1b1: ## Run Phase 1B1 Security Hardening
-	@npx tsx scripts/phase1b1-security-hardening.ts
-
-phase1b2: ## Run Phase 1B2 Identity Auth
-	@npx tsx scripts/phase1b2-identity-auth.ts
-
-phase1b3: ## Run Phase 1B3 RBAC Authorization
-	@npx tsx scripts/phase1b3-rbac-authorization.ts
-
-security-review: ## Run security review of pending changes
-	@npx tsx scripts/security-review.ts
 
 backup: ## Create a versioned recovery bundle
 	@pnpm exec tsx scripts/backup.ts

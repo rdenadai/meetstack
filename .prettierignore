@@ -8,7 +8,6 @@
 **/coverage/
 test-results/
 playwright-report/
-# Local, untracked diagnostic script
-/test_roles_verify.ts
 scripts/benchmark/venv/
 .impeccable/hook.cache.json
+apps/web/src/docs/generated/

@@ -2,9 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { io } = require("/home/waltenne/Documents/projects/github-waltenne/meetstack/node_modules/.pnpm/socket.io-client@4.8.4/node_modules/socket.io-client/build/cjs/index.js");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const { io } = require(require.resolve("socket.io-client", { paths: [path.join(ROOT, "node_modules"), path.join(ROOT, "node_modules/.pnpm/node_modules"), path.join(ROOT, "apps/api/node_modules")] }));
 
 const BASE = process.env.R5_API_URL || "http://127.0.0.1:3502";
 const ORIGIN = process.env.R5_ORIGIN || "http://localhost:3500";

@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const { chromium } = require(require.resolve("playwright", { paths: ["/home/waltenne/Documents/projects/github-waltenne/meetstack/node_modules/.pnpm/node_modules"] }));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const { chromium } = require(require.resolve("playwright", { paths: [path.join(ROOT, "node_modules"), path.join(ROOT, "node_modules/.pnpm/node_modules")] }));
 
 const WEB_URL = process.env.R5_WEB_URL || "http://127.0.0.1:3500";
 const API_URL = process.env.R5_API_URL || "http://127.0.0.1:3502";

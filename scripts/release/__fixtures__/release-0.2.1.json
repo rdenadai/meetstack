@@ -1,0 +1,46 @@
+{
+  "version": "0.2.1",
+  "previousVersion": "0.2.0",
+  "previousTag": "v0.2.0",
+  "releaseType": "stable",
+  "date": "2026-12-16",
+  "baseRevision": "641965a2694c124c8a9d593ca4483a92d531fcb3",
+  "commits": [
+    {
+      "sha": "1000000000000000000000000000000000000001",
+      "subject": "feat(ui): add theme preview presets",
+      "body": "",
+      "author": "Release Fixture"
+    },
+    {
+      "sha": "1000000000000000000000000000000000000002",
+      "subject": "fix(api): reject expired CSRF tokens",
+      "body": "",
+      "author": "Release Fixture"
+    }
+  ],
+  "pullRequests": [
+    {
+      "number": 101,
+      "title": "feat(ui): add theme preview presets",
+      "body": "## Release Notes\n\n**PT-BR:** Adiciona presets de pré-visualização de tema.\n\n**EN:** Adds theme preview presets.\n\n### Breaking Changes\n\n**PT-BR:** Remove o identificador legado de tema.\n\n**EN:** Removes the legacy theme identifier.\n\n### Migrations\n\n**PT-BR:** Execute a migração 0012 antes de iniciar.\n\n**EN:** Run migration 0012 before startup.\n\n### Known Limitations\n\n**PT-BR:** Presets de pré-visualização usam dados ilustrativos.\n\n**EN:** Preview presets use illustrative data.",
+      "labels": ["ui", "feature"],
+      "url": "https://github.com/waltenne/meetstack/pull/101",
+      "mergeCommit": "1000000000000000000000000000000000000001"
+    },
+    {
+      "number": 102,
+      "title": "fix(api): reject expired CSRF tokens",
+      "body": "## Release Notes\n\n**PT-BR:** Rejeita tokens CSRF expirados.\n\n**EN:** Rejects expired CSRF tokens.\n\n### Known Limitations\n\n**PT-BR:** Sessões existentes precisam ser renovadas.\n\n**EN:** Existing sessions must be refreshed.",
+      "labels": ["bug", "security"],
+      "url": "https://github.com/waltenne/meetstack/pull/102",
+      "mergeCommit": "1000000000000000000000000000000000000002"
+    }
+  ],
+  "knownLimitations": {
+    "pt-BR": ["Notas geradas em simulação dry-run sem alterar o repositório."],
+    "en": [
+      "Notes generated in dry-run simulation without modifying the repository."
+    ]
+  }
+}
