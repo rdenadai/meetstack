@@ -1,8 +1,21 @@
-import { useState, useEffect, useRef } from "react";
+import { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { TOOL_FEATURE_MAP, type NavRoute } from "./components/Sidebar.js";
 import { WorkspaceHome } from "./components/WorkspaceHome.js";
-import { DocsView } from "./components/DocsView.js";
 import { SettingsView } from "./components/SettingsView.js";
+import { InitialSetupWizard } from "./components/InitialSetupWizard.js";
+import { MustChangePasswordGate } from "./components/MustChangePasswordGate.js";
+import {
+  sanitizeReturnPath,
+  saveWorkspaceReturnPath,
+} from "./lib/docs-navigation.js";
+import {
+  getAdminReturnPath,
+  saveAdminReturnPath,
+} from "./lib/admin-navigation.js";
+
+const DocsView = lazy(() =>
+  import("./components/DocsView.js").then((m) => ({ default: m.DocsView })),
+);
 import { DashboardLayout } from "./layouts/DashboardLayout.js";
 import { StageLayout } from "./layouts/StageLayout.js";
 import { AudienceLayout } from "./layouts/AudienceLayout.js";
@@ -40,6 +53,7 @@ import {
   useUserPreferences,
 } from "./context/UserPreferencesContext.js";
 import { WorkspaceSettingsProvider } from "./context/WorkspaceSettingsContext.js";
+import { UserQuickSettingsProvider } from "./context/UserQuickSettingsContext.js";
 import {
   RouteFeatureBoundary,
   ToolAccessBoundary,
@@ -47,13 +61,15 @@ import {
 
 export function App() {
   return (
-    <UserPreferencesProvider>
-      <WorkspaceSettingsProvider>
+    <WorkspaceSettingsProvider>
+      <UserPreferencesProvider>
         <CapabilitiesProvider>
-          <AppContent />
+          <UserQuickSettingsProvider>
+            <AppContent />
+          </UserQuickSettingsProvider>
         </CapabilitiesProvider>
-      </WorkspaceSettingsProvider>
-    </UserPreferencesProvider>
+      </UserPreferencesProvider>
+    </WorkspaceSettingsProvider>
   );
 }
 
@@ -63,11 +79,46 @@ function AppContent() {
     loading: preferencesLoading,
     updatePreferences,
   } = useUserPreferences();
-  const { loading: capabilitiesLoading, isAllowed } = useCapabilities();
+  const {
+    loading: capabilitiesLoading,
+    isAllowed,
+    authUser,
+  } = useCapabilities();
+  const [bootstrapStatus, setBootstrapStatus] = useState<{
+    checked: boolean;
+    needsBootstrap: boolean;
+    requiresToken: boolean;
+  }>({ checked: false, needsBootstrap: false, requiresToken: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/bootstrap/status", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          needsBootstrap?: boolean;
+          requiresToken?: boolean;
+        };
+        if (!cancelled) {
+          setBootstrapStatus({
+            checked: true,
+            needsBootstrap: Boolean(data.needsBootstrap),
+            requiresToken: Boolean(data.requiresToken),
+          });
+        }
+      })
+      .catch(() => {
+        /* fail open when API/DB is unavailable */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const appliedDefaultRoute = useRef(false);
   const [currentRoute, setCurrentRoute] = useState<NavRoute>(() => {
     if (typeof window !== "undefined") {
       const path = window.location.pathname;
+      if (path === "/docs" || path.startsWith("/docs/")) return "docs";
       if (path.includes("live-presentations")) return "live-presentations";
       if (path.includes("word-cloud")) return "word-cloud";
       if (path.includes("live-quiz")) return "live-quiz";
@@ -78,8 +129,11 @@ function AppContent() {
       if (path.includes("mascot-racer")) return "mascot-racer";
       if (path.includes("/tools/crm")) return "crm";
       if (path.includes("raffle") || path.includes("sorteio")) return "raffle";
-      if (path.includes("docs")) return "docs";
-      if (path.includes("settings") || path.includes("configuracoes"))
+      if (
+        path.includes("settings") ||
+        path.includes("configuracoes") ||
+        path.startsWith("/admin")
+      )
         return "settings";
       if (path.includes("workspace") || path.includes("overview"))
         return "catalog";
@@ -195,7 +249,46 @@ function AppContent() {
       });
   }, [sessionCode]);
 
+  const routeFromPath = (path: string, search: string): NavRoute => {
+    if (path === "/docs" || path.startsWith("/docs/")) return "docs";
+    if (path.includes("live-presentations")) return "live-presentations";
+    if (path.includes("word-cloud")) return "word-cloud";
+    if (path.includes("live-quiz")) return "live-quiz";
+    if (path.includes("live-interactions")) {
+      const params = new URLSearchParams(search);
+      return params.get("tool") === "wordcloud" ? "word-cloud" : "live-quiz";
+    }
+    if (path.includes("mascot-racer")) return "mascot-racer";
+    if (path.includes("/tools/crm") || path === "/crm") return "crm";
+    if (path.includes("raffle") || path.includes("sorteio")) return "raffle";
+    if (
+      path.includes("settings") ||
+      path.includes("configuracoes") ||
+      path.startsWith("/admin")
+    )
+      return "settings";
+    return "catalog";
+  };
+
   const handleNavigate = (route: NavRoute) => {
+    if (
+      route === "docs" &&
+      typeof window !== "undefined" &&
+      currentRoute !== "docs"
+    ) {
+      saveWorkspaceReturnPath(
+        `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      );
+    }
+    if (
+      route === "settings" &&
+      typeof window !== "undefined" &&
+      currentRoute !== "settings"
+    ) {
+      saveAdminReturnPath(
+        `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      );
+    }
     setCurrentRoute(route);
     setIsParticipantRoute(false);
     setIsStandaloneStage(false);
@@ -216,6 +309,25 @@ function AppContent() {
         settings: "/settings",
       };
       window.history.pushState({}, "", pathMap[route]);
+    }
+  };
+
+  const handleReturnToWorkspace = (targetPath?: string) => {
+    const safePath = sanitizeReturnPath(targetPath);
+    const parsed = new URL(
+      safePath,
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "http://localhost",
+    );
+    const nextRoute = routeFromPath(parsed.pathname, parsed.search);
+    setCurrentRoute(nextRoute);
+    setIsParticipantRoute(false);
+    setIsStandaloneStage(false);
+    setIsRemoteRoute(false);
+    setSessionCode(null);
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", safePath);
     }
   };
 
@@ -289,33 +401,7 @@ function AppContent() {
         setIsStandaloneStage(false);
         setIsRemoteRoute(false);
         setSessionCode(null);
-        if (path.includes("live-presentations")) {
-          setCurrentRoute("live-presentations");
-        } else if (path.includes("word-cloud")) {
-          setCurrentRoute("word-cloud");
-        } else if (path.includes("live-quiz")) {
-          setCurrentRoute("live-quiz");
-        } else if (path.includes("live-interactions")) {
-          const params = new URLSearchParams(window.location.search);
-          setCurrentRoute(
-            params.get("tool") === "wordcloud" ? "word-cloud" : "live-quiz",
-          );
-        } else if (path.includes("mascot-racer")) {
-          setCurrentRoute("mascot-racer");
-        } else if (path.includes("/tools/crm") || path === "/crm") {
-          setCurrentRoute("crm");
-        } else if (path.includes("raffle") || path.includes("sorteio")) {
-          setCurrentRoute("raffle");
-        } else if (path.includes("docs")) {
-          setCurrentRoute("docs");
-        } else if (
-          path.includes("settings") ||
-          path.includes("configuracoes")
-        ) {
-          setCurrentRoute("settings");
-        } else {
-          setCurrentRoute("catalog");
-        }
+        setCurrentRoute(routeFromPath(path, window.location.search));
       }
     };
 
@@ -498,7 +584,58 @@ function AppContent() {
     }
   }
 
-  // 4. Main Dashboard Layout (Catalog, Live Presentations, Live Raffle, Docs)
+  // 4. Standalone Documentation Portal Layout (/docs, /docs/:category, /docs/:category/:slug)
+  if (currentRoute === "docs") {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-background text-sm text-muted-foreground">
+            Loading documentation...
+          </div>
+        }
+      >
+        <DocsView
+          onNavigate={handleNavigate}
+          onReturnToWorkspace={handleReturnToWorkspace}
+        />
+      </Suspense>
+    );
+  }
+
+  // 4.5. Mandatory Password Change Gate (authenticated users with mustChangePassword)
+  if (authUser?.mustChangePassword) {
+    return <MustChangePasswordGate />;
+  }
+
+  // 4.6. Standalone Admin Center 4.0 Layout (/settings, /settings/*, /admin/*)
+  if (currentRoute === "settings") {
+    return (
+      <SettingsView
+        onReturnToWorkspace={() =>
+          handleReturnToWorkspace(getAdminReturnPath())
+        }
+      />
+    );
+  }
+
+  // 4.6. Initial Setup Wizard (when database is fresh and needs first admin)
+  if (bootstrapStatus.needsBootstrap) {
+    return (
+      <InitialSetupWizard
+        requiresToken={bootstrapStatus.requiresToken}
+        onCompleted={() => {
+          setBootstrapStatus({
+            checked: true,
+            needsBootstrap: false,
+            requiresToken: false,
+          });
+          window.location.reload();
+        }}
+      />
+    );
+  }
+
+  // 5. Main Dashboard Layout (Catalog, Live Presentations, Live Raffle, Settings)
   return (
     <DashboardLayout currentRoute={currentRoute} onNavigate={handleNavigate}>
       {currentRoute === "catalog" && (
@@ -586,17 +723,6 @@ function AppContent() {
           </ToolAccessBoundary>
         </RouteFeatureBoundary>
       )}
-
-      {currentRoute === "docs" && (
-        <RouteFeatureBoundary
-          featureKey="documentation"
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <DocsView />
-        </RouteFeatureBoundary>
-      )}
-
-      {currentRoute === "settings" && <SettingsView />}
     </DashboardLayout>
   );
 }

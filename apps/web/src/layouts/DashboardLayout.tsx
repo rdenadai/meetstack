@@ -83,7 +83,9 @@ export function DashboardLayout({
                 ? "overflow-y-auto lg:overflow-hidden flex flex-col"
                 : isFixedLayoutRoute
                   ? "max-w-7xl p-3 sm:p-4 md:p-5 overflow-y-auto lg:overflow-hidden flex flex-col"
-                  : "max-w-7xl p-4 sm:p-6 md:p-8"
+                  : currentRoute === "settings"
+                    ? "px-4 sm:px-6 lg:px-8 py-5"
+                    : "max-w-7xl p-4 sm:p-6 md:p-8"
           }`}
         >
           {children}

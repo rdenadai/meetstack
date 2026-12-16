@@ -5,6 +5,9 @@
   "description": "Frontend Web Application for MeetStack Event OS",
   "type": "module",
   "scripts": {
+    "docs:index": "node ../../scripts/build-docs-index.mjs",
+    "predev": "pnpm docs:index",
+    "prebuild": "pnpm docs:index",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
@@ -22,8 +25,8 @@
     "@meetstack/ui": "workspace:*",
     "@radix-ui/react-dialog": "^1.0.0",
     "clsx": "^2.1.1",
-    "i18next": "^27.2.11",
-    "lucide-react": "^1.88.0",
+    "i18next": "^27.2.12",
+    "lucide-react": "^1.90.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-i18next": "^18.0.3",
@@ -31,7 +34,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",

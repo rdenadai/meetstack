@@ -179,27 +179,27 @@ function DiscoveryWorkspace({
 }) {
   return (
     <div
-      className="mx-auto w-full max-w-6xl space-y-10"
+      className="mx-auto w-full max-w-6xl space-y-5"
       data-testid="workspace-discovery"
     >
-      <section className="max-w-2xl pt-2" data-enter="true">
+      <section className="max-w-2xl" data-enter="true">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
           {t("workspace.eyebrow", "Event Operating System")}
         </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
           {t("workspace.welcome", "Bem-vindo ao MeetStack.")}
         </h1>
-        <p className="mt-1 text-xl text-muted-foreground">
+        <p className="mt-0.5 text-base text-muted-foreground sm:text-lg">
           {t("workspace.nextEvent", "Seu próximo evento começa aqui.")}
         </p>
-        <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+        <p className="mt-2 max-w-xl text-sm leading-5 text-muted-foreground">
           {t(
             "workspace.intro",
             "Crie experiências interativas, conecte pessoas e transforme seus eventos.",
           )}
         </p>
       </section>
-      <section className="rounded-xl border border-border bg-card p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+      <section className="rounded-xl border border-border bg-card p-4 sm:flex sm:items-center sm:justify-between sm:gap-6">
         <div className="flex items-start gap-3">
           <div className="rounded-lg bg-primary/10 p-2.5 text-primary">
             <LayoutDashboard className="h-5 w-5" />
@@ -208,7 +208,7 @@ function DiscoveryWorkspace({
             <h2 className="font-semibold">
               {t("workspace.yourWorkspace", "Seu espaço de trabalho")}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {t(
                 "workspace.signInDescription",
                 "Entre para criar e gerenciar suas atividades.",
@@ -225,24 +225,24 @@ function DiscoveryWorkspace({
         </Button>
       </section>
       <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold">
+        <div className="mb-3">
+          <h2 className="text-base font-semibold">
             {t("workspace.explore", "Explore as ferramentas")}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {t(
               "workspace.exploreDescription",
               "Descubra o que você pode fazer com o MeetStack.",
             )}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {tools.map(({ manifest, route, icon: Icon, tone }) => (
             <button
               key={manifest.id}
               type="button"
               onClick={() => onNavigate(route)}
-              className="group rounded-xl border border-border bg-card p-4 text-left transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group rounded-xl border border-border bg-card p-3.5 text-left transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex items-start justify-between">
                 <span className={`rounded-lg p-2 ${tone}`}>
@@ -250,10 +250,10 @@ function DiscoveryWorkspace({
                 </span>
                 <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
               </div>
-              <h3 className="mt-6 font-semibold">
+              <h3 className="mt-3 font-semibold">
                 {t(`workspace.tools.${manifest.id}.title`, manifest.name)}
               </h3>
-              <p className="mt-1 text-sm leading-5 text-muted-foreground">
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
                 {t(
                   `workspace.tools.${manifest.id}.description`,
                   manifest.description,
@@ -263,7 +263,7 @@ function DiscoveryWorkspace({
           ))}
         </div>
       </section>
-      <p className="border-t border-border pt-5 text-center text-xs text-muted-foreground">
+      <p className="border-t border-border pt-3 text-center text-xs text-muted-foreground">
         Open Source · Self-hosted · Local-First
       </p>
     </div>

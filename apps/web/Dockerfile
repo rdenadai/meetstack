@@ -17,6 +17,8 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml turbo.json tsconfig.base.js
 COPY packages ./packages
 COPY modules ./modules
 COPY docs/published ./docs/published
+COPY docs/releases/releases-manifest.json ./docs/releases/releases-manifest.json
+COPY scripts/build-docs-index.mjs ./scripts/build-docs-index.mjs
 COPY apps/web ./apps/web
 
 # Reuse downloaded dependencies across builds

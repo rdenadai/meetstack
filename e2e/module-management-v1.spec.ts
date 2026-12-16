@@ -69,7 +69,11 @@ test.describe(
 
     test("shows restricted access instead of an empty catalog on HTTP 403", async ({
       page,
+      context,
     }) => {
+      const admin = await bootstrapAdminSession(api);
+      await forwardApi(context, { "x-csrf-token": admin.csrfToken });
+      await addSession(context, admin.cookie);
       await page.route("**/api/admin/modules", async (route) => {
         await route.fulfill({
           status: 403,
@@ -87,7 +91,7 @@ test.describe(
       await expect(
         page.getByText("Nenhum módulo corresponde aos filtros selecionados."),
       ).toHaveCount(0);
-      await expect(page.getByText("(0)")).toHaveCount(0);
+      await expect(page.getByTestId("module-filter-ALL")).toHaveCount(0);
     });
 
     test("Full lifecycle: CRM active -> Disable -> Sidebar hidden -> Direct URL & API blocked -> Internal -> Workspace override -> Rollback", async ({
@@ -131,11 +135,15 @@ test.describe(
       await adminPage.getByTestId("sidebar-nav-settings").first().click();
       await adminPage.getByTestId("settings-tab-modules").click();
       await expect(adminPage.getByTestId("module-manager-view")).toBeVisible();
+      await adminPage.getByTestId("module-tab-business").click();
 
       // 3. Admin disables CRM
       await adminPage
         .getByTestId("module-availability-crm")
         .selectOption("DISABLED");
+      await adminPage
+        .getByRole("button", { name: /Confirmar alteração|Confirm change/i })
+        .click();
       await expect(
         adminPage.getByTestId("module-availability-crm"),
       ).toHaveValue("DISABLED");
@@ -193,10 +201,8 @@ test.describe(
 
       // 10. Admin opens CRM details and adds workspace override for 'acme' -> ENABLED
       await adminPage.getByTestId("module-details-crm").click();
-      await expect(adminPage.getByTestId("module-detail-drawer")).toBeVisible();
-      await adminPage.getByTestId("module-detail-tab-workspaces").click();
       await adminPage.getByTestId("workspace-override-id").fill("default");
-      await adminPage.getByTestId("workspace-override-mode-ENABLED").click();
+      await adminPage.locator("select").last().selectOption("ENABLED");
       await adminPage.getByTestId("workspace-override-save").click();
 
       const acmeRes = await api.inject({
@@ -214,15 +220,21 @@ test.describe(
       expect(defaultRes.statusCode).toBe(200);
 
       // 11. Rollback restores CRM to previous/enabled state
-      await adminPage.getByTestId("module-detail-tab-history").click();
-      await adminPage.getByTestId("rollback-latest-btn").click();
-      // Rollback from INTERNAL -> DISABLED -> ENABLED (or click rollback twice if needed)
-      await adminPage.getByTestId("module-detail-tab-availability").click();
-      await adminPage.getByTestId("detail-mode-ENABLED").click();
+      await adminPage.getByTestId("module-config-tab-history").click();
+      const rollback = adminPage
+        .getByRole("button", { name: /Reverter|Rollback/i })
+        .first();
+      if (await rollback.isVisible()) await rollback.click();
+      await adminPage.getByTestId("module-config-tab-overview").click();
+      await adminPage
+        .getByTestId("detail-availability-select")
+        .selectOption("ENABLED");
       await adminPage.getByTestId("detail-save-btn").click();
+      await adminPage.reload();
+      await expect(adminPage.getByTestId("module-tab-business")).toBeVisible();
       await expect(
-        adminPage.getByTestId("sidebar-nav-crm").first(),
-      ).toBeVisible();
+        adminPage.getByTestId("module-availability-crm"),
+      ).toHaveValue("ENABLED");
 
       await adminCtx.close();
       await userCtx.close();

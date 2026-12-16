@@ -1,19 +1,27 @@
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
+import { THEME_FAMILY_VALUES, type ThemeFamily } from "@meetstack/contracts";
+import { isPublicOrStageRoute } from "../lib/accent-tokens.js";
 
 export type Theme = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
+export type { ThemeFamily };
 
 interface ThemeContextType {
   theme: Theme;
+  themeFamily: ThemeFamily;
+  systemTheme: ResolvedTheme;
   resolvedTheme: ResolvedTheme;
+  resolvedThemeFamily: `${ThemeFamily}-${ResolvedTheme}`;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
+  setThemeFamily: (family: ThemeFamily) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -30,31 +38,68 @@ function getSystemTheme(): ResolvedTheme {
   return "dark";
 }
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const preferences = JSON.parse(
-          localStorage.getItem("meetstack_user_prefs") ?? "{}",
-        ) as { theme?: unknown };
-        if (
-          preferences.theme === "light" ||
-          preferences.theme === "dark" ||
-          preferences.theme === "system"
-        ) {
-          return preferences.theme;
-        }
-      } catch {
-        // Fall through to the legacy key used only for one-time migration.
-      }
-      const legacy = localStorage.getItem("meetstack_theme");
-      if (legacy === "light" || legacy === "dark" || legacy === "system") {
-        return legacy;
-      }
-    }
-    return "dark";
-  });
+function isTheme(value: unknown): value is Theme {
+  return value === "light" || value === "dark" || value === "system";
+}
 
+function isThemeFamily(value: unknown): value is ThemeFamily {
+  return (
+    typeof value === "string" &&
+    (THEME_FAMILY_VALUES as readonly string[]).includes(value)
+  );
+}
+
+function getInitialAppearance(): { theme: Theme; themeFamily: ThemeFamily } {
+  if (typeof window === "undefined") {
+    return { theme: "dark", themeFamily: "original" };
+  }
+  const isPublic = isPublicOrStageRoute(window.location.pathname);
+  if (isPublic) {
+    return { theme: "dark", themeFamily: "original" };
+  }
+  try {
+    const raw = localStorage.getItem("meetstack_user_prefs");
+    const preferences = raw
+      ? (JSON.parse(raw) as {
+          theme?: unknown;
+          themeFamily?: unknown;
+        })
+      : {};
+    const visualRaw = localStorage.getItem("meetstack_workspace_visual");
+    const visual = visualRaw
+      ? (JSON.parse(visualRaw) as {
+          defaultThemeFamily?: unknown;
+          defaultAppearanceMode?: unknown;
+        })
+      : {};
+    const legacy = localStorage.getItem("meetstack_theme");
+    const theme = isTheme(preferences.theme)
+      ? preferences.theme
+      : isTheme(legacy)
+        ? legacy
+        : isTheme(visual.defaultAppearanceMode)
+          ? visual.defaultAppearanceMode
+          : "dark";
+    const themeFamily = isThemeFamily(preferences.themeFamily)
+      ? preferences.themeFamily
+      : raw && !("themeFamily" in preferences)
+        ? "original"
+        : isThemeFamily(visual.defaultThemeFamily)
+          ? visual.defaultThemeFamily
+          : "original";
+    return { theme, themeFamily };
+  } catch {
+    // Fall through to the safe defaults.
+  }
+  return { theme: "dark", themeFamily: "original" };
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [initial] = useState(getInitialAppearance);
+  const [theme, setThemeState] = useState<Theme>(initial.theme);
+  const [themeFamily, setThemeFamilyState] = useState<ThemeFamily>(
+    initial.themeFamily,
+  );
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
 
   useEffect(() => {
@@ -65,9 +110,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const listener = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? "dark" : "light");
+    const listener = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? "dark" : "light");
     };
+    setSystemTheme(mq.matches ? "dark" : "light");
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
   }, []);
@@ -75,6 +121,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme;
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
     const root = document.documentElement;
     if (resolvedTheme === "dark") {
       root.classList.add("dark");
@@ -83,22 +130,50 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.classList.add("light");
       root.classList.remove("dark");
     }
-  }, [theme, resolvedTheme]);
+    root.dataset.themeFamily = themeFamily;
+    root.dataset.appearanceMode = theme;
+    root.dataset.resolvedTheme = resolvedTheme;
+    root.dataset.theme = `${themeFamily}-${resolvedTheme}`;
+    root.style.colorScheme = resolvedTheme;
+  }, [theme, themeFamily, resolvedTheme]);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setThemeState((prev) => {
       const current = prev === "system" ? systemTheme : prev;
       return current === "dark" ? "light" : "dark";
     });
-  };
+  }, [systemTheme]);
 
-  const setTheme = (newTheme: Theme) => {
+  const setTheme = useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
-  };
+  }, []);
+
+  const setThemeFamily = useCallback((family: ThemeFamily) => {
+    setThemeFamilyState(
+      isThemeFamily(family) ? family : ("original" satisfies ThemeFamily),
+    );
+  }, []);
 
   const value = useMemo(
-    () => ({ theme, resolvedTheme, toggleTheme, setTheme }),
-    [theme, resolvedTheme],
+    () => ({
+      theme,
+      themeFamily,
+      systemTheme,
+      resolvedTheme,
+      resolvedThemeFamily: `${themeFamily}-${resolvedTheme}` as const,
+      toggleTheme,
+      setTheme,
+      setThemeFamily,
+    }),
+    [
+      theme,
+      themeFamily,
+      systemTheme,
+      resolvedTheme,
+      toggleTheme,
+      setTheme,
+      setThemeFamily,
+    ],
   );
 
   return (
