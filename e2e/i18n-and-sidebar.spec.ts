@@ -216,7 +216,7 @@ test.describe(
 
       // Navigate to Documentation
       await page.getByRole("link", { name: "Documentação" }).click();
-      await expect(page.locator("text=Guia do Organizador")).toBeVisible();
+      await expect(page.getByTestId("docs-experience-root")).toBeVisible();
 
       // Navigate directly to Live Presentations route by URL
       await page.goto("/tools/live-presentations");
@@ -234,7 +234,7 @@ test.describe(
 
       // Navigate to Documentation
       await page.getByRole("link", { name: "Documentação" }).click();
-      await expect(page.locator("text=Guia do Organizador")).toBeVisible();
+      await expect(page.getByTestId("docs-experience-root")).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Arquitetura" }),
       ).toBeVisible();
