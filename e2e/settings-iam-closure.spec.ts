@@ -103,9 +103,10 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
     await expect(page.getByTestId("role-editor-view")).toBeVisible({
       timeout: 10000,
     });
+    const customRoleName = `Mestre-${Date.now()}`;
     await page
       .locator('input[placeholder*="Mestre de Cerimônias"]')
-      .fill("Mestre de cerimônias");
+      .fill(customRoleName);
     await page
       .locator("textarea")
       .fill("Apresentações, sorteios e quizzes ao vivo.");
@@ -113,12 +114,20 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
       path: path.join(SCREENSHOTS_DIR, "05-role-create-custom.png"),
       fullPage: true,
     });
+    await page
+      .getByTestId("role-editor-view")
+      .getByRole("button", { name: /Continuar|Continue/i })
+      .click();
 
-    // Select permissions: Presentations, Live Draw, Live Quiz
-    for (const groupName of ["Presentations", "Live Draw", "Live Quiz"]) {
+    // Select permissions: Presentations, Live Draw, Live Quiz (localized or fallback)
+    for (const groupPattern of [
+      /Apresentações|Presentations/i,
+      /Sorteios|Live Draw/i,
+      /Quiz|Live Quiz/i,
+    ]) {
       const groupBtn = page
         .getByTestId("role-editor-view")
-        .locator("button", { hasText: groupName })
+        .locator("button", { hasText: groupPattern })
         .first();
       if (await groupBtn.isVisible().catch(() => false)) {
         const card = groupBtn.locator(
@@ -130,15 +139,26 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
         }
       }
     }
+    const firstCheckbox = page
+      .getByTestId("role-editor-view")
+      .locator('input[type="checkbox"]:not(:disabled)')
+      .first();
+    if (
+      (await firstCheckbox.isVisible().catch(() => false)) &&
+      !(await firstCheckbox.isChecked())
+    ) {
+      await firstCheckbox.check();
+    }
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, "06-permission-editor.png"),
       fullPage: true,
     });
 
-    // Save custom role
+    // Advance to review step and save custom role
+    await page.getByTestId("role-editor-review-btn").click();
     await page
       .getByTestId("role-editor-view")
-      .locator("button", { hasText: /Salvar|Criar/i })
+      .getByRole("button", { name: /Salvar alterações|Save/i })
       .last()
       .click();
     // Confirm dialog if shown
@@ -196,7 +216,7 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
     // Mobile screenshot of Settings/Users
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${WEB_BASE}/settings`);
-    await expect(page.getByTestId("settings-contextual-nav")).toBeVisible({
+    await expect(page.getByTestId("settings-workspace")).toBeVisible({
       timeout: 10000,
     });
     await page.screenshot({
