@@ -157,9 +157,7 @@ test.describe(
         await addSession(ctx, admin.cookie);
         const page = await ctx.newPage();
         await page.goto("/settings");
-        await expect(
-          page.getByTestId("settings-overview-panel"),
-        ).toBeVisible();
+        await expect(page.getByTestId("settings-overview-panel")).toBeVisible();
 
         const hasOverflow = await page.evaluate(
           () => document.documentElement.scrollWidth > window.innerWidth + 1,
