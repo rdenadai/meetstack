@@ -35,7 +35,7 @@
     "@meetstack/ui": "workspace:*",
     "@react-three/fiber": "^9.8.2",
     "canvas-confetti": "^1.9.4",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.90.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.3",
     "@types/three": "^0.187.0",
