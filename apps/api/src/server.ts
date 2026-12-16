@@ -95,6 +95,7 @@ export interface ServerOptions {
   rbacRepository?: RbacRepository | null;
   authorizationService?: AuthorizationService | null;
   rbacService?: RbacService | null;
+  identityRepo?: import("@meetstack/core/server").IdentityRepository;
   // Note: if raffleService not provided, it's auto-created in the build function
 }
 
@@ -343,6 +344,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     redisHealthCheck: options.redisHealthCheck,
     storage: options.storage,
     limiter,
+    identityRepo: options.identityRepo ?? resolvedIdentityRepo,
   });
 
   const registry = options.registry || defaultModuleRegistry;

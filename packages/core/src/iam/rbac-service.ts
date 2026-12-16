@@ -1,6 +1,7 @@
 import type {
   AssignUserRoleInput,
   CreateCustomRoleInput,
+  DuplicateRoleInput,
   EffectivePermissions,
   PermissionDescriptor,
   PermissionKey,
@@ -12,7 +13,10 @@ import type {
 } from "@meetstack/contracts";
 import { IamError, UserNotFoundError } from "./errors.js";
 import type { AuthorizationService } from "./authorization.js";
-import { ESSENTIAL_ADMIN_PERMISSIONS } from "./rbac-catalog.js";
+import {
+  ESSENTIAL_ADMIN_PERMISSIONS,
+  PERMISSION_CATALOG,
+} from "./rbac-catalog.js";
 import type { RbacRepository, RoleUserSummary } from "./rbac-repository.js";
 import type { IdentityRepository } from "./repository.js";
 
@@ -78,6 +82,25 @@ export class RbacService {
     }
   }
 
+  private assertPermissionDependencies(
+    permissions: readonly PermissionKey[],
+  ): void {
+    const selected = new Set(permissions);
+    for (const permission of PERMISSION_CATALOG) {
+      if (!selected.has(permission.key)) continue;
+      const missing = (permission.dependencies ?? []).filter(
+        (dep) => !selected.has(dep),
+      );
+      if (missing.length > 0) {
+        throw new IamError(
+          `Permissões dependentes ausentes: ${missing.join(", ")}.`,
+          "MISSING_PERMISSION_DEPENDENCIES",
+          400,
+        );
+      }
+    }
+  }
+
   async createCustomRole(
     actor: RbacActorContext,
     input: CreateCustomRoleInput,
@@ -86,6 +109,7 @@ export class RbacService {
       actor.userId,
       input.permissions,
     );
+    this.assertPermissionDependencies(input.permissions);
 
     try {
       const created = await this.rbacRepo.createCustomRole({
@@ -139,6 +163,16 @@ export class RbacService {
         403,
       );
     }
+    if (
+      input.expectedVersion !== undefined &&
+      input.expectedVersion !== existing.version
+    ) {
+      throw new IamError(
+        "A role foi alterada por outro administrador.",
+        "ROLE_VERSION_CONFLICT",
+        409,
+      );
+    }
     const updated = await this.rbacRepo.updateCustomRole(existing.id, input);
     if (!updated) {
       throw new IamError("Role não encontrada.", "ROLE_NOT_FOUND", 404);
@@ -173,6 +207,9 @@ export class RbacService {
       );
     }
     const assignedUsers = await this.rbacRepo.listRoleUsers(existing.id);
+    if (assignedUsers.length > 0) {
+      throw new IamError("A role está em uso.", "ROLE_IN_USE", 409);
+    }
     const deleted = await this.rbacRepo.deleteCustomRole(existing.id);
     if (!deleted) {
       throw new IamError("Role não encontrada.", "ROLE_NOT_FOUND", 404);
@@ -202,6 +239,18 @@ export class RbacService {
   ): Promise<RoleRecord> {
     const existing = await this.getRole(idOrSlug);
 
+    if (
+      input.expectedVersion !== undefined &&
+      input.expectedVersion !== existing.version
+    ) {
+      throw new IamError(
+        "A role foi alterada por outro administrador.",
+        "ROLE_VERSION_CONFLICT",
+        409,
+      );
+    }
+    this.assertPermissionDependencies(input.permissions);
+
     if (existing.slug === "admin") {
       const missingEssential = ESSENTIAL_ADMIN_PERMISSIONS.filter(
         (p) => !input.permissions.includes(p),
@@ -213,6 +262,13 @@ export class RbacService {
           403,
         );
       }
+    }
+    if (existing.isSystem) {
+      throw new IamError(
+        "Roles de sistema não podem ser modificadas.",
+        "SYSTEM_ROLE_PROTECTED",
+        403,
+      );
     }
 
     await this.assertActorCanDelegatePermissions(
@@ -267,6 +323,13 @@ export class RbacService {
     if (!targetUser) throw new UserNotFoundError();
 
     const role = await this.getRole(input.roleId);
+    if (role.status === "disabled") {
+      throw new IamError(
+        "Não é possível atribuir uma role desabilitada.",
+        "ROLE_DISABLED",
+        409,
+      );
+    }
     await this.assertActorCanDelegatePermissions(
       actor.userId,
       role.permissions,
@@ -354,6 +417,13 @@ export class RbacService {
     for (const idOrSlug of input.roleIds) {
       const role = await this.getRole(idOrSlug);
       resolvedRoles.push(role);
+      if (role.status === "disabled") {
+        throw new IamError(
+          "Não é possível atribuir uma role desabilitada.",
+          "ROLE_DISABLED",
+          409,
+        );
+      }
       for (const p of role.permissions) {
         requestedPerms.add(p);
       }
@@ -386,5 +456,25 @@ export class RbacService {
     });
 
     return this.authz.getEffectivePermissions(targetUserId, input.workspaceId);
+  }
+
+  async duplicateRole(
+    actor: RbacActorContext,
+    sourceIdOrSlug: string,
+    input: DuplicateRoleInput,
+  ): Promise<RoleRecord> {
+    const source = await this.getRole(sourceIdOrSlug);
+    await this.assertActorCanDelegatePermissions(
+      actor.userId,
+      source.permissions,
+    );
+    this.assertPermissionDependencies(source.permissions);
+    return this.createCustomRole(actor, {
+      slug: input.slug,
+      displayName: input.displayName,
+      description: input.description ?? source.description ?? undefined,
+      scopeType: source.scopeType,
+      permissions: source.permissions,
+    });
   }
 }

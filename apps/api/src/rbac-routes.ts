@@ -5,11 +5,13 @@ import {
   SetRolePermissionsInputSchema,
   SetUserRolesInputSchema,
   UpdateCustomRoleInputSchema,
+  DuplicateRoleInputSchema,
 } from "@meetstack/contracts";
 import {
   IamError,
   type AuthorizationService,
   type RbacService,
+  ROLE_TEMPLATES,
 } from "@meetstack/core/server";
 
 function handleRbacError(reply: FastifyReply, err: unknown) {
@@ -63,7 +65,7 @@ export function registerRbacRoutes(
       typeof query?.workspaceId === "string" &&
       query.workspaceId.trim().length > 0
         ? query.workspaceId.trim()
-        : "global";
+        : (request.auth.workspaceId ?? "global");
     const effective = await authorizationService!.getEffectivePermissions(
       request.auth.userId,
       workspaceId,
@@ -146,6 +148,35 @@ export function registerRbacRoutes(
           parsed.data,
         );
         return reply.send({ role });
+      } catch (err) {
+        return handleRbacError(reply, err);
+      }
+    },
+  );
+
+  app.get("/api/admin/role-templates", async (_request, reply) => {
+    return reply.send({ templates: ROLE_TEMPLATES });
+  });
+
+  app.post<{ Params: { idOrSlug: string } }>(
+    "/api/admin/roles/:idOrSlug/duplicate",
+    async (request, reply) => {
+      const svc = ensureAvailable(reply);
+      if (!svc) return;
+      const parsed = DuplicateRoleInputSchema.safeParse(request.body);
+      if (!parsed.success)
+        return reply.code(400).send({
+          code: "VALIDATION_ERROR",
+          error: "Dados inválidos para duplicação de role.",
+          issues: parsed.error.issues,
+        });
+      try {
+        const role = await svc.duplicateRole(
+          actorFromRequest(request),
+          request.params.idOrSlug,
+          parsed.data,
+        );
+        return reply.code(201).send({ role });
       } catch (err) {
         return handleRbacError(reply, err);
       }

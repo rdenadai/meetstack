@@ -18,12 +18,15 @@ import {
   EmailAlreadyExistsError,
   InvalidResetTokenError,
   LastAdminProtectionError,
+  UsernameAlreadyExistsError,
 } from "./errors.js";
 import { LAST_ADMIN_ADVISORY_LOCK_KEY } from "./rbac-catalog.js";
 
 export interface UserRecord {
   id: string;
   name: string;
+  username: string;
+  usernameNormalized: string;
   email: string;
   emailNormalized: string;
   passwordHash: string;
@@ -31,6 +34,7 @@ export interface UserRecord {
   avatarKey: string | null;
   status: UserStatus;
   mustChangePassword: boolean;
+  passwordChangedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   lastLoginAt: Date | null;
@@ -86,6 +90,8 @@ export interface IdentityRepository {
   getBootstrapState(): Promise<BootstrapStateRecord>;
   completeBootstrapAtomic(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -93,6 +99,8 @@ export interface IdentityRepository {
 
   createUser(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -104,12 +112,18 @@ export interface IdentityRepository {
   findUserByEmailNormalized(
     emailNormalized: string,
   ): Promise<UserRecord | null>;
+  findUserByUsernameNormalized(
+    usernameNormalized: string,
+  ): Promise<UserRecord | null>;
+  findUserByIdentifier(identifier: string): Promise<UserRecord | null>;
   listUsers(): Promise<UserRecord[]>;
   countActiveAdmins(): Promise<number>;
   updateUser(
     id: string,
     patch: Partial<{
       name: string;
+      username: string;
+      usernameNormalized: string;
       email: string;
       emailNormalized: string;
       passwordHash: string;
@@ -117,6 +131,7 @@ export interface IdentityRepository {
       avatarKey: string | null;
       status: UserStatus;
       mustChangePassword: boolean;
+      passwordChangedAt: Date | null;
       lastLoginAt: Date | null;
     }>,
   ): Promise<UserRecord | null>;
@@ -163,6 +178,8 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
   return {
     id: row.id,
     name: row.name,
+    username: row.username,
+    usernameNormalized: row.usernameNormalized,
     email: row.email,
     emailNormalized: row.emailNormalized,
     passwordHash: row.passwordHash,
@@ -170,6 +187,7 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     avatarKey: row.avatarKey,
     status: row.status as UserStatus,
     mustChangePassword: row.mustChangePassword,
+    passwordChangedAt: row.passwordChangedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     lastLoginAt: row.lastLoginAt,
@@ -214,6 +232,8 @@ export class PostgresIdentityRepository implements IdentityRepository {
 
   async completeBootstrapAtomic(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -232,12 +252,15 @@ export class PostgresIdentityRepository implements IdentityRepository {
         .insert(users)
         .values({
           name: input.name,
+          username: input.username,
+          usernameNormalized: input.usernameNormalized,
           email: input.email,
           emailNormalized: input.emailNormalized,
           passwordHash: input.passwordHash,
           role: "admin",
           status: "active",
           mustChangePassword: false,
+          passwordChangedAt: new Date(),
         })
         .returning();
       if (!created) {
@@ -263,6 +286,8 @@ export class PostgresIdentityRepository implements IdentityRepository {
 
   async createUser(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -275,12 +300,15 @@ export class PostgresIdentityRepository implements IdentityRepository {
         .insert(users)
         .values({
           name: input.name,
+          username: input.username,
+          usernameNormalized: input.usernameNormalized,
           email: input.email,
           emailNormalized: input.emailNormalized,
           passwordHash: input.passwordHash,
           role: input.role,
           status: input.status ?? "active",
           mustChangePassword: input.mustChangePassword ?? false,
+          passwordChangedAt: new Date(),
         })
         .returning();
       if (!created) throw new Error("Failed to insert user");
@@ -289,7 +317,15 @@ export class PostgresIdentityRepository implements IdentityRepository {
       const pgCode =
         (err as { code?: string; cause?: { code?: string } })?.code ??
         (err as { cause?: { code?: string } })?.cause?.code;
+      const constraint =
+        (err as { constraint?: string; cause?: { constraint?: string } })
+          ?.constraint ??
+        (err as { cause?: { constraint?: string } })?.cause?.constraint ??
+        "";
       if (pgCode === "23505") {
+        if (constraint.includes("username")) {
+          throw new UsernameAlreadyExistsError();
+        }
         throw new EmailAlreadyExistsError();
       }
       throw err;
@@ -316,6 +352,26 @@ export class PostgresIdentityRepository implements IdentityRepository {
     return rows[0] ? mapUser(rows[0]) : null;
   }
 
+  async findUserByUsernameNormalized(
+    usernameNormalized: string,
+  ): Promise<UserRecord | null> {
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.usernameNormalized, usernameNormalized))
+      .limit(1);
+    return rows[0] ? mapUser(rows[0]) : null;
+  }
+
+  async findUserByIdentifier(identifier: string): Promise<UserRecord | null> {
+    const norm = identifier.trim().toLowerCase();
+    if (!norm) return null;
+    if (norm.includes("@")) {
+      return this.findUserByEmailNormalized(norm);
+    }
+    return this.findUserByUsernameNormalized(norm);
+  }
+
   async listUsers(): Promise<UserRecord[]> {
     const rows = await this.db
       .select()
@@ -336,6 +392,8 @@ export class PostgresIdentityRepository implements IdentityRepository {
     id: string,
     patch: Partial<{
       name: string;
+      username: string;
+      usernameNormalized: string;
       email: string;
       emailNormalized: string;
       passwordHash: string;
@@ -343,6 +401,7 @@ export class PostgresIdentityRepository implements IdentityRepository {
       avatarKey: string | null;
       status: UserStatus;
       mustChangePassword: boolean;
+      passwordChangedAt: Date | null;
       lastLoginAt: Date | null;
     }>,
   ): Promise<UserRecord | null> {
@@ -646,6 +705,7 @@ export class InMemoryIdentityRepository implements IdentityRepository {
   };
   private readonly usersById = new Map<string, UserRecord>();
   private readonly usersByEmail = new Map<string, string>();
+  private readonly usersByUsername = new Map<string, string>();
   private readonly sessionsById = new Map<string, AuthSessionRecord>();
   private readonly sessionsByHash = new Map<string, string>();
   private readonly resetTokensByHash = new Map<
@@ -660,6 +720,8 @@ export class InMemoryIdentityRepository implements IdentityRepository {
 
   async completeBootstrapAtomic(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -671,6 +733,8 @@ export class InMemoryIdentityRepository implements IdentityRepository {
     const user: UserRecord = {
       id: randomUUID(),
       name: input.name,
+      username: input.username,
+      usernameNormalized: input.usernameNormalized,
       email: input.email,
       emailNormalized: input.emailNormalized,
       passwordHash: input.passwordHash,
@@ -678,6 +742,7 @@ export class InMemoryIdentityRepository implements IdentityRepository {
       avatarKey: null,
       status: "active",
       mustChangePassword: false,
+      passwordChangedAt: now,
       createdAt: now,
       updatedAt: now,
       lastLoginAt: null,
@@ -689,11 +754,14 @@ export class InMemoryIdentityRepository implements IdentityRepository {
     };
     this.usersById.set(user.id, user);
     this.usersByEmail.set(user.emailNormalized, user.id);
+    this.usersByUsername.set(user.usernameNormalized, user.id);
     return { ...user };
   }
 
   async createUser(input: {
     name: string;
+    username: string;
+    usernameNormalized: string;
     email: string;
     emailNormalized: string;
     passwordHash: string;
@@ -704,10 +772,15 @@ export class InMemoryIdentityRepository implements IdentityRepository {
     if (this.usersByEmail.has(input.emailNormalized)) {
       throw new EmailAlreadyExistsError();
     }
+    if (this.usersByUsername.has(input.usernameNormalized)) {
+      throw new UsernameAlreadyExistsError();
+    }
     const now = new Date();
     const user: UserRecord = {
       id: randomUUID(),
       name: input.name,
+      username: input.username,
+      usernameNormalized: input.usernameNormalized,
       email: input.email,
       emailNormalized: input.emailNormalized,
       passwordHash: input.passwordHash,
@@ -715,12 +788,14 @@ export class InMemoryIdentityRepository implements IdentityRepository {
       avatarKey: null,
       status: input.status ?? "active",
       mustChangePassword: input.mustChangePassword ?? false,
+      passwordChangedAt: now,
       createdAt: now,
       updatedAt: now,
       lastLoginAt: null,
     };
     this.usersById.set(user.id, user);
     this.usersByEmail.set(user.emailNormalized, user.id);
+    this.usersByUsername.set(user.usernameNormalized, user.id);
     return { ...user };
   }
 
@@ -735,6 +810,23 @@ export class InMemoryIdentityRepository implements IdentityRepository {
     const id = this.usersByEmail.get(emailNormalized);
     if (!id) return null;
     return this.findUserById(id);
+  }
+
+  async findUserByUsernameNormalized(
+    usernameNormalized: string,
+  ): Promise<UserRecord | null> {
+    const id = this.usersByUsername.get(usernameNormalized);
+    if (!id) return null;
+    return this.findUserById(id);
+  }
+
+  async findUserByIdentifier(identifier: string): Promise<UserRecord | null> {
+    const norm = identifier.trim().toLowerCase();
+    if (!norm) return null;
+    if (norm.includes("@")) {
+      return this.findUserByEmailNormalized(norm);
+    }
+    return this.findUserByUsernameNormalized(norm);
   }
 
   async listUsers(): Promise<UserRecord[]> {
@@ -755,6 +847,8 @@ export class InMemoryIdentityRepository implements IdentityRepository {
     id: string,
     patch: Partial<{
       name: string;
+      username: string;
+      usernameNormalized: string;
       email: string;
       emailNormalized: string;
       passwordHash: string;
@@ -762,6 +856,7 @@ export class InMemoryIdentityRepository implements IdentityRepository {
       avatarKey: string | null;
       status: UserStatus;
       mustChangePassword: boolean;
+      passwordChangedAt: Date | null;
       lastLoginAt: Date | null;
     }>,
   ): Promise<UserRecord | null> {
@@ -776,6 +871,16 @@ export class InMemoryIdentityRepository implements IdentityRepository {
       }
       this.usersByEmail.delete(existing.emailNormalized);
       this.usersByEmail.set(patch.emailNormalized, id);
+    }
+    if (
+      patch.usernameNormalized &&
+      patch.usernameNormalized !== existing.usernameNormalized
+    ) {
+      if (this.usersByUsername.has(patch.usernameNormalized)) {
+        throw new UsernameAlreadyExistsError();
+      }
+      this.usersByUsername.delete(existing.usernameNormalized);
+      this.usersByUsername.set(patch.usernameNormalized, id);
     }
     const updated: UserRecord = {
       ...existing,

@@ -15,9 +15,11 @@ import {
   UserNotFoundError,
 } from "./errors.js";
 import {
+  deriveUsernameBase,
   generateSecureToken,
   hashPassword,
   normalizeEmail,
+  normalizeUsername,
   sha256Hex,
   timingSafeEqualString,
   verifyDummyPassword,
@@ -68,11 +70,15 @@ export function toPublicUser(user: UserRecord): PublicUser {
   return {
     id: user.id,
     name: user.name,
+    username: user.username,
     email: user.email,
     role: user.role,
     status: user.status,
     avatarKey: user.avatarKey,
     mustChangePassword: user.mustChangePassword,
+    passwordChangedAt: user.passwordChangedAt
+      ? user.passwordChangedAt.toISOString()
+      : null,
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
     lastLoginAt: user.lastLoginAt ? user.lastLoginAt.toISOString() : null,
@@ -161,9 +167,52 @@ export class IdentityService {
     };
   }
 
+  private async resolveUniqueUsername(
+    requestedUsername: string | undefined,
+    fallbackSource: string,
+  ): Promise<{ username: string; usernameNormalized: string }> {
+    if (requestedUsername !== undefined) {
+      const norm = normalizeUsername(requestedUsername);
+      return { username: norm, usernameNormalized: norm };
+    }
+    const base = deriveUsernameBase(fallbackSource);
+    let candidate = base;
+    let suffix = 2;
+    while (await this.repo.findUserByUsernameNormalized(candidate)) {
+      const suffixStr = String(suffix);
+      candidate = `${base.slice(0, 32 - suffixStr.length)}${suffixStr}`;
+      suffix += 1;
+    }
+    return { username: candidate, usernameNormalized: candidate };
+  }
+
+  async checkUsernameAvailability(rawUsername: string): Promise<{
+    available: boolean;
+    normalized: string;
+    suggestions: string[];
+  }> {
+    const normalized = deriveUsernameBase(rawUsername);
+    const existing = await this.repo.findUserByUsernameNormalized(normalized);
+    if (!existing) {
+      return { available: true, normalized, suggestions: [] };
+    }
+    const suggestions: string[] = [];
+    let suffix = 2;
+    while (suggestions.length < 3 && suffix < 50) {
+      const suffixStr = String(suffix);
+      const candidate = `${normalized.slice(0, 32 - suffixStr.length)}${suffixStr}`;
+      if (!(await this.repo.findUserByUsernameNormalized(candidate))) {
+        suggestions.push(candidate);
+      }
+      suffix += 1;
+    }
+    return { available: false, normalized, suggestions };
+  }
+
   async bootstrapFirstAdmin(
     input: {
       name: string;
+      username?: string;
       email: string;
       password: string;
       bootstrapToken?: string;
@@ -217,8 +266,14 @@ export class IdentityService {
     }
 
     const emailNormalized = normalizeEmail(input.email);
+    const { username, usernameNormalized } = await this.resolveUniqueUsername(
+      input.username,
+      input.name || emailNormalized,
+    );
     const created = await this.repo.completeBootstrapAtomic({
       name: input.name.trim(),
+      username,
+      usernameNormalized,
       email: input.email.trim(),
       emailNormalized,
       passwordHash,
@@ -244,15 +299,15 @@ export class IdentityService {
   // -------------------------------------------------------------------------
 
   async login(
-    input: { email: string; password: string },
+    input: { identifier?: string; email?: string; password: string },
     meta: RequestMeta = {},
   ): Promise<{
     user: PublicUser;
     rawToken: string;
     session: AuthSessionRecord;
   }> {
-    const emailNormalized = normalizeEmail(input.email);
-    const user = await this.repo.findUserByEmailNormalized(emailNormalized);
+    const rawIdentifier = (input.identifier ?? input.email ?? "").trim();
+    const user = await this.repo.findUserByIdentifier(rawIdentifier);
 
     if (!user) {
       await verifyDummyPassword(input.password);
@@ -387,6 +442,7 @@ export class IdentityService {
     await this.repo.updateUser(user.id, {
       passwordHash: newHash,
       mustChangePassword: false,
+      passwordChangedAt: this.now(),
     });
     // Revoke all existing sessions and rotate into a brand-new session
     await this.repo.revokeAllSessionsForUser(
@@ -499,6 +555,7 @@ export class IdentityService {
     actor: { userId?: string | null; role: string },
     input: {
       name: string;
+      username?: string;
       email: string;
       password: string;
       role: SystemRoleSlug;
@@ -517,10 +574,18 @@ export class IdentityService {
       );
     }
 
+    const emailNormalized = normalizeEmail(input.email);
+    const { username, usernameNormalized } = await this.resolveUniqueUsername(
+      input.username,
+      input.name || emailNormalized,
+    );
+
     const created = await this.repo.createUser({
       name: input.name.trim(),
+      username,
+      usernameNormalized,
       email: input.email.trim(),
-      emailNormalized: normalizeEmail(input.email),
+      emailNormalized,
       passwordHash,
       role: input.role,
       status: "active",
@@ -556,6 +621,7 @@ export class IdentityService {
     userId: string,
     patch: {
       name?: string;
+      username?: string;
       email?: string;
       role?: SystemRoleSlug;
       status?: UserStatus;
@@ -579,8 +645,22 @@ export class IdentityService {
       }
     }
 
+    const nextUsernameNorm =
+      patch.username !== undefined
+        ? normalizeUsername(patch.username)
+        : undefined;
+    const usernameChanged =
+      nextUsernameNorm !== undefined &&
+      nextUsernameNorm !== existing.usernameNormalized;
+    const emailChanged =
+      patch.email !== undefined &&
+      normalizeEmail(patch.email) !== existing.emailNormalized;
+
     const updated = await this.repo.updateUser(userId, {
       ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+      ...(nextUsernameNorm !== undefined
+        ? { username: nextUsernameNorm, usernameNormalized: nextUsernameNorm }
+        : {}),
       ...(patch.email !== undefined
         ? {
             email: patch.email.trim(),
@@ -595,11 +675,17 @@ export class IdentityService {
     });
     if (!updated) throw new UserNotFoundError();
 
-    // Immediately revoke all sessions if account was disabled or locked
-    if (patch.status && patch.status !== "active") {
+    // Immediately revoke all sessions if account was disabled/locked or identifier changed
+    if (
+      (patch.status && patch.status !== "active") ||
+      usernameChanged ||
+      emailChanged
+    ) {
       await this.repo.revokeAllSessionsForUser(
         userId,
-        `account_${patch.status}`,
+        patch.status && patch.status !== "active"
+          ? `account_${patch.status}`
+          : "identifier_changed",
         this.now(),
       );
     }
@@ -663,31 +749,61 @@ export class IdentityService {
   async adminResetUserPassword(
     actor: { userId?: string | null; role: string },
     userId: string,
+    input?: { newPassword?: string; mustChangePassword?: boolean },
     meta: RequestMeta = {},
   ): Promise<{
-    temporaryPassword: string;
-    resetToken: string;
-    expiresAt: string;
+    ok: true;
+    temporaryPassword?: string;
+    resetToken?: string;
+    expiresAt?: string;
     revokedSessions: number;
+    mustChangePassword: boolean;
   }> {
     const existing = await this.repo.findUserById(userId);
     if (!existing) throw new UserNotFoundError();
 
-    const temporaryPassword = `Ms-${generateSecureToken(15)}`;
-    const passwordHash = await hashPassword(temporaryPassword);
+    if (existing.role === "admin" && actor.role !== "admin") {
+      throw new ForbiddenIamError(
+        "Não é permitido redefinir a senha de uma conta com privilégios superiores.",
+      );
+    }
+
+    const requireChange = input?.mustChangePassword ?? true;
+    const hasCustomPassword = Boolean(input?.newPassword);
+    const temporaryPassword = hasCustomPassword
+      ? undefined
+      : `Ms-${generateSecureToken(15)}`;
+    const rawPassword = input?.newPassword ?? temporaryPassword!;
+
+    let passwordHash: string;
+    try {
+      passwordHash = await hashPassword(rawPassword);
+    } catch (err) {
+      throw new IamError(
+        err instanceof Error ? err.message : "Senha inválida",
+        "WEAK_PASSWORD",
+        400,
+      );
+    }
+
     await this.repo.updateUser(userId, {
       passwordHash,
-      mustChangePassword: true,
+      passwordChangedAt: this.now(),
+      mustChangePassword: requireChange,
     });
 
-    const resetToken = generateSecureToken(32);
-    const expiresAt = new Date(this.now().getTime() + this.resetTtlMs);
-    await this.repo.createPasswordResetToken({
-      userId,
-      tokenHash: sha256Hex(resetToken),
-      issuedBy: "admin_reset",
-      expiresAt,
-    });
+    let resetToken: string | undefined;
+    let expiresAt: Date | undefined;
+    if (!hasCustomPassword) {
+      resetToken = generateSecureToken(32);
+      expiresAt = new Date(this.now().getTime() + this.resetTtlMs);
+      await this.repo.createPasswordResetToken({
+        userId,
+        tokenHash: sha256Hex(resetToken),
+        issuedBy: "admin_reset",
+        expiresAt,
+      });
+    }
 
     const revokedSessions = await this.repo.revokeAllSessionsForUser(
       userId,
@@ -702,14 +818,20 @@ export class IdentityService {
       targetType: "user",
       targetId: userId,
       ipAddress: meta.ipAddress ?? null,
-      metadata: { revokedSessions },
+      metadata: {
+        revokedSessions,
+        mustChangePassword: requireChange,
+        customPassword: hasCustomPassword,
+      },
     });
 
     return {
-      temporaryPassword,
-      resetToken,
-      expiresAt: expiresAt.toISOString(),
+      ok: true,
+      ...(temporaryPassword ? { temporaryPassword } : {}),
+      ...(resetToken ? { resetToken } : {}),
+      ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
       revokedSessions,
+      mustChangePassword: requireChange,
     };
   }
 

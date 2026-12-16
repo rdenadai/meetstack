@@ -78,6 +78,20 @@
       "when": 1797021001000,
       "tag": "0010_rbac_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797021002000,
+      "tag": "0011_rbac_role_status_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797021003000,
+      "tag": "0012_iam_username_and_password_changed",
+      "breakpoints": true
     }
   ]
 }

@@ -870,6 +870,10 @@ export const users = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
+    username: varchar("username", { length: 32 }).notNull(),
+    usernameNormalized: varchar("username_normalized", {
+      length: 32,
+    }).notNull(),
     email: text("email").notNull(),
     emailNormalized: text("email_normalized").notNull(),
     passwordHash: text("password_hash").notNull(),
@@ -879,6 +883,7 @@ export const users = pgTable(
     mustChangePassword: boolean("must_change_password")
       .notNull()
       .default(false),
+    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -889,6 +894,13 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex("users_email_normalized_unique").on(table.emailNormalized),
+    uniqueIndex("users_username_normalized_unique").on(
+      table.usernameNormalized,
+    ),
+    check(
+      "users_username_format",
+      sql`${table.usernameNormalized} ~ '^[a-z0-9][a-z0-9._-]{2,31}$'`,
+    ),
     index("users_status_idx").on(table.status),
   ],
 );
@@ -992,6 +1004,10 @@ export const roles = pgTable(
     displayName: text("display_name").notNull(),
     description: text("description"),
     isSystem: boolean("is_system").notNull().default(false),
+    status: text("status").notNull().default("active"),
+    version: integer("version").notNull().default(1),
+    icon: text("icon"),
+    color: text("color"),
     scopeType: text("scope_type").notNull().default("global"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -1002,6 +1018,8 @@ export const roles = pgTable(
   },
   (table) => [
     check("roles_slug_lowercase", sql`${table.slug} = lower(${table.slug})`),
+    check("roles_status_valid", sql`${table.status} IN ('active', 'disabled')`),
+    check("roles_version_valid", sql`${table.version} >= 1`),
     check(
       "roles_scope_type_valid",
       sql`${table.scopeType} IN ('global', 'workspace', 'session')`,

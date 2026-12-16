@@ -8,6 +8,10 @@ export interface PermissionCatalogEntry {
   key: PermissionKey;
   module: string;
   description: string;
+  domain?: string;
+  dependencies?: PermissionKey[];
+  critical?: boolean;
+  delegable?: boolean;
 }
 
 export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = [
@@ -21,6 +25,14 @@ export const PERMISSION_CATALOG: readonly PermissionCatalogEntry[] = [
     module: "IAM & Users",
     description:
       "Create, update, activate/disable, reset password, and revoke sessions",
+  },
+  {
+    key: "users.reset_password",
+    module: "IAM & Users",
+    description: "Administratively reset passwords and revoke user sessions",
+    dependencies: ["users.read"],
+    critical: true,
+    delegable: false,
   },
   {
     key: "roles.read",
@@ -243,6 +255,63 @@ export const SYSTEM_ROLE_PRIORITY: readonly SystemRoleSlug[] = [
   "moderator",
   "viewer",
 ];
+
+export const ROLE_TEMPLATES = [
+  {
+    slug: "mc",
+    displayName: "MC",
+    description: "Event master of ceremonies",
+    permissions: [
+      "presentations.read",
+      "presentations.operate",
+      "public.participate",
+    ],
+  },
+  {
+    slug: "presenter",
+    displayName: "Presenter",
+    description: "Presentation operator",
+    permissions: [
+      "presentations.read",
+      "presentations.operate",
+      "presentations.moderate",
+    ],
+  },
+  {
+    slug: "volunteer",
+    displayName: "Volunteer",
+    description: "Event support volunteer",
+    permissions: ["public.participate", "results.export"],
+  },
+  {
+    slug: "moderator",
+    displayName: "Moderator",
+    description: "Audience and content moderator",
+    permissions: [
+      "presentations.read",
+      "presentations.moderate",
+      "wordcloud.moderate",
+      "raffle.manage",
+    ],
+  },
+  {
+    slug: "tech-operator",
+    displayName: "Tech Operator",
+    description: "Live technical operator",
+    permissions: [
+      "presentations.read",
+      "presentations.operate",
+      "quiz.operate",
+      "raffle.operate",
+      "racer.operate",
+    ],
+  },
+] as const satisfies ReadonlyArray<{
+  slug: string;
+  displayName: string;
+  description: string;
+  permissions: readonly PermissionKey[];
+}>;
 
 /**
  * Advisory lock key used in PostgreSQL transactions to serialize mutations that

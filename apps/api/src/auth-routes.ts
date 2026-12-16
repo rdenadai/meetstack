@@ -2,7 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   AdminCreateUserInputSchema,
+  AdminResetPasswordInputSchema,
   AdminUpdateUserInputSchema,
+  AdminUserListQuerySchema,
   BootstrapInputSchema,
   ChangePasswordInputSchema,
   ForgotPasswordInputSchema,
@@ -236,22 +238,31 @@ export function registerAuthRoutes(
       if (!svc) return;
 
       const body = LoginInputSchema.parse(request.body);
-      const normalizedEmail = body.email.trim().toLowerCase();
+      const rawIdentifier = (body.identifier ?? body.email ?? "").trim();
+      const normalizedIdentifier = rawIdentifier.toLowerCase();
 
       const ipQuota = await limiter.consume(
         `auth:login:ip:${request.ip}`,
         10,
         900,
       );
-      const emailQuota = await limiter.consume(
-        `auth:login:email:${normalizedEmail}`,
+      const identifierQuota = await limiter.consume(
+        `auth:login:id:${normalizedIdentifier}`,
         10,
         900,
       );
-      if (!ipQuota.allowed || !emailQuota.allowed) {
+      const resolvedUser = await svc
+        .getRepository()
+        .findUserByIdentifier(normalizedIdentifier);
+      const userQuota = resolvedUser
+        ? await limiter.consume(`auth:login:user:${resolvedUser.id}`, 10, 900)
+        : { allowed: true, retryAfterSeconds: 0 };
+
+      if (!ipQuota.allowed || !identifierQuota.allowed || !userQuota.allowed) {
         const retryAfter = Math.max(
           ipQuota.retryAfterSeconds,
-          emailQuota.retryAfterSeconds,
+          identifierQuota.retryAfterSeconds,
+          userQuota.retryAfterSeconds,
         );
         return reply.code(429).header("Retry-After", String(retryAfter)).send({
           code: "RATE_LIMITED",
@@ -295,6 +306,29 @@ export function registerAuthRoutes(
     routes.post("/api/auth/change-password", async (request, reply) => {
       const ctx = await requireAuthenticated(request, reply, true);
       if (!ctx) return;
+
+      const userQuota = await limiter.consume(
+        `auth:change-password:user:${ctx.authCtx.user.id}`,
+        5,
+        900,
+      );
+      const ipQuota = await limiter.consume(
+        `auth:change-password:ip:${request.ip}`,
+        5,
+        900,
+      );
+      if (!userQuota.allowed || !ipQuota.allowed) {
+        const retryAfter = Math.max(
+          userQuota.retryAfterSeconds,
+          ipQuota.retryAfterSeconds,
+        );
+        return reply.code(429).header("Retry-After", String(retryAfter)).send({
+          code: "RATE_LIMITED",
+          error:
+            "Muitas tentativas de alteração de senha. Tente novamente mais tarde.",
+        });
+      }
+
       const body = ChangePasswordInputSchema.parse(request.body);
       const { rawToken, session } = await ctx.svc.changePassword(
         ctx.authCtx,
@@ -360,6 +394,29 @@ export function registerAuthRoutes(
           requestId: request.id,
         });
         return;
+      }
+      const rawBody =
+        request.body !== null &&
+        typeof request.body === "object" &&
+        !Array.isArray(request.body)
+          ? (request.body as Record<string, unknown>)
+          : null;
+      if (rawBody) {
+        const forbiddenFields = [
+          "role",
+          "roles",
+          "permissions",
+          "status",
+          "email",
+          "mustChangePassword",
+        ];
+        if (forbiddenFields.some((field) => field in rawBody)) {
+          return reply.code(403).send({
+            code: "FORBIDDEN_PROFILE_FIELD",
+            error:
+              "Alteração de perfil de acesso ou campos protegidos não permitida.",
+          });
+        }
       }
       const body = UpdateProfileInputSchema.parse(request.body);
       const user = await ctx.svc.updateOwnProfile(
@@ -450,8 +507,34 @@ export function registerAuthRoutes(
     routes.get("/api/admin/users", async (request, reply) => {
       const ctx = await requireAdminActor(request, reply, false);
       if (!ctx) return;
-      const users = await ctx.svc.adminListUsers();
-      return { users };
+      const query = AdminUserListQuerySchema.parse(request.query ?? {});
+      const allUsers = await ctx.svc.adminListUsers();
+      const filtered = allUsers.filter((user) => {
+        const haystack =
+          `${user.name} ${user.username} ${user.email}`.toLowerCase();
+        return (
+          (!query.search || haystack.includes(query.search.toLowerCase())) &&
+          (!query.status || user.status === query.status) &&
+          (!query.role || user.role === query.role)
+        );
+      });
+      const start = (query.page - 1) * query.pageSize;
+      const users = filtered.slice(start, start + query.pageSize);
+      return {
+        users,
+        pagination: {
+          page: query.page,
+          pageSize: query.pageSize,
+          total: filtered.length,
+          totalPages: Math.ceil(filtered.length / query.pageSize),
+        },
+        summary: {
+          total: allUsers.length,
+          active: allUsers.filter((u) => u.status === "active").length,
+          disabled: allUsers.filter((u) => u.status === "disabled").length,
+          locked: allUsers.filter((u) => u.status === "locked").length,
+        },
+      };
     });
 
     routes.get("/api/admin/users/:id", async (request, reply) => {
@@ -508,17 +591,43 @@ export function registerAuthRoutes(
       return { user };
     });
 
+    routes.get("/api/admin/users/check-username", async (request, reply) => {
+      const ctx = await requireAdminActor(request, reply, false);
+      if (!ctx) return;
+      const { username } = z
+        .object({ username: z.string().trim().min(1).max(160) })
+        .parse(request.query ?? {});
+      return ctx.svc.checkUsernameAvailability(username);
+    });
+
     routes.post(
       "/api/admin/users/:id/reset-password",
       async (request, reply) => {
         const ctx = await requireAdminActor(request, reply, true);
         if (!ctx) return;
+        const quota = await limiter.consume(
+          `auth:admin-reset:${ctx.actor.userId ?? request.ip}`,
+          10,
+          900,
+        );
+        if (!quota.allowed) {
+          return reply
+            .code(429)
+            .header("Retry-After", String(quota.retryAfterSeconds))
+            .send({
+              code: "RATE_LIMITED",
+              error:
+                "Muitas redefinições de senha. Aguarde antes de tentar novamente.",
+            });
+        }
         const { id } = z
           .object({ id: z.string().uuid() })
           .parse(request.params);
+        const body = AdminResetPasswordInputSchema.parse(request.body ?? {});
         const result = await ctx.svc.adminResetUserPassword(
           ctx.actor,
           id,
+          body,
           requestMeta(request),
         );
         rbacHooks?.authorizationService?.invalidateUser(id);

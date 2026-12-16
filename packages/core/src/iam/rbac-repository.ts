@@ -47,6 +47,10 @@ export interface UpdateRoleRepoInput {
   displayName?: string;
   description?: string | null;
   scopeType?: RoleScopeType;
+  status?: "active" | "disabled";
+  icon?: string | null;
+  color?: string | null;
+  expectedVersion?: number;
 }
 
 export interface RbacRepository {
@@ -113,6 +117,10 @@ interface InMemoryRoleRow {
   scopeType: RoleScopeType;
   createdAt: Date;
   updatedAt: Date;
+  status: "active" | "disabled";
+  version: number;
+  icon: string | null;
+  color: string | null;
 }
 
 interface InMemoryUserRoleRow {
@@ -158,6 +166,10 @@ export class InMemoryRbacRepository implements RbacRepository {
         description: p.description,
         isSystem: true,
         createdAt: nowIso,
+        domain: p.domain ?? p.module,
+        dependencies: p.dependencies,
+        critical: p.critical ?? false,
+        delegable: p.delegable ?? true,
       });
     }
     const now = new Date();
@@ -172,6 +184,10 @@ export class InMemoryRbacRepository implements RbacRepository {
         scopeType: seed.scopeType,
         createdAt: now,
         updatedAt: now,
+        status: "active",
+        version: 1,
+        icon: null,
+        color: null,
       });
       this.rolesBySlug.set(seed.slug, id);
       this.rolePerms.set(id, new Set(seed.permissions));
@@ -195,6 +211,12 @@ export class InMemoryRbacRepository implements RbacRepository {
       permissions: perms,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
+      status: row.status,
+      version: row.version,
+      icon: row.icon,
+      color: row.color,
+      assignedUsersCount: this.userRolesList.filter((u) => u.roleId === row.id)
+        .length,
     };
   }
 
@@ -242,6 +264,10 @@ export class InMemoryRbacRepository implements RbacRepository {
       scopeType: input.scopeType,
       createdAt: now,
       updatedAt: now,
+      status: "active",
+      version: 1,
+      icon: null,
+      color: null,
     };
     this.rolesById.set(id, row);
     this.rolesBySlug.set(slug, id);
@@ -264,6 +290,10 @@ export class InMemoryRbacRepository implements RbacRepository {
     if (patch.scopeType !== undefined) {
       row.scopeType = patch.scopeType;
     }
+    if (patch.status !== undefined) row.status = patch.status;
+    if (patch.icon !== undefined) row.icon = patch.icon;
+    if (patch.color !== undefined) row.color = patch.color;
+    row.version += 1;
     row.updatedAt = new Date();
     return this.toRoleRecord(row);
   }
@@ -480,7 +510,7 @@ export class InMemoryRbacRepository implements RbacRepository {
     const permSet = new Set<PermissionKey>();
     for (const ur of matching) {
       const role = this.rolesById.get(ur.roleId);
-      if (!role) continue;
+      if (!role || role.status === "disabled") continue;
       roleSummaries.push({
         id: role.id,
         slug: role.slug,
@@ -642,6 +672,10 @@ export class PostgresRbacRepository implements RbacRepository {
       permissions: (permsByRole.get(r.id) ?? []).sort(),
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
+      status: r.status as "active" | "disabled",
+      version: r.version,
+      icon: r.icon,
+      color: r.color,
     }));
   }
 
@@ -726,6 +760,10 @@ export class PostgresRbacRepository implements RbacRepository {
         permissions: [...new Set(input.permissions)].sort(),
         createdAt: created.createdAt.toISOString(),
         updatedAt: created.updatedAt.toISOString(),
+        status: created.status as "active" | "disabled",
+        version: created.version,
+        icon: created.icon,
+        color: created.color,
       };
     });
   }
@@ -747,6 +785,10 @@ export class PostgresRbacRepository implements RbacRepository {
     if (patch.scopeType !== undefined) {
       updateValues.scopeType = patch.scopeType;
     }
+    if (patch.status !== undefined) updateValues.status = patch.status;
+    if (patch.icon !== undefined) updateValues.icon = patch.icon;
+    if (patch.color !== undefined) updateValues.color = patch.color;
+    updateValues.version = sql`${rolesTable.version} + 1` as unknown as number;
     const [updated] = await this.db
       .update(rolesTable)
       .set(updateValues)
@@ -817,6 +859,10 @@ export class PostgresRbacRepository implements RbacRepository {
         permissions: [...new Set(permissionKeys)].sort(),
         createdAt: (updated ?? role).createdAt.toISOString(),
         updatedAt: (updated ?? role).updatedAt.toISOString(),
+        status: (updated ?? role).status as "active" | "disabled",
+        version: (updated ?? role).version,
+        icon: (updated ?? role).icon,
+        color: (updated ?? role).color,
       };
     });
   }
@@ -1038,6 +1084,7 @@ export class PostgresRbacRepository implements RbacRepository {
       .where(
         and(
           eq(userRolesTable.userId, userId),
+          eq(rolesTable.status, "active"),
           inArray(
             userRolesTable.workspaceId,
             workspaceId === "global" ? ["global"] : ["global", workspaceId],
@@ -1047,6 +1094,14 @@ export class PostgresRbacRepository implements RbacRepository {
 
     // Safe backfill if user was created before RBAC assignment
     if (roleRows.length === 0) {
+      const assigned = await this.db
+        .select({ id: userRolesTable.roleId })
+        .from(userRolesTable)
+        .where(eq(userRolesTable.userId, userId))
+        .limit(1);
+      if (assigned.length > 0) {
+        return { userId, workspaceId, roles: [], permissions: [] };
+      }
       const [user] = await this.db
         .select({ role: usersTable.role })
         .from(usersTable)

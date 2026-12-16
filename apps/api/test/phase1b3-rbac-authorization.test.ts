@@ -219,7 +219,7 @@ describe("Phase 1B.3 — RBAC, Authorization, Legacy Token Removal & 1B.2 Remedi
         headers: admin.headers,
       });
       expect(permsRes.statusCode).toBe(200);
-      expect(permsRes.json().permissions).toHaveLength(25);
+      expect(permsRes.json().permissions).toHaveLength(26);
 
       const rolesRes = await app.inject({
         method: "GET",
@@ -413,7 +413,22 @@ describe("Phase 1B.3 — RBAC, Authorization, Legacy Token Removal & 1B.2 Remedi
         url: `/api/admin/roles/${customRoleId}`,
         headers: admin.headers,
       });
-      expect(delCustom.statusCode).toBe(204);
+      expect(delCustom.statusCode).toBe(409);
+      expect(delCustom.json().code).toBe("ROLE_IN_USE");
+
+      const unassignCustom = await app.inject({
+        method: "DELETE",
+        url: `/api/admin/users/${user.userId}/roles/${customRoleId}`,
+        headers: admin.headers,
+      });
+      expect(unassignCustom.statusCode).toBe(200);
+
+      const deleteAfterUnassign = await app.inject({
+        method: "DELETE",
+        url: `/api/admin/roles/${customRoleId}`,
+        headers: admin.headers,
+      });
+      expect(deleteAfterUnassign.statusCode).toBe(204);
 
       // After custom role deletion, user immediately loses roles.manage
       const postRevoke = await app.inject({

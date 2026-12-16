@@ -56,6 +56,12 @@ export class EmailAlreadyExistsError extends IamError {
   }
 }
 
+export class UsernameAlreadyExistsError extends IamError {
+  constructor() {
+    super("Nome de usuário já cadastrado.", "USERNAME_ALREADY_EXISTS", 409);
+  }
+}
+
 export class InvalidResetTokenError extends IamError {
   constructor() {
     super(

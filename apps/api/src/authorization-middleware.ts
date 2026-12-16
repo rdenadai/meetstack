@@ -121,6 +121,10 @@ export function classifyHttpRoute(
     };
   }
 
+  if (method === "GET" && urlPath === "/api/admin/role-templates") {
+    return { accessClass: "PERMISSION_REQUIRED", permission: "roles.read" };
+  }
+
   // 6. Admin RBAC Roles & Permissions
   if (
     urlPath.startsWith("/api/admin/roles") ||

@@ -23,6 +23,32 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function normalizeUsername(username: string): string {
+  return username.trim().toLowerCase();
+}
+
+export function isValidUsername(username: string): boolean {
+  return /^[a-z0-9][a-z0-9._-]{2,31}$/.test(normalizeUsername(username));
+}
+
+export function deriveUsernameBase(nameOrEmail: string): string {
+  const source = nameOrEmail.includes("@")
+    ? (nameOrEmail.split("@")[0] ?? nameOrEmail)
+    : nameOrEmail;
+  const ascii = source
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, ".")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .replace(/\.{2,}/g, ".");
+  const base =
+    ascii.length >= 3
+      ? ascii.slice(0, 32)
+      : `${ascii || "user"}`.padEnd(3, "0");
+  return /^[a-z0-9]/.test(base) ? base : `u${base}`.slice(0, 32);
+}
+
 export function validatePasswordStrength(password: string): void {
   if (typeof password !== "string" || password.length < 12) {
     throw new Error("A senha deve ter no mínimo 12 caracteres");
