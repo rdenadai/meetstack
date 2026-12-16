@@ -2,6 +2,7 @@ name: Release
 
 on:
   push:
+    branches: ["main"]
     tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
@@ -25,7 +26,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      should_release: ${{ steps.tag_release.outputs.should_release || steps.semver.outputs.should_release }}
+      should_release: ${{ steps.tag_release.outputs.should_release || steps.branch_docs.outputs.should_release || 'false' }}
       version: ${{ steps.tag_release.outputs.version || steps.semver.outputs.version }}
       tag: ${{ steps.tag_release.outputs.tag || steps.semver.outputs.tag }}
     steps:
@@ -38,13 +39,17 @@ jobs:
       - name: Enforce release ref and ancestry
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then
-            if ! printf '%s\n' "${GITHUB_REF}" | grep -Eq '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-              echo "Release aborted: tag push must match vX.Y.Z or vX.Y.Z-prerelease (got ${GITHUB_REF})."
-              exit 1
-            fi
-            git fetch origin main --depth=50 || true
-            if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
-              echo "Release aborted: ${GITHUB_SHA} is not an ancestor of origin/main."
+            if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+              echo "Verified branch: ${GITHUB_REF} @ ${GITHUB_SHA}"
+            elif printf '%s\n' "${GITHUB_REF}" | grep -Eq '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+              git fetch origin main --depth=50 || true
+              if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+                echo "Release aborted: ${GITHUB_SHA} is not an ancestor of origin/main."
+                exit 1
+              fi
+              echo "Verified tag: ${GITHUB_REF} @ ${GITHUB_SHA}"
+            else
+              echo "Release aborted: push ref must be refs/heads/main or refs/tags/vX.Y.Z (got ${GITHUB_REF})."
               exit 1
             fi
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -52,11 +57,11 @@ jobs:
               echo "Release aborted: workflow dispatch must run from refs/heads/main (got ${GITHUB_REF})."
               exit 1
             fi
+            echo "Verified branch: ${GITHUB_REF} @ ${GITHUB_SHA}"
           else
             echo "Release aborted: unsupported event ${GITHUB_EVENT_NAME}."
             exit 1
           fi
-          echo "Verified branch: ${GITHUB_REF} @ ${GITHUB_SHA}"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -65,7 +70,7 @@ jobs:
 
       - name: Validate tag against release documentation manifest
         id: tag_release
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -79,21 +84,31 @@ jobs:
 
       - name: Check Conventional Commit release eligibility
         id: semver
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           INPUT_VERSION: ${{ inputs.version }}
           RELEASE_NOTES_PATH: /tmp/release-notes.md
         run: node scripts/release-semver.mjs
 
-      - name: Validate versioned release documentation for manual dispatch
-        if: github.event_name == 'workflow_dispatch' && steps.semver.outputs.should_release == 'true'
+      - name: Validate versioned release documentation for main/dispatch
+        id: branch_docs
+        if: (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && steps.semver.outputs.should_release == 'true'
         env:
           VERSION: ${{ steps.semver.outputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          node scripts/release/validate-release-docs.mjs \
+          if node scripts/release/validate-release-docs.mjs \
             --version "${VERSION}" \
             --require-zero-pending \
-            --notes-path /tmp/release-notes.md
+            --notes-path /tmp/release-notes.md; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+              exit 1
+            fi
+            echo "Skipping automatic release on main: release docs for ${VERSION} are not yet finalized."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
 
   ci-gate:
     name: Mandatory Release CI Gate
@@ -106,7 +121,7 @@ jobs:
   publish-release:
     name: Publish Semantic Release
     needs: [verify-branch, ci-gate]
-    if: ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && needs.verify-branch.outputs.should_release == 'true'
+    if: ((github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && needs.verify-branch.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -129,7 +144,7 @@ jobs:
           TAG: ${{ needs.verify-branch.outputs.tag }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if [ "${EVENT_NAME}" = "push" ]; then
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             node scripts/release/validate-release-docs.mjs \
               --version "${VERSION}" \
               --tag "${TAG}" \
@@ -165,15 +180,19 @@ jobs:
             exit 1
           fi
 
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Idempotent guard: GitHub Release ${TAG} already exists."
+            exit 0
+          fi
+
           REMOTE_LINE=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" "refs/tags/${TAG}" | head -n 1 || true)
           if [ -n "${REMOTE_LINE}" ]; then
             EXISTING_SHA=$(echo "${REMOTE_LINE}" | awk '{print $1}')
-            if [ "${EXISTING_SHA}" = "${GITHUB_SHA}" ]; then
-              echo "Idempotent guard: remote tag ${TAG} already points to ${GITHUB_SHA}."
-              exit 0
+            if [ "${EXISTING_SHA}" != "${GITHUB_SHA}" ]; then
+              echo "Conflict: remote tag ${TAG} already exists on a different commit (${EXISTING_SHA})."
+              exit 1
             fi
-            echo "Conflict: remote tag ${TAG} already exists on a different commit (${EXISTING_SHA})."
-            exit 1
+            echo "Remote tag ${TAG} already points to ${GITHUB_SHA}; creating GitHub Release."
           fi
 
           PRE_FLAG=""
