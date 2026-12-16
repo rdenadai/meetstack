@@ -32,6 +32,7 @@ test.describe(
       await keepLocalPreferences(page);
       await page.goto("/tools/live-presentations");
       await fixture.login(page);
+      await fixture.login(page);
       await page
         .getByRole("button", { name: "Nova apresentação" })
         .first()
@@ -104,6 +105,7 @@ test.describe(
         .toContain('"presentationBetaImportModes":true');
 
       await page.goto("/tools/live-presentations");
+      await fixture.login(page);
       await page
         .getByRole("button", { name: /Nova apresentação|New presentation/i })
         .first()
