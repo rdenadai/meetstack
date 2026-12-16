@@ -94,8 +94,10 @@ export function engagementFixture() {
       const authGate = page.getByRole("button", {
         name: /Entrar na (minha )?conta|Sign in/i,
       });
+      const identifierSelector =
+        'input[autocomplete="username"]:visible, input[name="email"]:visible';
       if (
-        (await page.locator('input[name="email"]:visible').count()) === 0 &&
+        (await page.locator(identifierSelector).count()) === 0 &&
         (await authGate.count()) > 0
       ) {
         await authGate.first().click();
@@ -108,15 +110,15 @@ export function engagementFixture() {
       const loginForm = inDialog
         ? dialog.locator("form")
         : page
-            .locator('input[name="email"]:visible')
+            .locator(identifierSelector)
             .last()
             .locator("xpath=ancestor::form");
-      const emailInput = inDialog
-        ? loginForm.getByLabel("E-mail", { exact: true })
-        : loginForm.locator('input[name="email"]');
-      const passwordInput = inDialog
-        ? loginForm.getByLabel("Senha", { exact: true })
-        : loginForm.locator('input[name="password"]');
+      const emailInput = loginForm.locator(
+        'input[autocomplete="username"], input[name="email"]',
+      );
+      const passwordInput = loginForm.locator(
+        'input[type="password"], input[name="password"]',
+      );
       const loginSubmit = loginForm.getByRole("button", {
         name: /^Entrar$|^Sign in$/i,
       });

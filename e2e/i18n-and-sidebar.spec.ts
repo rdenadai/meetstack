@@ -37,7 +37,7 @@ test.describe(
         page.getByRole("button", { name: "Engajamento ao vivo" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Documentação" }),
+        page.getByRole("link", { name: "Documentação" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Configurações" }),
@@ -94,7 +94,7 @@ test.describe(
         page.getByRole("button", { name: "Overview" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Documentation" }),
+        page.getByRole("link", { name: "Documentation" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Settings" }),
@@ -140,7 +140,7 @@ test.describe(
         page.getByRole("button", { name: "Overview" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Documentation" }),
+        page.getByRole("link", { name: "Documentation" }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Settings" }),
@@ -215,7 +215,7 @@ test.describe(
       await expect(toolsButton).toHaveAttribute("aria-expanded", "false");
 
       // Navigate to Documentation
-      await page.getByRole("button", { name: "Documentação" }).click();
+      await page.getByRole("link", { name: "Documentação" }).click();
       await expect(page.locator("text=Guia do Organizador")).toBeVisible();
 
       // Navigate directly to Live Presentations route by URL
@@ -233,7 +233,7 @@ test.describe(
       await page.goto("/");
 
       // Navigate to Documentation
-      await page.getByRole("button", { name: "Documentação" }).click();
+      await page.getByRole("link", { name: "Documentação" }).click();
       await expect(page.locator("text=Guia do Organizador")).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Arquitetura" }),

@@ -30,6 +30,7 @@ test.describe("Tool access settings", { tag: "@mocked-functional" }, () => {
     }, testInfo) => {
       await page.goto("/settings/security");
       const panel = page.getByTestId("settings-security-panel");
+      await page.getByTestId("security-tab-access").click();
       await expect(panel.getByRole("switch")).toHaveCount(5);
       const toggle = panel.locator(
         `[role=switch][aria-describedby="policy-${feature}"]`,

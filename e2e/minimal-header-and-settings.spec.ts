@@ -124,7 +124,7 @@ test.describe(
       await expect(aside).toBeVisible();
 
       // Check order: Documentação precedes Configurações
-      const docsBtn = aside.getByRole("button", { name: "Documentação" });
+      const docsBtn = aside.getByRole("link", { name: "Documentação" });
       const settingsBtn = aside.getByRole("button", { name: "Configurações" });
       await expect(docsBtn).toBeVisible();
       await expect(settingsBtn).toBeVisible();
@@ -241,7 +241,7 @@ test.describe(
         page.getByRole("button", { name: "Settings" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Documentation" }),
+        page.getByRole("link", { name: "Documentation" }),
       ).toBeVisible();
 
       // Settings page translated

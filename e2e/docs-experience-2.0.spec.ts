@@ -13,7 +13,7 @@ test.describe("MeetStack Standalone Documentation Portal 2.1", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/settings");
+    await page.goto("/");
 
     const docsNavLink = page.getByTestId("sidebar-nav-docs");
     await expect(docsNavLink).toBeVisible();
@@ -34,9 +34,9 @@ test.describe("MeetStack Standalone Documentation Portal 2.1", () => {
       }),
     ).toHaveCount(0);
 
-    // Return to MeetStack via Sidebar Footer 2.0 returns to /settings
+    // Return to MeetStack via Sidebar Footer 2.0 returns to /
     await page.getByTestId("docs-return-to-workspace").click();
-    await expect(page).toHaveURL(/\/settings/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId("sidebar-nav-docs")).toBeVisible();
   });
 
@@ -109,7 +109,8 @@ test.describe("MeetStack Standalone Documentation Portal 2.1", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/docs");
+    await page.goto("/");
+    await page.getByTestId("sidebar-nav-docs").click();
 
     await expect(page.getByTestId("documentation-layout")).toBeVisible();
     await expect(page.getByTestId("docs-experience-root")).toBeVisible();
@@ -189,7 +190,7 @@ test.describe("MeetStack Standalone Documentation Portal 2.1", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/docs?doc=live-interactions");
+    await page.goto("/?doc=live-interactions");
     await expect(page).toHaveURL(/\/docs\/live-engagement\/live-quiz/);
     await expect(page.getByRole("heading", { level: 1 }).first()).toContainText(
       /Live Quiz|Quiz ao vivo/i,
@@ -200,7 +201,8 @@ test.describe("MeetStack Standalone Documentation Portal 2.1", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/docs");
+    await page.goto("/");
+    await page.getByTestId("sidebar-nav-docs").click();
 
     await page.getByTestId("docs-sidebar-search-trigger").click();
     const searchInput = page.locator("[role='dialog'] input").first();

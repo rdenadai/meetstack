@@ -7,22 +7,26 @@ test.describe("User Quick Settings Experience", () => {
     await page.goto("/tools/live-quiz");
     await expect(page.getByTestId("sidebar-user-trigger")).toBeVisible();
 
-    // Verify theme & language sync via UserPreferencesContext on /settings
-    await page.goto("/settings/appearance");
-    await expect(page.getByTestId("settings-appearance-panel")).toBeVisible();
+    // Open Theme Studio from User Quick Settings without leaving the tool route
+    await page.getByTestId("sidebar-user-trigger").click();
+    await page.getByTestId("user-menu-appearance").click();
+    await expect(page.getByTestId("theme-studio-dialog")).toBeVisible();
+    await page.getByTestId("theme-studio-tab-colors").click();
     await expect(page.getByTestId("accent-color-picker")).toBeVisible();
 
-    // Select personal accent color in Settings and verify persistence after reload
+    // Select personal accent color, apply, and verify persistence after reload
     await page.getByTestId("accent-color-2563eb").click();
-    await page.waitForTimeout(300);
+    await page.getByTestId("theme-studio-apply").click();
+    await expect(page.getByTestId("theme-studio-dialog")).toBeHidden();
     await page.reload();
-    await expect(page.getByTestId("accent-color-2563eb")).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    await expect(page.locator("html")).toHaveCSS("--color-accent", "#2563eb");
 
     // Restore default accent color
+    await page.getByTestId("sidebar-user-trigger").click();
+    await page.getByTestId("user-menu-appearance").click();
+    await page.getByTestId("theme-studio-tab-colors").click();
     await page.getByTestId("accent-color-reset-btn").click();
+    await page.getByTestId("theme-studio-apply").click();
   });
 
   test("mobile viewport (390x844) renders sidebar trigger without horizontal overflow", async ({

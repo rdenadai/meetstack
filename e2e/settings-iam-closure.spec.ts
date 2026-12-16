@@ -8,10 +8,18 @@ const SCREENSHOTS_DIR = path.resolve(
 );
 fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 
-const API_BASE = process.env.E2E_API_URL || "http://127.0.0.1:13002";
-const WEB_BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:15174";
+const API_BASE =
+  process.env.E2E_API_URL ||
+  `http://127.0.0.1:${process.env.E2E_API_PORT || 3102}`;
+const WEB_BASE =
+  process.env.E2E_BASE_URL ||
+  `http://127.0.0.1:${process.env.E2E_WEB_PORT || 3100}`;
 const BOOTSTRAP_TOKEN =
   process.env.MEETSTACK_BOOTSTRAP_TOKEN || "closure-bootstrap-token-123456";
+
+const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "r1-admin@example.test";
+const ADMIN_PASSWORD =
+  process.env.E2E_ADMIN_PASSWORD || "R1-Admin-password-2026!";
 
 test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
   test("Scenarios A, B, C, D + 9 screenshots", async ({ browser, page }) => {
@@ -28,8 +36,8 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
         {
           data: {
             name: "Admin Closure",
-            email: "admin-closure@meetstack.local",
-            password: "AdminClosurePassword123!",
+            email: ADMIN_EMAIL,
+            password: ADMIN_PASSWORD,
             bootstrapToken: BOOTSTRAP_TOKEN,
           },
         },
@@ -41,8 +49,8 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const loginRes = await page.request.post(`${API_BASE}/api/auth/login`, {
       data: {
-        email: "admin-closure@meetstack.local",
-        password: "AdminClosurePassword123!",
+        email: ADMIN_EMAIL,
+        password: ADMIN_PASSWORD,
       },
     });
     expect(loginRes.ok()).toBeTruthy();

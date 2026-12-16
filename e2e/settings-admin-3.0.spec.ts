@@ -38,14 +38,14 @@ test.describe("Settings & Administration 3.0", () => {
     await expect(
       page
         .getByTestId("settings-profile-panel")
-        .or(page.getByTestId("authentication-gate")),
+        .or(page.getByTestId("settings-admin-unauthorized")),
     ).toBeVisible();
 
     await page.goto("/settings/account-security");
     await expect(
       page
         .getByTestId("settings-account-security-panel")
-        .or(page.getByTestId("authentication-gate")),
+        .or(page.getByTestId("settings-admin-unauthorized")),
     ).toBeVisible();
   });
 
