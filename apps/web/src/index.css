@@ -1,8 +1,10 @@
 @import "../../../modules/live-presentations/src/presentation/live-presentation.css";
 @import "../../../modules/live-interactions/src/presentation/quiz-motion.css";
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../tailwind.config.js";
+@custom-variant dark (&:where(.dark, .dark *));
+@source "../../../packages/ui/src";
+@source "../../../modules";
 
 @layer base {
   /* MeetStack Original — Light */
