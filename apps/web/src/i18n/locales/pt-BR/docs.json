@@ -1,30 +1,134 @@
 {
-  "title": "Documentação & Guias de Operação",
-  "subtitle": "Instruções práticas de uso para organizadores de eventos e especificações arquiteturais para desenvolvimento e extensão de novos módulos.",
-  "badge": "MeetStack Event OS",
-  "tabs": {
-    "guide": "Guia do Organizador",
-    "architecture": "Arquitetura Técnica",
-    "infra": "Infraestrutura & DR"
-  },
-  "guides": {
-    "livePresentations": {
-      "title": "Apresentações ao vivo",
-      "subtitle": "Palco, Slides e Controle Remoto",
-      "step1": "1. Criar ou Carregar Deck: Use o gerenciador para carregar o deck de demonstração ou compor seus próprios slides com suporte a imagens, títulos e notas do orador.",
-      "step2": "2. Iniciar Sessão: Ao iniciar, um código de 6 caracteres é gerado com tokens administrativos independentes.",
-      "step3": "3. Abrir o Telão: Abra a rota /stage/:code em tela cheia no projetor. As imagens são pré-carregadas para funcionar offline se houver queda de Wi-Fi.",
-      "step4": "4. Controle pelo Celular: Abra a rota /remote/:code no smartphone para navegar os slides, ler notas privadas de orador e monitorar o cronômetro.",
-      "step5": "5. Interação da Plateia: Mostre o QR code na tela para que os participantes acessem /session/:code para enviar reações de aplauso/fogo e votar em enquetes."
+  "title": "Central de documentação",
+  "subtitle": "Guias práticos de instalação, configuração, operação ao vivo e arquitetura do MeetStack Event OS.",
+  "badge": "Central de documentação",
+  "portalBadge": "Documentação",
+  "overview": "Visão geral",
+  "backToMeetStack": "Voltar ao MeetStack",
+  "backToMeetStackSubtitle": "Acessar ferramentas",
+  "collapseSidebar": "Recolher menu lateral",
+  "expandSidebar": "Expandir menu lateral",
+  "skipToContent": "Ir para o conteúdo principal",
+  "openSidebar": "Abrir menu da documentação",
+  "closeSidebar": "Fechar menu da documentação",
+  "githubRepo": "GitHub",
+  "footerNote": "MeetStack Documentation · Local-First & Open Source",
+  "versionLabel": "Versão",
+  "searchPlaceholder": "Buscar na documentação...",
+  "searchShortcut": "Ctrl+K",
+  "searchButton": "Buscar",
+  "searchDialogTitle": "Buscar na documentação",
+  "searchDialogEmpty": "Digite para buscar guias, módulos, comandos ou conceitos.",
+  "searchDialogNoResults": "Nenhum resultado encontrado para",
+  "searchDialogHint": "Use ↑ ↓ para navegar, Enter para abrir e Esc para fechar.",
+  "home": {
+    "breadcrumbsRoot": "Documentação",
+    "quickStartTitle": "Primeiros passos",
+    "quickStartSubtitle": "Do primeiro acesso à operação em rede local com segurança.",
+    "quickStart": {
+      "startNow": {
+        "title": "Comece agora",
+        "description": "Visão geral do MeetStack, papéis de usuário e jornada do evento."
+      },
+      "selfHosted": {
+        "title": "Instalação self-hosted",
+        "description": "Suba o ambiente com Docker Compose, variáveis de ambiente e IAM inicial."
+      },
+      "firstEvent": {
+        "title": "Criando seu primeiro evento",
+        "description": "Configure sessões, compartilhe QR Codes e conduza o palco ao vivo."
+      },
+      "localFirst": {
+        "title": "Local-First",
+        "description": "Operação em rede LAN, cache offline no telão e persistência durável."
+      },
+      "admin": {
+        "title": "Administração",
+        "description": "IAM, RBAC, gerenciamento de módulos, temas e configurações."
+      }
     },
-    "liveRaffle": {
-      "title": "Live Raffle",
-      "subtitle": "Sorteios em Tempo Real no Telão",
-      "step1": "1. Abrir o Telão do Sorteio: Navegue até Live Raffle e posicione o telão no projetor principal.",
-      "step2": "2. Inscrição da Plateia: Os participantes escaneiam o QR code no telão para acessar /session e enviar seus nomes em tempo real.",
-      "step3": "3. Configurar Ganhadores: Selecione a quantidade de ganhadores (1 a 10) pelo seletor rápido.",
-      "step4": "4. Realizar o Sorteio: Clique em Sortear. O backend executa o Fisher-Yates criptográfico com reveal diferido de 5 segundos.",
-      "step5": "5. Vitória e Verificação: O nome vencedor é anunciado no telão com confetes e a tela do smartphone do ganhador é atualizada instantaneamente."
+    "toolsTitle": "Explore as ferramentas",
+    "toolsSubtitle": "Cinco módulos de engajamento ao vivo prontos para conectar palco e plateia.",
+    "openDocs": "Ler guia",
+    "openTool": "Abrir ferramenta",
+    "resourcesTitle": "Recursos adicionais",
+    "resourcesSubtitle": "Referências técnicas, operação, histórico de versões e demonstrações.",
+    "resources": {
+      "architecture": {
+        "title": "Arquitetura",
+        "description": "Monorepo modular, contratos Zod, realtime Socket.IO e adaptadores híbridos."
+      },
+      "backup": {
+        "title": "Backup e recovery",
+        "description": "Recovery Bundle v2.0.0, quiescência de escritas, restore e rollback."
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "description": "Diagnóstico de rede, Docker, sessões, imports e recuperação."
+      },
+      "releaseNotes": {
+        "title": "Release notes",
+        "description": "Notas de versão versionadas, escopo homologado e limitações conhecidas."
+      },
+      "repository": {
+        "title": "Repositório",
+        "description": "Código-fonte, issues e contribuições no GitHub."
+      },
+      "videos": {
+        "title": "Vídeos demonstrativos",
+        "description": "Apresentação oficial do MeetStack em PT-BR e EN no YouTube."
+      }
+    },
+    "releasesTitle": "Histórico de releases",
+    "releasesSubtitle": "Notas de versão versionadas ordenadas por versão semântica.",
+    "openRelease": "Ler notas de versão"
+  },
+  "article": {
+    "backToHome": "Voltar à Central",
+    "browseDocs": "Navegar na documentação",
+    "onThisPage": "Nesta página",
+    "noHeadings": "Sem subseções neste artigo.",
+    "previous": "Anterior",
+    "next": "Próximo",
+    "relatedGuides": "Guias relacionados",
+    "viewInRepo": "Ver no repositório",
+    "applicableVersion": "Versão aplicável",
+    "lastUpdated": "Atualizado em",
+    "copyCode": "Copiar código",
+    "copied": "Copiado!",
+    "fallbackNotice": "Tradução indisponível — exibindo em en",
+    "loading": "Carregando documento...",
+    "notFound": "Documento não encontrado."
+  },
+  "maturity": {
+    "stable": "Estável",
+    "available": "Disponível",
+    "beta": "Beta",
+    "experimental": "Experimental",
+    "prerelease": "Pré-release"
+  },
+  "categories": {
+    "getting-started": "Primeiros passos",
+    "live-engagement": "Engajamento ao vivo",
+    "administration": "Administração",
+    "event-management": "Gestão de eventos",
+    "infrastructure": "Infraestrutura e operação",
+    "developers": "Desenvolvedores",
+    "whats-new": "Novidades"
+  },
+  "release": {
+    "selector": "Versão",
+    "date": "Data da release",
+    "compare": "Comparar alterações",
+    "githubRelease": "GitHub Release",
+    "prerelease": "Pré-release",
+    "knownLimitations": "Limitações conhecidas",
+    "translationPending": "Tradução pendente: {{count}}",
+    "statuses": {
+      "published": "Publicada",
+      "candidate": "Candidato homologado — publicação pendente",
+      "prepared": "Em preparação — aguardando publicação",
+      "changelog-only": "Somente changelog"
     }
   }
 }

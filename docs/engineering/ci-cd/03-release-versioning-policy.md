@@ -11,7 +11,7 @@
 
 ## 2. Regras de Versionamento Semântico (SemVer 2.0.0)
 
-1. **Formato de tag:** `vMAJOR.MINOR.PATCH` (ex.: `v0.1.0`).
+1. **Formato de tag:** `vMAJOR.MINOR.PATCH` ou `vMAJOR.MINOR.PATCH-prerelease` (ex.: `v0.1.0`, `v0.3.0-rc.1`).
 2. **Release inicial:** quando não existe nenhuma tag estável `vX.Y.Z`, o motor usa a versão de `package.json` (`0.1.0` → `v0.1.0`).
 3. **Política de Breaking Changes na série `0.x`:**
    - Durante a série `0.x`, a API pública ainda está em amadurecimento (SemVer 2.0.0 §4).
@@ -27,4 +27,6 @@
    - Qualquer versão manual ou `package.json` menor que a última tag estável é rejeitada com código de erro não-zero (`REGRESSIVE_PACKAGE_VERSION` / `REGRESSIVE_EXPLICIT_VERSION`).
    - Qualquer tag existente apontando para outro SHA falha imediatamente (`TAG_ALREADY_EXISTS`).
 7. **Idempotência:** reexecuções sobre o mesmo `GITHUB_SHA` já marcado com a tag alvo encerram com sucesso (`should_release=false`, `idempotent=true`) sem erro nem duplicação.
-8. **Consistência com `CHANGELOG.md`:** se existir seção `## [X.Y.Z]` no `CHANGELOG.md`, suas notas são usadas na GitHub Release; caso contrário, o GitHub gera automaticamente as notas dos PRs/commits (`--generate-notes`).
+8. **Fonte documental versionada:** a preparação gera `CHANGELOG.md`, `docs/releases/vX.Y.Z/release-notes.{pt-BR,en}.md`, cópias em `docs/published/` e `docs/releases/releases-manifest.json`. A publicação exige manifesto/checksums válidos e usa o corpo da release note versionada em inglês como conteúdo da GitHub Release; não há geração paralela de notas no momento da publicação.
+9. **Pré-releases:** `release-prepare.yml` aceita `release_type=prerelease` com versão SemVer pré-release; a publicação marca a GitHub Release como pré-release e ignora tags pré-release ao calcular a próxima baseline estável.
+10. **Imutabilidade histórica:** versões com status `published`/`candidate` ou tags existentes não podem ser regeradas; seções históricas do `CHANGELOG.md` são preservadas. Documentação preparada (`status=prepared`) pode ser regenerada de forma idempotente antes da publicação.

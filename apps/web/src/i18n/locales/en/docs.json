@@ -1,30 +1,134 @@
 {
-  "title": "Documentation & Operation Guides",
-  "subtitle": "Practical instructions for event organizers and architectural specifications for extending new modules.",
-  "badge": "MeetStack Event OS",
-  "tabs": {
-    "guide": "Organizer Guide",
-    "architecture": "Technical Architecture",
-    "infra": "Infrastructure & DR"
-  },
-  "guides": {
-    "livePresentations": {
-      "title": "Live Presentations",
-      "subtitle": "Stage, Slides and Remote Control",
-      "step1": "1. Create or Load Deck: Use the manager to load the demo deck or compose your slides with images, titles and speaker notes.",
-      "step2": "2. Start Session: Starting generates a 6-character code with isolated administrative tokens.",
-      "step3": "3. Open Stage: Open /stage/:code in fullscreen on the projector. Images preload to work offline during Wi-Fi drops.",
-      "step4": "4. Smartphone Remote: Open /remote/:code on your phone to navigate slides, read private speaker notes and track the timer.",
-      "step5": "5. Audience Interaction: Display the QR code on screen so attendees access /session/:code to send reactions and vote in polls."
+  "title": "Documentation Center",
+  "subtitle": "Practical guides for installation, configuration, live event operation, and MeetStack Event OS architecture.",
+  "badge": "Documentation Center",
+  "portalBadge": "Documentation",
+  "overview": "Overview",
+  "backToMeetStack": "Back to MeetStack",
+  "backToMeetStackSubtitle": "Access tools",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar",
+  "skipToContent": "Skip to main content",
+  "openSidebar": "Open documentation menu",
+  "closeSidebar": "Close documentation menu",
+  "githubRepo": "GitHub",
+  "footerNote": "MeetStack Documentation · Local-First & Open Source",
+  "versionLabel": "Version",
+  "searchPlaceholder": "Search documentation...",
+  "searchShortcut": "Ctrl+K",
+  "searchButton": "Search",
+  "searchDialogTitle": "Search documentation",
+  "searchDialogEmpty": "Type to search guides, modules, commands, or concepts.",
+  "searchDialogNoResults": "No results found for",
+  "searchDialogHint": "Use ↑ ↓ to navigate, Enter to open, and Esc to close.",
+  "home": {
+    "breadcrumbsRoot": "Documentation",
+    "quickStartTitle": "Quick Start",
+    "quickStartSubtitle": "From first launch to secure local-network event operation.",
+    "quickStart": {
+      "startNow": {
+        "title": "Start now",
+        "description": "MeetStack overview, user roles, and the live event journey."
+      },
+      "selfHosted": {
+        "title": "Self-hosted installation",
+        "description": "Spin up with Docker Compose, environment variables, and initial IAM."
+      },
+      "firstEvent": {
+        "title": "Creating your first event",
+        "description": "Configure sessions, share QR codes, and run the live stage."
+      },
+      "localFirst": {
+        "title": "Local-First",
+        "description": "LAN operation, offline stage cache, and durable persistence."
+      },
+      "admin": {
+        "title": "Administration",
+        "description": "IAM, RBAC, module management, themes, and settings."
+      }
     },
-    "liveRaffle": {
-      "title": "Live Raffle",
-      "subtitle": "Real-time Raffles on Stage",
-      "step1": "1. Open Raffle Stage: Navigate to Live Raffle and position the stage on the main projector.",
-      "step2": "2. Attendee Entry: Attendees scan the QR code to access /session and submit their names in real-time.",
-      "step3": "3. Configure Winners: Choose the number of winners (1 to 10) using the quick selector.",
-      "step4": "4. Run the Draw: Click Draw. The backend executes cryptographic Fisher-Yates with 5-second deferred reveal.",
-      "step5": "5. Victory & Verification: The winning name appears on screen with confetti and the winner's phone screen updates instantly."
+    "toolsTitle": "Explore the tools",
+    "toolsSubtitle": "Five live engagement modules built to connect stage and audience.",
+    "openDocs": "Read guide",
+    "openTool": "Open tool",
+    "resourcesTitle": "Additional resources",
+    "resourcesSubtitle": "Technical references, operations, release history, and demos.",
+    "resources": {
+      "architecture": {
+        "title": "Architecture",
+        "description": "Modular monorepo, Zod contracts, Socket.IO realtime, and hybrid adapters."
+      },
+      "backup": {
+        "title": "Backup & recovery",
+        "description": "Recovery Bundle v2.0.0, write quiescence, restore, and rollback."
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "description": "Network, Docker, sessions, imports, and recovery diagnostics."
+      },
+      "releaseNotes": {
+        "title": "Release notes",
+        "description": "Versioned release notes, validated scope, and known limitations."
+      },
+      "repository": {
+        "title": "Repository",
+        "description": "Source code, issues, and contributions on GitHub."
+      },
+      "videos": {
+        "title": "Demo videos",
+        "description": "Official MeetStack walkthroughs in PT-BR and EN on YouTube."
+      }
+    },
+    "releasesTitle": "Release history",
+    "releasesSubtitle": "Versioned release notes ordered by semantic version.",
+    "openRelease": "Read release notes"
+  },
+  "article": {
+    "backToHome": "Back to Center",
+    "browseDocs": "Browse documentation",
+    "onThisPage": "On this page",
+    "noHeadings": "No subsections in this article.",
+    "previous": "Previous",
+    "next": "Next",
+    "relatedGuides": "Related guides",
+    "viewInRepo": "View in repository",
+    "applicableVersion": "Applicable version",
+    "lastUpdated": "Last updated",
+    "copyCode": "Copy code",
+    "copied": "Copied!",
+    "fallbackNotice": "Translation unavailable — showing pt-BR",
+    "loading": "Loading document...",
+    "notFound": "Document not found."
+  },
+  "maturity": {
+    "stable": "Stable",
+    "available": "Available",
+    "beta": "Beta",
+    "experimental": "Experimental",
+    "prerelease": "Pre-release"
+  },
+  "categories": {
+    "getting-started": "Getting Started",
+    "live-engagement": "Live Engagement",
+    "administration": "Administration",
+    "event-management": "Event Management",
+    "infrastructure": "Infrastructure & Operations",
+    "developers": "Developers",
+    "whats-new": "What's New"
+  },
+  "release": {
+    "selector": "Version",
+    "date": "Release date",
+    "compare": "Compare changes",
+    "githubRelease": "GitHub Release",
+    "prerelease": "Pre-release",
+    "knownLimitations": "Known limitations",
+    "translationPending": "Translation pending: {{count}}",
+    "statuses": {
+      "published": "Published",
+      "candidate": "Homologated candidate — publication pending",
+      "prepared": "Prepared — awaiting publication",
+      "changelog-only": "Changelog only"
     }
   }
 }

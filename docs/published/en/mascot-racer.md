@@ -1,6 +1,23 @@
+---
+id: mascot-racer
+title: Mascot Racer
+description: A lightweight live race for event audiences.
+category: live-engagement
+order: 5
+locale: en
+slug: mascot-racer
+keywords: mascot, race, audience, animation
+audience: organizers
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/en/mascot-racer.md
+visibility: public
+---
+
 # Mascot Racer
 
-**Status:** Available (`v0.1.0`)
+**Status:** Available
 
 ## What it does
 

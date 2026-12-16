@@ -1,3 +1,20 @@
+---
+id: live-raffle
+title: Sorteios ao vivo
+description: Sorteios de audiência com seleção criptograficamente segura.
+category: live-engagement
+order: 2
+locale: pt-BR
+slug: live-raffle
+keywords: sorteio, vencedores, audiência, QR code
+audience: organizadores
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/pt-BR/live-raffle.md
+visibility: public
+---
+
 # Sorteios ao vivo
 
 **Status:** Disponível

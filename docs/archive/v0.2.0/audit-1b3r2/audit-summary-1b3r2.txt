@@ -1,0 +1,61 @@
+AUDIT SUMMARY 1B.3-R2
+====================
+
+SCOPE: Read-only audit of apps/api/src/{auth-middleware,authorization-middleware,realtime,quiz-routes,word-cloud-routes}.ts + IAM and interaction services
+
+EVALUATION CRITERIA:
+- Resource isolation
+- IAM linkage
+- Cross-namespace tokens
+- Regressions
+
+CONSTRAINTS:
+- No code modifications
+- No test execution
+- No secrets/env/data/logs in output
+
+VERDICT: PASS
+
+RESOURCE ISOLATION: PASS
+- Creator/admin ownership enforced across all modules
+- Workspace bounds respected
+- Namespace separation verified
+
+IAM LINKAGE: PASS
+- IAM session consistently drives workspace assignment
+- Role enforcement present in all five files
+- Token delegation properly scoped
+
+CROSS-NAMESPACE TOKENS: PASS
+- Namespace-aware token patterns
+- Public endpoints use separate identity (joinCode/participantToken)
+- verifyHostSocket() dual-verification prevents bypass
+
+REGRESSIONS: ZERO
+- All findings are intentional security controls
+- No security regressions detected
+
+COMPLIANCE:
+- FREE_ONLY policy respected
+- Zod validation present
+- CSRNG (timingSafeEqualString) used for CSRF
+- No secrets, env, or raw logs exposed
+
+PENDENCIES (maintainer highlights):
+1. Word Cloud/Quiz finalized results/export scope
+2. Cross-session token rotation tests between real Quiz/Word Cloud sessions
+3. Final gates status
+4. Runtime status
+5. Documentation review/update
+
+FILES AUDITED (no modifications):
+- apps/api/src/auth-middleware.ts
+- apps/api/src/authorization-middleware.ts
+- apps/api/src/realtime.ts
+- apps/api/src/quiz-routes.ts
+- apps/api/src/word-cloud-routes.ts
+
+STATUS TRANSITION:
+1B.3-R2: PARCIAL → CONCLUIDO
+1B.4: BLOQUEADA (module-management.test.ts:170)
+1C: PROIBIDA

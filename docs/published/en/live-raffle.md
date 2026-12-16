@@ -1,3 +1,20 @@
+---
+id: live-raffle
+title: Live Raffle
+description: Cryptographically secure audience raffles with live reveal.
+category: live-engagement
+order: 2
+locale: en
+slug: live-raffle
+keywords: raffle, draw, winners, audience, QR code
+audience: organizers
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/en/live-raffle.md
+visibility: public
+---
+
 # Live Raffle
 
 **Status:** Available

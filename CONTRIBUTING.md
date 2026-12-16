@@ -49,3 +49,10 @@ Antes de submeter uma nova ferramenta:
 2. Certifique-se de que o manifesto segue estritamente o schema `ToolManifestSchema`.
 3. Garanta que o módulo possui testes unitários em `modules/<tool-id>/test/`.
 4. Documente as capacidades declaradas e requisitos de runtime.
+
+## 4. Governança e Tomada de Decisão
+
+- **Modelo de contribuição:** `Fork -> Branch -> Implementação -> Testes e Quality Gates -> Pull Request -> Revisão -> Merge`.
+- **Mantenedores:** detêm direitos de merge, autoridade de sign-off de release e responsabilidade por segurança do repositório e integridade de escopo.
+- **Contribuidores:** submetem Pull Requests que satisfaçam os portões aplicáveis (`pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm build`, além dos validadores documentais quando aplicável).
+- **Decisões:** mudanças arquiteturais e novos módulos exigem um ADR em `docs/decisions/` e aprovação de mantenedor antes da implementação. Mudanças de produto seguem o roadmap oficial em `docs/roadmap/README.md`.

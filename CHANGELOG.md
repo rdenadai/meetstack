@@ -2,6 +2,20 @@
 
 All notable changes to MeetStack are documented in this file following Semantic Versioning.
 
+## [Unreleased] — Settings & Admin Experience
+
+### Added
+
+- **Appearance 3.0 / Theme Studio**: six theme families with light/dark variants, independent 15-color accent palette, interface density, personal-over-workspace-over-system precedence, contextual preview, reset-to-default, and persistence error retry.
+- **Admin Center 4.0**: institutional visual identity, Users administration, Roles & Permission Matrix (dynamic RBAC), Module Manager 3.0 tabs, infrastructure status, data/recovery, and audit views.
+- **User Quick Settings** and personal preferences integrated with the settings registry.
+- **IAM Identity 2.0**: username or e-mail login, password policy and change tracking, local admin recovery (`pnpm admin:recover`), and migrations `0011_rbac_role_status_version.sql` / `0012_iam_username_and_password_changed.sql`.
+- **Documentation Portal**: explicit public docs catalog generated from `docs/published/` with PT-BR/EN parity, search index, categories, and release notes.
+
+### Changed
+
+- **Documentation governance**: root-level temporary reports moved to `docs/archive/` or removed; canonical documentation index updated; Makefile added `infra-status`, `infra-check`, and `storage-smoke` targets that were already referenced by documentation.
+
 ## [0.2.0] - 2026-12-15 — Foundation & Hardening
 
 ### Added

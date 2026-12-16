@@ -1,6 +1,23 @@
+---
+id: mascot-racer
+title: Mascot Racer
+description: Uma corrida ao vivo leve para a audiência do evento.
+category: live-engagement
+order: 5
+locale: pt-BR
+slug: mascot-racer
+keywords: mascote, corrida, audiência, animação
+audience: organizadores
+maturity: available
+since: 0.1.2
+lastUpdated: "2026-12-16"
+sourcePath: docs/published/pt-BR/mascot-racer.md
+visibility: public
+---
+
 # Mascot Racer
 
-**Status:** Disponível (`v0.1.0`)
+**Status:** Disponível
 
 ## O que faz
 
