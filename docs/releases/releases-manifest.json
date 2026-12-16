@@ -13,10 +13,7 @@
       "generatedAt": "2026-12-15T00:00:00.000Z",
       "compareUrl": "https://github.com/waltenne/meetstack/compare/v0.1.2...v0.2.0",
       "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.2.0",
-      "availableLanguages": [
-        "pt-BR",
-        "en"
-      ],
+      "availableLanguages": ["pt-BR", "en"],
       "documents": {
         "pt-BR": {
           "canonical": "docs/releases/v0.2.0/RELEASE_NOTES.pt-BR.md",
@@ -102,10 +99,7 @@
       "generatedAt": "2026-12-08T00:00:00.000Z",
       "compareUrl": null,
       "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.1.0",
-      "availableLanguages": [
-        "pt-BR",
-        "en"
-      ],
+      "availableLanguages": ["pt-BR", "en"],
       "documents": {
         "pt-BR": {
           "canonical": "docs/published/pt-BR/release-notes-v0.1.0.md",

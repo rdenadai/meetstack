@@ -910,7 +910,7 @@
         "Reserva R-A: risco residual de imagem base upstream (`CVE-2026-136270` na `libc6` do `cloudflare/cloudflared:2026.12.0` opcional), aguardando rebuild upstream Debian e aceite explícito do mantenedor no passo 4 do runbook.",
         "Reserva R-B: débito de fixture pré-IAM em `apps/api/test/presentation-import.test.ts:309`, diferido para a `v0.2.1`.",
         "Capacidade: o teste de estresse de 500 participantes (500-VU) não foi homologado; não declarar capacidade garantida de 500 participantes. Consulte [Capacidade e Limitações](?doc=capacity-and-limitations).",
-        "CI remoto: a execução remota do GitHub Actions (`ci.yml` e `security.yml`) permanece pendente de autorização explícita de push."
+        "CI remoto: validação remota do GitHub Actions (`ci.yml` e `security.yml`) executada no PR #33 em `release/v0.2.0`."
       ],
       "translationPending": 0
     }
@@ -2203,7 +2203,7 @@
         "Reservation R-A: residual upstream base-image risk (`CVE-2026-136270` in `libc6` of optional `cloudflare/cloudflared:2026.12.0`), pending upstream Debian rebuild and explicit maintainer sign-off at Publication Runbook Step 4.",
         "Reservation R-B: pre-IAM test fixture debt in `apps/api/test/presentation-import.test.ts:309`, deferred to `v0.2.1`.",
         "Capacity: the 500-participant (500-VU) stress test has NOT been homologated; do not declare guaranteed 500-participant capacity. See [Capacity & Limitations](?doc=capacity-and-limitations).",
-        "Remote CI: remote GitHub Actions execution (`ci.yml` and `security.yml`) remains pending explicit push authorization."
+        "Remote CI: remote GitHub Actions validation (`ci.yml` and `security.yml`) executed against PR #33 on `release/v0.2.0`."
       ],
       "translationPending": 0
     }
