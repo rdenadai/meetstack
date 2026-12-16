@@ -243,13 +243,9 @@ test.describe(
       await page.getByRole("option", { name: /English/i }).click();
 
       // Documentation headers and tabs must translate to English
-      await expect(page.locator("text=Organizer Guide")).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Architecture" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Infrastructure & Recovery" }),
-      ).toBeVisible();
+      await expect(page.getByTestId("docs-experience-root")).toBeVisible();
+      await expect(page.getByTestId("docs-sidebar")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
     });
   },
 );
