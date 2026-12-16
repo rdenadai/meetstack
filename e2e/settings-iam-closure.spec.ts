@@ -173,7 +173,7 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
       timeout: 10000,
     });
     await page.reload();
-    await expect(page.getByText("Mestre de cerimônias")).toBeVisible({
+    await expect(page.getByText(customRoleName).first()).toBeVisible({
       timeout: 10000,
     });
 
@@ -193,7 +193,7 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
       .fill("McClosurePassword123!");
     const roleSelect = dialog.locator("select");
     const customOption = await roleSelect
-      .locator("option", { hasText: "Mestre de cerimônias" })
+      .locator("option", { hasText: customRoleName })
       .getAttribute("value");
     if (customOption) {
       await roleSelect.selectOption(customOption);
@@ -278,7 +278,7 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
     };
     const mcRole = rolesJson.roles.find(
       (r) =>
-        r.slug === "mestre-de-cerimonias" || r.slug === "mestre-de-cerim-nias",
+        r.name === customRoleName || r.slug === customRoleName.toLowerCase(),
     );
     expect(mcRole).toBeTruthy();
     const revokeRes = await page.request.put(

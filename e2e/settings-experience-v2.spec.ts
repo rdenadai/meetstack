@@ -124,7 +124,7 @@ test.describe(
         "aria-checked",
         "true",
       );
-      await page.getByTestId("workspace-save-btn").click();
+      await page.getByTestId("workspace-branding-save-btn").click();
       await expect(page.getByText(/salvas|saved/i)).toBeVisible();
 
       await page.reload();
