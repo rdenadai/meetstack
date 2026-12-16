@@ -75,7 +75,7 @@ A versão `v0.2.0` consolida o endurecimento estrutural, segurança de container
 
 - `CVE-2025-68121` (`postgres:16-alpine` / `gosu`): comprovadamente não aplicável em runtime (apenas drop de privilégio + `execve`, sem uso de `crypto/tls`).
 - Porta `2000` de métricas do túnel opcional `cloudflared` documentada com orientação de restrição a loopback/redes confiáveis em produção.
-- Migrações de IAM/RBAC `0009_iam_identity.sql` e `0010_rbac_permissions.sql` (seguidas por `0011` e `0012` em desenvolvimento) e cookies `meetstack_session` (`HttpOnly`, `SameSite=Lax`, `Secure` para `__Host-`) aplicados.
+- Migrações de IAM/RBAC `0009_iam_identity.sql`, `0010_rbac_permissions.sql`, `0011_rbac_role_status_version.sql` e `0012_iam_username_and_password_changed.sql` e cookies `meetstack_session` (`HttpOnly`, `SameSite=Lax`, `Secure` para `__Host-`) aplicados.
 
 ## Compatibilidade
 
@@ -95,4 +95,4 @@ A versão `v0.2.0` consolida o endurecimento estrutural, segurança de container
 > - **Reserva R-A:** risco residual de imagem base upstream (`CVE-2026-136270` na `libc6` do `cloudflare/cloudflared:2026.12.0` opcional), aguardando rebuild upstream Debian e aceite explícito do mantenedor no passo 4 do runbook.
 > - **Reserva R-B:** débito de fixture pré-IAM em `apps/api/test/presentation-import.test.ts:309`, diferido para a `v0.2.1`.
 > - **Capacidade:** o teste de estresse de **500 participantes (500-VU)** não foi homologado; não declarar capacidade garantida de 500 participantes. Consulte [Capacidade e Limitações](?doc=capacity-and-limitations).
-> - **CI remoto:** a execução remota do GitHub Actions (`ci.yml` e `security.yml`) permanece pendente de autorização explícita de push.
+> - **CI remoto:** validação remota do GitHub Actions (`ci.yml` e `security.yml`) executada no PR `#33` em `release/v0.2.0`.

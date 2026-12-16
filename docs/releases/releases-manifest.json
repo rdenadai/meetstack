@@ -13,19 +13,22 @@
       "generatedAt": "2026-12-15T00:00:00.000Z",
       "compareUrl": "https://github.com/waltenne/meetstack/compare/v0.1.2...v0.2.0",
       "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.2.0",
-      "availableLanguages": ["pt-BR", "en"],
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
       "documents": {
         "pt-BR": {
           "canonical": "docs/releases/v0.2.0/RELEASE_NOTES.pt-BR.md",
           "published": "docs/published/pt-BR/release-notes-v0.2.0.md",
-          "checksum": "80b4ee8bda6fa449ddefe23e1a7495d1341c8b6f5bc140b0ae46e234e9d669e0",
+          "checksum": "73f0fec9bc5d366b6442098b8d9966b9944fbbb7ef9bacce7163e5ac5ddd1886",
           "canonicalChecksum": "8bc6bda2715930eecabd955547469e415374f941ecf547dcf1d9c86e19aacc08"
         },
         "en": {
           "canonical": "docs/releases/v0.2.0/RELEASE_NOTES.md",
           "published": "docs/published/en/release-notes-v0.2.0.md",
-          "checksum": "7ea473e7c85f60f13ab7cb1ac29929122b8e7c426aced195b11f3909063ea9c4",
-          "canonicalChecksum": "f6762b3ebaed30555d9a575ab2bad120040e9536ae68f694cdeb22d7857fa6a0"
+          "checksum": "ab25951bdceac96f849c10011ed678bb74227afdc1dc3cd856ef6f2d390eb705",
+          "canonicalChecksum": "2ff38c4cf058102ad109aa2554913bba24dd397fa6fce0f5ca1a0f9d2702882f"
         }
       },
       "knownLimitations": {
@@ -33,13 +36,13 @@
           "Reserva R-A: risco residual de imagem base upstream (`CVE-2026-136270` na `libc6` do `cloudflare/cloudflared:2026.12.0` opcional), aguardando rebuild upstream Debian e aceite explícito do mantenedor no passo 4 do runbook.",
           "Reserva R-B: débito de fixture pré-IAM em `apps/api/test/presentation-import.test.ts:309`, diferido para a `v0.2.1`.",
           "Capacidade: o teste de estresse de 500 participantes (500-VU) não foi homologado; não declarar capacidade garantida de 500 participantes. Consulte [Capacidade e Limitações](?doc=capacity-and-limitations).",
-          "CI remoto: a execução remota do GitHub Actions (`ci.yml` e `security.yml`) permanece pendente de autorização explícita de push."
+          "CI remoto: validação remota do GitHub Actions (`ci.yml` e `security.yml`) executada no PR #33 em `release/v0.2.0`."
         ],
         "en": [
           "Reservation R-A: residual upstream base-image risk (`CVE-2026-136270` in `libc6` of optional `cloudflare/cloudflared:2026.12.0`), pending upstream Debian rebuild and explicit maintainer sign-off at Publication Runbook Step 4.",
           "Reservation R-B: pre-IAM test fixture debt in `apps/api/test/presentation-import.test.ts:309`, deferred to `v0.2.1`.",
           "Capacity: the 500-participant (500-VU) stress test has NOT been homologated; do not declare guaranteed 500-participant capacity. See [Capacity & Limitations](?doc=capacity-and-limitations).",
-          "Remote CI: remote GitHub Actions execution (`ci.yml` and `security.yml`) remains pending explicit push authorization."
+          "Remote CI: remote GitHub Actions validation (`ci.yml` and `security.yml`) executed against PR #33 on `release/v0.2.0`."
         ]
       },
       "translationPending": [],
@@ -99,7 +102,10 @@
       "generatedAt": "2026-12-08T00:00:00.000Z",
       "compareUrl": null,
       "githubReleaseUrl": "https://github.com/waltenne/meetstack/releases/tag/v0.1.0",
-      "availableLanguages": ["pt-BR", "en"],
+      "availableLanguages": [
+        "pt-BR",
+        "en"
+      ],
       "documents": {
         "pt-BR": {
           "canonical": "docs/published/pt-BR/release-notes-v0.1.0.md",

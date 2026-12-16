@@ -6,10 +6,16 @@ MeetStack `v0.2.0` consolidates the Foundation & Hardening phases (R1–R6), del
 
 ## Key Highlights
 
-- **Security & IAM/RBAC**: Cookie-based sessions, CSRF enforcement, `TRUST_PROXY` validation, `CriticalRateLimiter`, and PostgreSQL-backed RBAC (`0009`–`0010`) with last-admin protection.
+- **Security & IAM/RBAC**: Cookie-based sessions, CSRF enforcement, `TRUST_PROXY` validation, `CriticalRateLimiter`, and PostgreSQL-backed RBAC (`0009`–`0012`, including role status/version and username/password-change tracking) with last-admin protection.
 - **Persistence & Disaster Recovery**: `AtomicJsonStore` (`fsync` + atomic rename) for all 7 durable JSON stores, coordinated Recovery Bundle v2.0.0 (`database/`, `objects/`, `local-state/`, `configuration/`, `metadata/`, `manifest.json`, `checksums.sha256`), and verified `v0.1.2 → v0.2.0` upgrade/rollback.
 - **Live Engagement & Local-First**: All 5 homologated modules (Live Presentations, Live Raffle, Live Quiz, Word Cloud, Mascot Racer) validated across 81 E2E tests (Campaigns A & B).
-- **Container Security**: `meetstack-r6-api:0.2.0-rc` and `meetstack-r6-web:0.2.0-rc` scanned with Trivy `0.77.0` (**0 CVEs, 0 secrets**), with CycloneDX and SPDX SBOMs.
+- **Container Security**: Application images (`api` and `web`) scanned with Trivy (**0 HIGH, 0 CRITICAL** on current candidate images), with CycloneDX SBOMs.
+
+## Known Reservations
+
+- **Status:** `GO WITH RESERVATIONS` (pending explicit maintainer sign-off for Reservation R-A).
+- **Reservation R-A:** residual upstream base-image risk (`CVE-2026-136270` in `libc6` / `libssl3t64` / `stdlib` of optional `cloudflare/cloudflared:2026.12.0`), pending upstream rebuild and explicit maintainer sign-off at Publication Runbook Step 4.
+- **Reservation R-B:** pre-IAM test fixture debt in `apps/api/test/presentation-import.test.ts:309`, deferred to `v0.2.1`.
 
 ## Capacity Statement
 
