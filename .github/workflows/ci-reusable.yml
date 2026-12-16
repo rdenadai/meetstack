@@ -265,6 +265,8 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci_ephemeral_pg_password
           S3_SECRET_ACCESS_KEY: ci_ephemeral_s3_secret
+          RUSTFS_SECRET_KEY: ci_ephemeral_s3_secret
+          MEETSTACK_BOOTSTRAP_TOKEN: ci_ephemeral_bootstrap_token
           DATABASE_MODE: local
           REDIS_MODE: local
           STORAGE_MODE: local
