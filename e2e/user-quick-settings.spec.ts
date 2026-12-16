@@ -4,7 +4,7 @@ test.describe("User Quick Settings Experience", () => {
   test("preferences dialogs work without route reload, sync with header/settings, and preserve tool state", async ({
     page,
   }) => {
-    await page.goto("/tools/live-quiz");
+    await page.goto("/tools/live-quiz", { waitUntil: "networkidle" });
     await expect(page.getByTestId("sidebar-user-trigger")).toBeVisible();
 
     // Open Theme Studio from User Quick Settings without leaving the tool route

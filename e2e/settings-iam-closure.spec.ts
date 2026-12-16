@@ -138,7 +138,7 @@ test.describe("Settings & IAM Integration Closure (Scenarios A-D)", () => {
     // Save custom role
     await page
       .getByTestId("role-editor-view")
-      .locator("button", { hasText: /Salvar|Criar perfil/i })
+      .locator("button", { hasText: /Salvar|Criar/i })
       .last()
       .click();
     // Confirm dialog if shown

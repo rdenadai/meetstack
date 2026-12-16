@@ -39,7 +39,7 @@ test.describe("Tool access settings", { tag: "@mocked-functional" }, () => {
       await toggle.click();
       await expect(toggle).toBeChecked({ checked: !original });
       await expect(panel.getByText(/^(Salvo|Saved)$/)).toBeVisible();
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded" });
       await expect(toggle).toBeChecked({ checked: !original });
       if (feature === "presentations") {
         await testInfo.attach("access-settings", {

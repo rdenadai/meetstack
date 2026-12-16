@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const e2eApiPort = Number(process.env.E2E_API_PORT || 3101);
 const e2eWebPort = Number(process.env.E2E_WEB_PORT || 5174);
-const e2eApiUrl = `http://127.0.0.1:${e2eApiPort}`;
-const e2eWebUrl = `http://127.0.0.1:${e2eWebPort}`;
+const e2eApiUrl = `http://localhost:${e2eApiPort}`;
+const e2eWebUrl = `http://localhost:${e2eWebPort}`;
 const externalServers = process.env.E2E_EXTERNAL_SERVERS === "1";
 const parseNonNegativeInt = (name: string, fallback: number) => {
   const raw = process.env[name];

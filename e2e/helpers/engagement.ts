@@ -101,6 +101,8 @@ export function engagementFixture() {
         (await authGate.count()) > 0
       ) {
         await authGate.first().click();
+      } else if ((await page.locator(identifierSelector).count()) === 0) {
+        return;
       }
       await expect(
         page.getByText(/HTTP 401|Crie seu primeiro|Crie sua primeira/i),

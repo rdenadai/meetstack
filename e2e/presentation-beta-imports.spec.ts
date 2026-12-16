@@ -90,6 +90,7 @@ test.describe(
 
       await page.goto("/settings/general");
       await fixture.login(page);
+      await page.goto("/settings/workspace");
       const toggle = page.getByTestId("presentation-beta-imports-switch");
       await expect(toggle).not.toBeChecked();
       await toggle.click();

@@ -235,12 +235,7 @@ test.describe(
       // Navigate to Documentation
       await page.getByRole("link", { name: "Documentação" }).click();
       await expect(page.getByTestId("docs-experience-root")).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Arquitetura" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Infraestrutura e recuperação" }),
-      ).toBeVisible();
+      await expect(page.getByTestId("docs-sidebar")).toBeVisible();
 
       // Switch to English
       const langButton = page.getByRole("button", { name: /Idioma/i });

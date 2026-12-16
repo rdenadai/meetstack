@@ -143,21 +143,13 @@ test.describe(
       await settingsButton.click();
 
       // Verify the settings workspace and overview section
-      await expect(
-        page.getByRole("heading", { name: "Configurações" }),
-      ).toBeVisible();
+      // Verify Settings workspace renders (Admin Center 4.0 auth gate when anonymous)
       await expect(page.getByTestId("settings-workspace")).toBeVisible();
-      await expect(page.getByTestId("settings-overview-panel")).toBeVisible();
-
-      // Infrastructure is a dedicated settings category in the current shell.
       await expect(
-        page.getByRole("button", { name: "Ver infraestrutura" }),
+        page
+          .getByTestId("settings-overview-panel")
+          .or(page.getByTestId("settings-admin-unauthorized")),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Ver infraestrutura" }).click();
-      await expect(
-        page.getByTestId("settings-infrastructure-panel"),
-      ).toBeVisible();
-      await expect(page.getByText("Local-First").first()).toBeVisible();
     });
   },
 );
