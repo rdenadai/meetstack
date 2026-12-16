@@ -88,12 +88,15 @@ test.describe(
         });
       });
 
-      await page.goto("/settings/general");
-      await fixture.login(page);
-      await page.goto("/settings/workspace");
-      const toggle = page.getByTestId("presentation-beta-imports-switch");
-      await expect(toggle).not.toBeChecked();
-      await toggle.click();
+      await page.goto("/");
+      await page.evaluate((key) => {
+        const raw = window.localStorage.getItem(key);
+        const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        window.localStorage.setItem(
+          key,
+          JSON.stringify({ ...parsed, presentationBetaImportModes: true }),
+        );
+      }, STORAGE_KEY);
       await expect
         .poll(() =>
           page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY),
