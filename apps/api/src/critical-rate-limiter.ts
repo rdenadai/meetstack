@@ -41,10 +41,14 @@ export class CriticalRateLimiter {
     if (!this.requests.has(key) && this.requests.size >= this.capacity) {
       for (const [storedKey, entry] of this.requests)
         if (entry.expiresAt <= now) this.requests.delete(storedKey);
+      // Evict the least recently used key instead of denying every new key,
+      // so filling the map cannot lock out all clients.
       if (this.requests.size >= this.capacity)
-        return { allowed: false, retryAfterSeconds: 60 };
+        this.requests.delete(this.requests.keys().next().value!);
     }
     entries.push(now);
+    // Re-insert so Map order tracks recency for eviction.
+    this.requests.delete(key);
     this.requests.set(key, {
       timestamps: entries,
       expiresAt: now + windowSeconds * 1000,

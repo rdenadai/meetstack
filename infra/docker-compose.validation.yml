@@ -42,11 +42,15 @@ services:
       TUNNEL_URL: ""
       PUBLIC_URL: http://127.0.0.1:3100
       CORS_ORIGIN: "http://localhost:3100,http://127.0.0.1:3100"
+      TRUST_PROXY: 10.213.48.10
     ports: !override
       - "127.0.0.1:3102:3001"
 
   web:
     container_name: meetstack-r1-web
+    networks:
+      meetstack-network:
+        ipv4_address: 10.213.48.10
     ports: !override
       - "127.0.0.1:3100:8080"
 
@@ -57,6 +61,10 @@ services:
 networks:
   meetstack-network:
     name: meetstack-r1-network
+    # Distinct subnet so this stack can run next to the main one.
+    ipam:
+      config: !override
+        - subnet: 10.213.48.0/24
 
 volumes:
   meetstack_api_data:

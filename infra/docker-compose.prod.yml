@@ -1,6 +1,6 @@
 # ==============================================================================
 # MeetStack — Docker Compose Production Overrides
-# Minimal port exposure, hardening, restart policies, and resource limits
+# No published host ports (Tunnel provides access), restart policies, log rotation
 # ==============================================================================
 
 services:
@@ -41,7 +41,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    ports: []  # No ports exposed in production (Tunnel provides access)
+    ports: !reset [] # No ports exposed in production (Tunnel provides access)
     environment:
       NODE_ENV=production
 
@@ -52,7 +52,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    ports: []  # No ports exposed in production (Tunnel provides access)
+    ports: !reset [] # No ports exposed in production (Tunnel provides access)
 
   tunnel:
     restart: unless-stopped
@@ -61,5 +61,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    ports: !reset [] # Metrics stay on the internal network
     profiles:
       - tunnel

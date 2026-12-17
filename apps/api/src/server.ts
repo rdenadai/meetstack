@@ -214,6 +214,8 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     !process.env.VITEST &&
     process.env.LOG_LEVEL !== "silent";
   const app = fastify({
+    // Module error handlers must be registered in their own plugin scope.
+    allowErrorHandlerOverride: false,
     trustProxy: resolveTrustProxy(process.env.TRUST_PROXY),
     logger: enableLogger
       ? {

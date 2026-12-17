@@ -58,8 +58,9 @@ meetstack-network (bridge)
 ```
 
 - `apps/web` is served by Nginx Unprivileged (`nginx-unprivileged:alpine`) and proxies `/api` and `/socket.io` to `api`.
-- The production override removes published API/Web host ports; access is intended through a reverse proxy or tunnel.
-- The base tunnel service publishes the metrics port; in production restrict it to loopback or block it with the host firewall/compose override. Never expose PostgreSQL, Redis, or RustFS directly to the public internet.
+- `meetstack-network` uses the fixed subnet `10.213.47.0/24`; `web` (`10.213.47.10`) and `tunnel` (`10.213.47.11`) have fixed addresses and are the API's default `TRUST_PROXY`, so login rate limits see the real client IP from `X-Forwarded-For`. If you change the subnet or put another proxy in front of the API, set `TRUST_PROXY` to match.
+- The production override removes published API, Web, and tunnel metrics host ports (`ports: !reset []`); access is intended through the tunnel or a reverse proxy.
+- The base tunnel service publishes the metrics port; outside the production override restrict it to loopback or block it with the host firewall. Never expose PostgreSQL, Redis, or RustFS directly to the public internet.
 - The development override adds debugging ports for Postgres/Redis/API/Web on separate host ports; do not use it as a production profile.
 
 ## Critical Environment Variables

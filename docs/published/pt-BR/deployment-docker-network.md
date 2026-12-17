@@ -58,8 +58,9 @@ meetstack-network (bridge)
 ```
 
 - `apps/web` é servido por Nginx Unprivileged (`nginx-unprivileged:alpine`) e faz proxy de `/api` e `/socket.io` para `api`.
-- O override de produção remove portas publicadas de API/Web no host; o acesso deve ocorrer por proxy reverso ou túnel.
-- O serviço de túnel da base publica a porta de métricas; em produção restrinja-a a loopback ou bloqueie via firewall/override do Compose. Nunca exponha PostgreSQL, Redis ou RustFS diretamente à internet.
+- `meetstack-network` usa a sub-rede fixa `10.213.47.0/24`; `web` (`10.213.47.10`) e `tunnel` (`10.213.47.11`) têm endereços fixos e são o `TRUST_PROXY` padrão da API, para que os limites de login vejam o IP real do cliente via `X-Forwarded-For`. Se mudar a sub-rede ou colocar outro proxy na frente da API, ajuste `TRUST_PROXY`.
+- O override de produção remove as portas publicadas de API, Web e métricas do túnel no host (`ports: !reset []`); o acesso deve ocorrer pelo túnel ou por proxy reverso.
+- O serviço de túnel da base publica a porta de métricas; fora do override de produção restrinja-a a loopback ou bloqueie via firewall do host. Nunca exponha PostgreSQL, Redis ou RustFS diretamente à internet.
 - O override de desenvolvimento adiciona portas de depuração para Postgres/Redis/API/Web em portas separadas do host; não use como perfil de produção.
 
 ## Variáveis de Ambiente Críticas
