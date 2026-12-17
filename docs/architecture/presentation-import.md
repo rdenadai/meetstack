@@ -18,6 +18,16 @@ PPTX passa por inspeção do ZIP (limite declarado de 100 MiB descompactado, rej
 
 Referências: [isolamento Bubblewrap](https://github.com/containers/bubblewrap/blob/main/README.md) e [parâmetros LibreOffice](https://help.libreoffice.org/latest/lt/text/shared/guide/start_parameters.html).
 
+## Pacotes Slidev
+
+`POST /api/presentations/import/slidev` recebe o ZIP gerado por `scripts/meetstack-slidev-pack.mjs` (`--base ./`, `routerMode: hash`, `--without-notes`). Todo arquivo de `dist/` precisa ter uma extensão estática conhecida (`html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `ttf`, `otf`, `wasm`, `mp4`, `webm`, `mp3`, `wav`, `ogg`); qualquer outro arquivo rejeita o pacote com `400 SLIDEV_FILE_TYPE_NOT_ALLOWED` antes de qualquer upload.
+
+O runtime é servido por `GET /api/presentations/decks/:id/runtime/<capability>/*`. A rota é pública no middleware, mas exige a capability: um HMAC-SHA256 do id do deck com o hash do token administrativo do deck como chave (segredo que nunca sai do backend). Não há variável de ambiente nova; a capability sobrevive a reinícios e funciona entre instâncias. Ela é gravada na URL do slide quando o deck é criado, então cópias do deck feitas pelo estúdio ao iniciar uma sessão continuam funcionando. Requisições sem capability, com capability inválida ou de outro deck retornam `403`/`404`. A capability fica no caminho (e no `<base href>` injetado) para que carregamentos relativos do SPA a carreguem.
+
+A plateia nunca recebe a URL do runtime: o estado público e `GET /api/presentations/:code/deck` sem token removem `externalEmbedUrl` de slides Slidev, pois o bundle contém todos os slides. Apenas respostas autorizadas (criação/leitura do deck com token, `stage-deck`, estado do host) a contêm. Decks Slidev importados antes dessa mudança têm URL sem capability e precisam ser reimportados. A capability não expira; revogue apagando e reimportando o deck. Ela aparece em logs de acesso HTTP, que devem ser tratados como sensíveis.
+
+Toda resposta do runtime usa CSP com `sandbox` (origem opaca, sem `allow-same-origin`); apenas HTML recebe `allow-scripts`. Um SVG com `<script>` aberto diretamente não executa nem lê a origem do MeetStack; como imagem, continua funcionando. Como o documento sandboxed tem origem `null` e scripts de módulo são requisições CORS, as respostas do runtime enviam `Access-Control-Allow-Origin: *` (o acesso é controlado pela capability, sem cookies). Assets usam `Cache-Control: private` para não ficarem em caches compartilhados.
+
 ## Validação
 
 Os testes HTTP usam um conversor injetado e verificam autenticação do deck, proxy público, limites e compensação. A conversão real é opt-in, pois exige ferramentas locais:

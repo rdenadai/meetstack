@@ -50,6 +50,7 @@ async function bootstrapAdmin(app: ReturnType<typeof buildServer>) {
 async function enableExternalSources(
   app: ReturnType<typeof buildServer>,
   adminAuth: Record<string, string>,
+  sources = ["google_slides", "canva"],
 ) {
   const currentResponse = await app.inject({
     method: "GET",
@@ -59,8 +60,7 @@ async function enableExternalSources(
   expect(currentResponse.statusCode).toBe(200);
   const current = currentResponse.json();
   const settings = structuredClone(current.global.settings);
-  settings.sources.google_slides.enabled = true;
-  settings.sources.canva.enabled = true;
+  for (const source of sources) settings.sources[source].enabled = true;
   const updateResponse = await app.inject({
     method: "PUT",
     url: "/api/admin/modules/presentations/settings",
@@ -385,3 +385,203 @@ it.skipIf(
   },
   60_000,
 );
+
+/** Minimal stored (uncompressed) ZIP; the extractor does not check CRCs. */
+function storedZip(files: Record<string, string>): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const nameBuf = Buffer.from(name);
+    const data = Buffer.from(content);
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    locals.push(local, data);
+    centrals.push(central);
+    offset += local.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(centrals.length, 8);
+  eocd.writeUInt16LE(centrals.length, 10);
+  eocd.writeUInt32LE(cd.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, eocd]);
+}
+
+describe("slidev runtime isolation", () => {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg"><script>fetch("/api/auth/me")</script></svg>';
+
+  async function setupSlidev() {
+    const storage = new S3StorageAdapter({
+      bucket: "test-slidev",
+      region: "us-east-1",
+    });
+    const objects = new Map<string, Buffer>();
+    const upload = vi
+      .spyOn(storage, "upload")
+      .mockImplementation(async (key, body) => {
+        objects.set(key, Buffer.from(body as Buffer));
+        return { key, etag: undefined };
+      });
+    vi.spyOn(storage, "download").mockImplementation(async (key) => {
+      const body = objects.get(key);
+      if (!body) throw new Error("NoSuchKey");
+      return {
+        body,
+        contentType: undefined,
+        contentLength: body.length,
+        contentRange: undefined,
+        etag: undefined,
+      };
+    });
+    const app = buildServer({ storage });
+    apps.push(app);
+    const adminAuth = await bootstrapAdmin(app);
+    await enableExternalSources(app, adminAuth, ["slidev"]);
+    const importZip = (files: Record<string, string>) =>
+      app.inject({
+        method: "POST",
+        url: "/api/presentations/import/slidev?title=Deck",
+        headers: { ...adminAuth, "content-type": "application/zip" },
+        payload: storedZip(files),
+      });
+    return { app, adminAuth, upload, importZip };
+  }
+
+  const runtimeUrlOf = (deck: {
+    slides: Array<{ externalEmbedUrl?: string }>;
+  }) => deck.slides.find((slide) => slide.externalEmbedUrl)?.externalEmbedUrl;
+
+  const bundle = {
+    "dist/index.html": "<html><head></head><body>deck</body></html>",
+    "dist/assets/logo.svg": svg,
+    "dist/assets/index.js": "export {};",
+  };
+
+  it("rejects bundles with file types outside the runtime allowlist", async () => {
+    const { importZip, upload } = await setupSlidev();
+    const response = await importZip({
+      ...bundle,
+      "dist/payload.xhtml": "<html/>",
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe("SLIDEV_FILE_TYPE_NOT_ALLOWED");
+    expect(response.json().message).toContain("dist/payload.xhtml");
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("sandboxes every runtime asset and only lets HTML run scripts", async () => {
+    const { app, importZip } = await setupSlidev();
+    const response = await importZip(bundle);
+    expect(response.statusCode).toBe(201);
+    const runtimeUrl = runtimeUrlOf(response.json().deck)!;
+
+    const html = await app.inject(runtimeUrl);
+    expect(html.statusCode).toBe(200);
+    expect(html.headers["content-security-policy"]).toMatch(
+      /^sandbox allow-scripts;/,
+    );
+    expect(html.body).toContain(`<base href="${runtimeUrl}">`);
+
+    const image = await app.inject(`${runtimeUrl}assets/logo.svg`);
+    expect(image.statusCode).toBe(200);
+    expect(image.headers["content-type"]).toBe("image/svg+xml");
+    expect(image.headers["content-security-policy"]).toMatch(/^sandbox;/);
+  });
+
+  it("lets the opaque-origin runtime load its module scripts", async () => {
+    const { app, importZip } = await setupSlidev();
+    const runtimeUrl = runtimeUrlOf((await importZip(bundle)).json().deck)!;
+    const script = await app.inject({
+      url: `${runtimeUrl}assets/index.js`,
+      headers: { origin: "null" },
+    });
+    expect(script.statusCode).toBe(200);
+    expect(script.headers["access-control-allow-origin"]).toBe("*");
+  });
+
+  it("requires the deck capability to read the runtime", async () => {
+    const { app, adminAuth, importZip } = await setupSlidev();
+    const response = await importZip(bundle);
+    const { id, deck } = response.json();
+    const runtimeUrl = runtimeUrlOf(deck)!;
+    const prefix = `/api/presentations/decks/${id}/runtime/`;
+    expect(runtimeUrl).toMatch(new RegExp(`^${prefix}[A-Za-z0-9_-]{43}/$`));
+    expect((await app.inject(runtimeUrl)).statusCode).toBe(200);
+    const asset = await app.inject(`${runtimeUrl}assets/logo.svg`);
+    expect(asset.statusCode).toBe(200);
+    expect(asset.headers["cache-control"]).toMatch(/^private/);
+
+    for (const url of [
+      `${prefix}index.html`,
+      `${prefix}assets/logo.svg`,
+      `${prefix}${"A".repeat(43)}/index.html`,
+    ]) {
+      expect([403, 404]).toContain((await app.inject(url)).statusCode);
+    }
+    const other = await importZip(bundle);
+    const otherCapability = runtimeUrlOf(other.json().deck)!.slice(
+      prefix.length,
+    );
+    expect((await app.inject(`${prefix}${otherCapability}`)).statusCode).toBe(
+      403,
+    );
+
+    // The studio copies decks into new decks before starting a session.
+    const copy = await app.inject({
+      method: "POST",
+      url: "/api/presentations/decks",
+      headers: adminAuth,
+      payload: { ...deck, id: undefined },
+    });
+    expect(copy.statusCode).toBe(201);
+    expect(runtimeUrlOf(copy.json().deck)).toBe(runtimeUrl);
+  });
+
+  it("keeps the runtime URL away from the audience", async () => {
+    const { app, adminAuth, importZip } = await setupSlidev();
+    const imported = (await importZip(bundle)).json();
+    const session = (
+      await app.inject({
+        method: "POST",
+        url: "/api/presentations/sessions",
+        payload: { deckId: imported.id },
+        headers: {
+          ...adminAuth,
+          authorization: `Bearer ${imported.hostToken}`,
+        },
+      })
+    ).json();
+    const base = `/api/presentations/${session.code}`;
+    const publicState = (await app.inject(`${base}/public`)).json();
+    const publicDeck = (await app.inject(`${base}/deck`)).json();
+    expect(publicState.currentSlide.sourceType).toBe("slidev");
+    expect(publicDeck.slides[0].sourceType).toBe("slidev");
+    const audienceView = JSON.stringify([publicState, publicDeck]);
+    expect(audienceView).not.toContain("/runtime/");
+
+    const stage = await app.inject({
+      url: `${base}/stage-deck`,
+      headers: { authorization: `Bearer ${session.hostToken}` },
+    });
+    expect(stage.statusCode).toBe(200);
+    expect(runtimeUrlOf(stage.json())).toBe(runtimeUrlOf(imported.deck));
+  });
+});
