@@ -14,6 +14,43 @@ import {
   type SponsorshipType,
 } from "../domain/crm-models.js";
 
+/**
+ * Splits CSV text into trimmed cells, honoring RFC 4180 quoting: quoted cells
+ * may contain the separator, newlines and doubled quotes, as produced by
+ * `exportContactsCsv`. Blank lines are dropped.
+ */
+function parseCsv(text: string, separator: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const endRow = () => {
+    row.push(cell.trim());
+    if (row.length > 1 || row[0]) rows.push(row);
+    row = [];
+    cell = "";
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch !== '"') cell += ch;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+    } else if (ch === '"' && !cell.trim()) {
+      quoted = true;
+      cell = "";
+    } else if (ch === separator) {
+      row.push(cell.trim());
+      cell = "";
+    } else if (ch === "\n") endRow();
+    else cell += ch;
+  }
+  endRow();
+  return rows;
+}
+
 export class CrmError extends Error {
   constructor(
     message: string,
@@ -584,12 +621,11 @@ export class CrmService {
     errors: Array<{ row: number; message: string }>;
     createdCount: number;
   } {
-    const lines = csvText
-      .replace(/\r\n/g, "\n")
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) {
+    const text = csvText.replace(/\r\n/g, "\n");
+    const firstLine = text.split("\n").find((l) => l.trim()) ?? "";
+    const separator = firstLine.includes(";") ? ";" : ",";
+    const rows = parseCsv(text, separator);
+    if (rows.length === 0) {
       return {
         totalRows: 0,
         newRows: [],
@@ -598,15 +634,11 @@ export class CrmService {
         createdCount: 0,
       };
     }
-    const separator = lines[0]!.includes(";") ? ";" : ",";
-    const parseLine = (line: string) =>
-      line.split(separator).map((cell) => cell.trim().replace(/^"|"$/g, ""));
-
-    const headers = parseLine(lines[0]!).map((h) => normalizeSearchText(h));
+    const headers = rows[0]!.map((h) => normalizeSearchText(h));
     const hasHeader = headers.some(
       (h) => h.includes("nome") || h.includes("name") || h.includes("email"),
     );
-    const dataLines = hasHeader ? lines.slice(1) : lines;
+    const dataRows = hasHeader ? rows.slice(1) : rows;
 
     const idxName = hasHeader
       ? headers.findIndex((h) => h === "nome" || h === "name")
@@ -648,9 +680,8 @@ export class CrmService {
     let createdCount = 0;
     const seenKeys = new Set<string>();
 
-    dataLines.forEach((line, i) => {
+    dataRows.forEach((cols, i) => {
       const rowNum = hasHeader ? i + 2 : i + 1;
-      const cols = parseLine(line);
       const name = (idxName >= 0 ? cols[idxName] : cols[0])?.trim() || "";
       const email =
         (idxEmail >= 0 ? cols[idxEmail] : cols[1])?.trim() || undefined;
@@ -723,7 +754,7 @@ export class CrmService {
     });
 
     return {
-      totalRows: dataLines.length,
+      totalRows: dataRows.length,
       newRows,
       duplicates,
       errors,

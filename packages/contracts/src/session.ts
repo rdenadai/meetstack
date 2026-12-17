@@ -40,8 +40,9 @@ export type CreateSessionInput = z.infer<typeof CreateSessionInputSchema>;
 export const JoinSessionInputSchema = z.object({
   publicCode: z
     .string()
+    .trim()
     .length(6)
-    .transform((val) => val.toUpperCase().trim()),
+    .transform((val) => val.toUpperCase()),
   participantName: z.string().min(2).max(50),
   role: SessionRoleSchema.default("participant"),
   clientInfo: z

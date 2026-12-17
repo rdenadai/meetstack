@@ -371,3 +371,31 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
     expect(states.every((state) => state.winners.length === 1)).toBe(true);
   });
 });
+
+describe("Mascot Racer race updates and rounds", () => {
+  it("keeps untouched race settings on a partial update", () => {
+    const { racer } = setupService();
+    const race = racer.createRace({
+      title: "Settings Cup",
+      durationSeconds: 30,
+      winnerCount: 3,
+    });
+    const updated = racer.updateRace(race.id, { title: "Renamed Cup" });
+    expect(updated.title).toBe("Renamed Cup");
+    expect(updated.durationSeconds).toBe(30);
+    expect(updated.winnerCount).toBe(3);
+  });
+
+  it("reopens registration for the next round", async () => {
+    const { racer } = setupService();
+    const race = racer.createRace({ title: "Two Rounds Cup" });
+    const session = await racer.createSession(race.id);
+    await racer.joinParticipant(session.code, { name: "Ana" });
+    await racer.setRegistration(session.code, session.hostToken, false);
+
+    await racer.nextRound(session.code, session.hostToken);
+
+    const late = await racer.joinParticipant(session.code, { name: "Bruno" });
+    expect(late.state.allParticipants).toHaveLength(2);
+  });
+});

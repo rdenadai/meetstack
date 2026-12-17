@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patchSchema } from "./patch-schema.js";
 
 export const RaceThemeIdSchema = z.enum([
   "duck",
@@ -195,7 +196,7 @@ export const RaceRecordSchema = RaceConfigSchema.extend({
 export type RaceRecord = z.infer<typeof RaceRecordSchema>;
 
 export const CreateRaceInputSchema = RaceConfigSchema;
-export const UpdateRaceInputSchema = RaceConfigSchema.partial().extend({
+export const UpdateRaceInputSchema = patchSchema(RaceConfigSchema).extend({
   archived: z.boolean().optional(),
 });
 

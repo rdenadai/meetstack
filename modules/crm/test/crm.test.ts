@@ -183,4 +183,38 @@ describe("CrmService", () => {
     expect(exported).toContain("Julia Mendes");
     expect(crm.listContacts("ws-b")).toHaveLength(0);
   });
+
+  it("imports its own CSV export with commas, quotes and newlines intact", () => {
+    const source = new CrmService();
+    source.createContact(
+      {
+        name: "Silva, Maria",
+        email: "maria@x.io",
+        roleTitle: 'Head of "Growth"',
+      },
+      "ws-a",
+    );
+    source.createContact(
+      { name: "Ana Souza", email: "ana@x.io", roleTitle: "Line 1\nLine 2" },
+      "ws-a",
+    );
+
+    const target = new CrmService();
+    const result = target.importContactsCsv(
+      source.exportContactsCsv("ws-a"),
+      false,
+      "ws-a",
+    );
+
+    expect(result.errors).toEqual([]);
+    expect(result.createdCount).toBe(2);
+    const contacts = target.listContacts("ws-a");
+    expect(contacts.find((c) => c.email === "maria@x.io")).toMatchObject({
+      name: "Silva, Maria",
+      roleTitle: 'Head of "Growth"',
+    });
+    expect(contacts.find((c) => c.email === "ana@x.io")?.roleTitle).toBe(
+      "Line 1\nLine 2",
+    );
+  });
 });

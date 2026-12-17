@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { patchSchema } from "./patch-schema.js";
 import { SessionSchema } from "./session.js";
 
 export const PresentationSourceSchema = z.enum([
@@ -173,8 +174,9 @@ export type PresentationDeckCreateInput = z.infer<
   typeof PresentationDeckCreateSchema
 >;
 
-export const PresentationDeckUpdateSchema =
-  PresentationDeckCreateSchema.partial();
+export const PresentationDeckUpdateSchema = patchSchema(
+  PresentationDeckCreateSchema,
+);
 export type PresentationDeckUpdateInput = z.infer<
   typeof PresentationDeckUpdateSchema
 >;
