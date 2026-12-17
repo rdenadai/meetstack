@@ -1,5 +1,9 @@
 import { createInitialPlaybackState } from "./presentation-adapter.js";
 import {
+  verifySlidevRuntimeCapability,
+  withSlidevRuntimeCapability,
+} from "./slidev-runtime-access.js";
+import {
   createHash,
   randomBytes,
   randomUUID,
@@ -42,6 +46,7 @@ import {
   PresentationPublicQuestionSchema,
   normalizePresentationDeck,
   type PresentationDeck,
+  type SlideContent,
   type PresentationSessionState,
   type PresentationPublicState,
   type PresentationQuestion,
@@ -83,6 +88,13 @@ export interface PresentationMetricsReport {
   clicks: Record<string, number>;
   pollsCount: number;
   timeline: PresentationMetricsPoint[];
+}
+
+/** The audience never renders the Slidev runtime, so it never gets its URL. */
+function publicSlide<T extends SlideContent>(deck: PresentationDeck, slide: T) {
+  if (deck.source !== "slidev" && slide.sourceType !== "slidev") return slide;
+  const { externalEmbedUrl: _runtimeUrl, ...rest } = slide;
+  return rest;
 }
 
 export class LivePresentationService {
@@ -152,19 +164,28 @@ export class LivePresentationService {
 
   async createDeck(input: unknown, id = randomUUID()) {
     const now = new Date(this.now()).toISOString();
+    const parsed = PresentationDeckCreateSchema.parse(input);
+    const hostToken = randomBytes(32).toString("hex");
+    const hostTokenHash = this.hash(hostToken);
     const deck = PresentationDeckSchema.parse({
-      ...PresentationDeckCreateSchema.parse(input),
+      ...parsed,
+      slides: withSlidevRuntimeCapability(parsed.slides, id, hostTokenHash),
       id,
       createdAt: now,
       updatedAt: now,
     });
     this.validateDeck(deck);
-    const hostToken = randomBytes(32).toString("hex");
-    await this.repository.createDeck({
-      deck,
-      hostTokenHash: this.hash(hostToken),
-    });
+    await this.repository.createDeck({ deck, hostTokenHash });
     return { id: deck.id, deck, hostToken };
+  }
+
+  /** Checks the capability segment of a public Slidev runtime request. */
+  async verifySlidevRuntimeAccess(deckId: string, capability: string) {
+    const record = await this.repository.getDeck(deckId);
+    return (
+      record?.deck.source === "slidev" &&
+      verifySlidevRuntimeCapability(record.hostTokenHash, deckId, capability)
+    );
   }
 
   async getDeck(id: string, token?: string) {
@@ -358,7 +379,7 @@ export class LivePresentationService {
             60) /
             record.deck.slides.length,
       ),
-      currentSlide: slide,
+      currentSlide: host ? slide : publicSlide(record.deck, slide),
       nextSlideTitle:
         record.deck.slides[record.state.currentSlideIndex + 1]?.title,
       activeLinks: record.deck.links.filter((link) => link.released),
@@ -391,7 +412,7 @@ export class LivePresentationService {
       ...record.deck,
       slides: record.deck.slides
         .slice(0, maxVisibleIndex + 1)
-        .map(({ notes: _notes, ...slide }) => slide),
+        .map(({ notes: _notes, ...slide }) => publicSlide(record.deck, slide)),
       links: record.deck.links.filter((link) => link.released),
     };
   }

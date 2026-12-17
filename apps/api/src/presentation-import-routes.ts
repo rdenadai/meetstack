@@ -30,6 +30,45 @@ import {
 import { extractZipSafely, ZipValidationError } from "./security/zip-guard.js";
 
 const maxBytes = 15 * 1024 * 1024;
+
+// Static types a Slidev `--base ./` build emits. Anything else (e.g. `.xml`,
+// `.xhtml`, extensionless files) is rejected so the runtime route can never
+// serve an attacker-chosen document type from the MeetStack origin.
+const slidevRuntimeTypes: Record<string, string> = {
+  html: "text/html; charset=utf-8",
+  js: "application/javascript; charset=utf-8",
+  mjs: "application/javascript; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  map: "application/json; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  svg: "image/svg+xml",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  wasm: "application/wasm",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+};
+const runtimeExtension = (path: string) =>
+  /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase();
+
+// Every runtime response is sandboxed (opaque origin, no same-origin access).
+// Only HTML may run scripts; an uploaded SVG or other file opened top-level
+// can never execute in, or read from, the MeetStack origin.
+const runtimeCsp = (allowScripts: boolean) =>
+  `sandbox${allowScripts ? " allow-scripts" : ""}; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self';`;
 const formats = new Map([
   ["application/pdf", "pdf"],
   [
@@ -711,21 +750,30 @@ export function registerPresentationImportRoutes(
             }
 
             const distDir = join(extractDir, "dist");
-            const uploadRecursive = async (dir: string, prefix: string) => {
+            const distFiles: string[] = [];
+            const collect = (dir: string, prefix: string) => {
               for (const entry of readdirSync(dir, { withFileTypes: true })) {
-                const full = join(dir, entry.name);
                 const rel = `${prefix}/${entry.name}`;
-                if (entry.isDirectory()) {
-                  await uploadRecursive(full, rel);
-                } else if (entry.isFile()) {
-                  await storage.upload(
-                    `presentations/slidev/${deckId}/${rel}`,
-                    readFileSync(full),
-                  );
-                }
+                if (entry.isDirectory()) collect(join(dir, entry.name), rel);
+                else if (entry.isFile()) distFiles.push(rel);
               }
             };
-            await uploadRecursive(distDir, "dist");
+            collect(distDir, "dist");
+            const disallowed = distFiles.filter(
+              (rel) => !slidevRuntimeTypes[runtimeExtension(rel) ?? ""],
+            );
+            if (disallowed.length > 0) {
+              return reply.code(400).send({
+                code: "SLIDEV_FILE_TYPE_NOT_ALLOWED",
+                message: `Tipo de arquivo não permitido no pacote Slidev: ${disallowed.slice(0, 5).join(", ")}`,
+              });
+            }
+            for (const rel of distFiles) {
+              await storage.upload(
+                `presentations/slidev/${deckId}/${rel}`,
+                readFileSync(join(extractDir, rel)),
+              );
+            }
 
             const runtimeUrl = `/api/presentations/decks/${deckId}/runtime/`;
             const slides = Array.from(
@@ -822,57 +870,46 @@ export function registerPresentationImportRoutes(
     );
 
     routes.get(
-      "/api/presentations/decks/:id/runtime/*",
+      "/api/presentations/decks/:id/runtime/:capability/*",
       async (request, reply) => {
         if (!storage) {
           return reply.code(503).send({ message: "Storage indisponível" });
         }
-        const { id } = z
-          .object({ id: z.string().uuid() })
+        const { id, capability } = z
+          .object({ id: z.string().uuid(), capability: z.string().max(64) })
           .parse(request.params);
+        if (!(await service.verifySlidevRuntimeAccess(id, capability))) {
+          return reply.code(403).send({ message: "Acesso ao runtime negado" });
+        }
         const wildcard = String(
           (request.params as Record<string, unknown>)["*"] || "index.html",
         );
         const safePath =
           wildcard.replace(/\.\./g, "").replace(/^\/+/, "") || "index.html";
+        const ext = runtimeExtension(safePath);
+        const type = ext && slidevRuntimeTypes[ext];
+        if (!type) {
+          return reply.code(404).send({ message: "Runtime asset not found" });
+        }
         const key = `presentations/slidev/${id}/dist/${safePath}`;
 
         try {
           const file = await storage.download(key);
-          const ext = safePath.split(".").pop()?.toLowerCase() || "html";
-          const mimeMap: Record<string, string> = {
-            html: "text/html; charset=utf-8",
-            js: "application/javascript; charset=utf-8",
-            mjs: "application/javascript; charset=utf-8",
-            css: "text/css; charset=utf-8",
-            svg: "image/svg+xml",
-            png: "image/png",
-            jpg: "image/jpeg",
-            jpeg: "image/jpeg",
-            webp: "image/webp",
-            woff: "font/woff",
-            woff2: "font/woff2",
-            json: "application/json; charset=utf-8",
-            mp4: "video/mp4",
-            webm: "video/webm",
-            mp3: "audio/mpeg",
-          };
           reply
             .removeHeader("X-Frame-Options")
-            .type(mimeMap[ext] || "application/octet-stream")
+            .type(type)
             .header("X-Content-Type-Options", "nosniff")
             .header("Cross-Origin-Resource-Policy", "cross-origin")
-            .header(
-              "Content-Security-Policy",
-              ext === "html"
-                ? "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self';"
-                : "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self';",
-            )
+            // The sandboxed runtime has an opaque origin ("null"), and module
+            // scripts are CORS requests: without this they are blocked.
+            .header("Access-Control-Allow-Origin", "*")
+            .header("Content-Security-Policy", runtimeCsp(ext === "html"))
+            // The URL carries a capability: keep it out of shared caches.
             .header(
               "Cache-Control",
               ext === "html"
                 ? "no-cache"
-                : "public, max-age=31536000, immutable",
+                : "private, max-age=31536000, immutable",
             );
           if (ext === "html") {
             let rawHtml: string;
@@ -903,13 +940,10 @@ export function registerPresentationImportRoutes(
               }
               rawHtml = Buffer.concat(chunks).toString("utf8");
             }
-            if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
-              return reply.code(400).send({ message: "Invalid deck ID" });
-            }
-            const safeDeckId = encodeURIComponent(id);
+            // id is a UUID and capability matched the base64url HMAC pattern.
             const html = rawHtml.replace(
               "<head>",
-              `<head><base href="/api/presentations/decks/${safeDeckId}/runtime/">`,
+              `<head><base href="/api/presentations/decks/${id}/runtime/${capability}/">`,
             );
             return reply.send(html);
           }
