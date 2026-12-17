@@ -29,6 +29,7 @@ import {
   parseCookieHeader,
   SESSION_COOKIE_NAME,
 } from "./auth-middleware.js";
+import { createSocketClientIpResolver } from "./socket-client-ip.js";
 
 export interface RealtimeAuthOptions {
   identityService?: IdentityService;
@@ -46,6 +47,18 @@ interface SocketIamPrincipal {
 }
 
 const realtimeAuthByServer = new WeakMap<Server, RealtimeAuthOptions>();
+const clientIpByServer = new WeakMap<
+  Server,
+  ReturnType<typeof createSocketClientIpResolver>
+>();
+
+// Same client IP as Fastify's request.ip, so per-IP socket quotas work
+// behind the reverse proxy instead of sharing the proxy's bucket.
+function socketClientIp(io: Server, socket: Socket): string {
+  return (
+    clientIpByServer.get(io)?.(socket.handshake) ?? socket.handshake.address
+  );
+}
 
 async function resolveSocketIamPrincipal(
   authOpts: RealtimeAuthOptions | undefined,
@@ -179,6 +192,7 @@ export function attachRealtime(
   featureAccess?: FeatureAccessService,
   raffleService?: LiveRaffleService,
   authOptions?: RealtimeAuthOptions,
+  trustProxy: readonly string[] = [],
 ) {
   const allowedOrigins =
     typeof corsOrigin === "string"
@@ -220,6 +234,7 @@ export function attachRealtime(
     },
   });
 
+  clientIpByServer.set(io, createSocketClientIpResolver(trustProxy));
   if (authOptions) {
     realtimeAuthByServer.set(io, authOptions);
     // Real-time revocation: disconnect any authenticated sockets belonging to a user
@@ -246,7 +261,7 @@ export function attachRealtime(
     void (async () => {
       const auth = RaffleSocketAuthSchema.parse(socket.handshake.auth);
       const quota = await limiter.consume(
-        `socket:${socket.handshake.address}`,
+        `socket:${socketClientIp(io, socket)}`,
         300,
         60,
       );
@@ -352,7 +367,7 @@ export function attachPresentationRealtime(
     void (async () => {
       const auth = PresentationSocketAuthSchema.parse(socket.handshake.auth);
       const quota = await limiter.consume(
-        `presentation:socket:${socket.handshake.address}`,
+        `presentation:socket:${socketClientIp(io, socket)}`,
         300,
         60,
       );
@@ -531,6 +546,16 @@ export function attachPresentationRealtime(
         }
       };
 
+      // Same per-minute budgets as the equivalent public HTTP routes.
+      const withinAudienceQuota = async (action: string, limit: number) =>
+        (
+          await limiter.consume(
+            `presentation:${action}:${code}:socket:${socket.id}`,
+            limit,
+            60,
+          )
+        ).allowed;
+
       // Forward laser/spotlight pointer events ONLY from verified host sockets (throttled)
       const handlePointer = async (
         data: import("@meetstack/contracts").PresentationPointerData,
@@ -662,6 +687,7 @@ export function attachPresentationRealtime(
       socket.on(
         "presentation:poll_vote",
         async (data: { choice: "up" | "down"; cid?: string }) => {
+          if (!(await withinAudienceQuota("poll-vote", 120))) return;
           try {
             const updated = await service.votePoll(code, data);
             namespace.to(room(code)).emit(PresentationEvents.POLL_UPDATED, {
@@ -675,11 +701,10 @@ export function attachPresentationRealtime(
 
       // Realtime Share & Bot Toggles
       socket.on("presentation:share_toggle", async (data: { on: boolean }) => {
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) return;
         try {
-          const auth = PresentationSocketAuthSchema.parse(
-            socket.handshake.auth,
-          );
-          const updated = await service.toggleShare(code, data, auth.hostToken);
+          const updated = await service.toggleShare(code, data, hostToken);
           namespace.to(room(code)).emit(PresentationEvents.SHARE_UPDATED, {
             share: updated.share,
           });
@@ -689,11 +714,10 @@ export function attachPresentationRealtime(
       });
 
       socket.on("presentation:bot_toggle", async (data: { on: boolean }) => {
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) return;
         try {
-          const auth = PresentationSocketAuthSchema.parse(
-            socket.handshake.auth,
-          );
-          const updated = await service.toggleBot(code, data, auth.hostToken);
+          const updated = await service.toggleBot(code, data, hostToken);
           namespace.to(room(code)).emit(PresentationEvents.BOT_TOGGLED, {
             bot: updated.bot,
           });
@@ -704,11 +728,10 @@ export function attachPresentationRealtime(
 
       // Realtime Live Q&A Handlers
       socket.on("presentation:qa_open", async (data: any) => {
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) return;
         try {
-          const auth = PresentationSocketAuthSchema.parse(
-            socket.handshake.auth,
-          );
-          const updated = await service.openQa(code, data, auth.hostToken);
+          const updated = await service.openQa(code, data, hostToken);
           // Emit QA_UPDATED
           namespace
             .to(`${room(code)}:host`)
@@ -730,14 +753,13 @@ export function attachPresentationRealtime(
       });
 
       socket.on("presentation:qa_submissions", async (data: any) => {
+        const hostToken = await verifyHostSocket();
+        if (!hostToken) return;
         try {
-          const auth = PresentationSocketAuthSchema.parse(
-            socket.handshake.auth,
-          );
           const updated = await service.toggleQaSubmissions(
             code,
             data,
-            auth.hostToken,
+            hostToken,
           );
           namespace
             .to(`${room(code)}:host`)
@@ -759,6 +781,7 @@ export function attachPresentationRealtime(
       });
 
       socket.on("presentation:qa_question", async (data: any) => {
+        if (!(await withinAudienceQuota("qa-submit", 60))) return;
         try {
           const full = await service.submitQuestion(code, data);
           namespace
@@ -786,34 +809,33 @@ export function attachPresentationRealtime(
           action: "publish" | "highlight" | "answer" | "dismiss";
           questionId: string;
         }) => {
+          const hostToken = await verifyHostSocket();
+          if (!hostToken) return;
           try {
-            const auth = PresentationSocketAuthSchema.parse(
-              socket.handshake.auth,
-            );
             let updated: PresentationSessionState;
             if (data.action === "publish") {
               updated = await service.publishQuestion(
                 code,
                 data.questionId,
-                auth.hostToken,
+                hostToken,
               );
             } else if (data.action === "highlight") {
               updated = await service.highlightQuestion(
                 code,
                 data.questionId,
-                auth.hostToken,
+                hostToken,
               );
             } else if (data.action === "answer") {
               updated = await service.answerQuestion(
                 code,
                 data.questionId,
-                auth.hostToken,
+                hostToken,
               );
             } else if (data.action === "dismiss") {
               updated = await service.dismissQuestion(
                 code,
                 data.questionId,
-                auth.hostToken,
+                hostToken,
               );
             } else {
               return;
@@ -841,14 +863,13 @@ export function attachPresentationRealtime(
       socket.on(
         "presentation:qa_visibility",
         async (data: { showOnStage: boolean }) => {
+          const hostToken = await verifyHostSocket();
+          if (!hostToken) return;
           try {
-            const auth = PresentationSocketAuthSchema.parse(
-              socket.handshake.auth,
-            );
             const updated = await service.setQaVisibility(
               code,
               data,
-              auth.hostToken,
+              hostToken,
             );
             namespace
               .to(`${room(code)}:host`)
@@ -871,6 +892,7 @@ export function attachPresentationRealtime(
       );
 
       socket.on("presentation:qa_react", async (data: any) => {
+        if (!(await withinAudienceQuota("qa-react", 120))) return;
         try {
           await service.reactQa(code, data);
           const pub = await service.publicState(code);
@@ -907,7 +929,7 @@ export function attachPresentationRealtime(
     try {
       const activeRooms = new Set<string>();
       for (const [r] of namespace.adapter.rooms) {
-        if (r.startsWith("presentation:") && !r.includes(":")) {
+        if (/^presentation:[^:]+$/.test(r)) {
           activeRooms.add(r.replace("presentation:", ""));
         }
       }
@@ -924,10 +946,6 @@ export function attachPresentationRealtime(
               const emojis = ["🔥", "👏", "❤️", "💡", "🚀", "🎉"];
               const randomEmoji =
                 emojis[Math.floor(Math.random() * emojis.length)] ?? "🔥";
-              bursts.set(code, [
-                ...(bursts.get(code) ?? []),
-                { id: `bot_${Date.now()}`, emoji: randomEmoji },
-              ]);
               namespace.to(room(code)).emit(PresentationEvents.REACTION_BURST, {
                 reactions: pub.reactions,
                 burst: [{ id: `bot_${Date.now()}`, emoji: randomEmoji }],
@@ -994,14 +1012,25 @@ export function attachPresentationRealtime(
             publicQuestions: publicState.publicQuestions,
           });
       }
-      if (action === "nav")
-        namespace.to(room(code)).emit(PresentationEvents.SLIDE_CHANGED, {
+      if (action === "nav") {
+        const slideChanged = {
           currentSlideIndex: state.currentSlideIndex,
           currentStepIndex: state.currentStepIndex,
           currentSlide: publicState.currentSlide,
-          nextSlideTitle: state.nextSlideTitle,
           isBlackout: state.isBlackout,
-        });
+        };
+        // The next slide title is future content: host room only.
+        namespace
+          .to(room(code))
+          .except(`${room(code)}:host`)
+          .emit(PresentationEvents.SLIDE_CHANGED, slideChanged);
+        namespace
+          .to(`${room(code)}:host`)
+          .emit(PresentationEvents.SLIDE_CHANGED, {
+            ...slideChanged,
+            nextSlideTitle: state.nextSlideTitle,
+          });
+      }
       if (action === "nav")
         namespace.to(room(code)).emit(PresentationEvents.STEP_CHANGED, {
           currentSlideIndex: state.currentSlideIndex,
@@ -1153,7 +1182,7 @@ export function attachQuizRealtime(
         throw new Error("Missing quiz auth");
       }
       const quota = await limiter.consume(
-        `quiz-socket:${socket.handshake.address}`,
+        `quiz-socket:${socketClientIp(io, socket)}`,
         300,
         60,
       );
@@ -1206,8 +1235,20 @@ export function attachQuizRealtime(
     } else if (auth.role === "screen") {
       void socket.join(roomScreen(auth.sessionId));
       updateStageCount(auth.sessionId);
-      socket.on("quiz:stage:audio", (payload: { enabled?: boolean }) => {
-        updateStageCount(auth.sessionId, Boolean(payload?.enabled));
+      // Screens are anonymous and every update fans out to all quiz rooms:
+      // drop repeated values and cap toggles per socket.
+      let lastAudioEnabled: boolean | undefined;
+      socket.on("quiz:stage:audio", async (payload: { enabled?: boolean }) => {
+        const enabled = Boolean(payload?.enabled);
+        if (enabled === lastAudioEnabled) return;
+        lastAudioEnabled = enabled;
+        const quota = await limiter.consume(
+          `quiz-stage-audio:${auth.sessionId}:${socket.id}`,
+          30,
+          60,
+        );
+        if (!quota.allowed) return;
+        updateStageCount(auth.sessionId, enabled);
       });
       socket.on("disconnect", () => {
         updateStageCount(auth.sessionId);
@@ -1321,7 +1362,7 @@ export function attachWordCloudRealtime(
         throw new Error("Missing word cloud auth");
       }
       const quota = await limiter.consume(
-        `wc-socket:${socket.handshake.address}`,
+        `wc-socket:${socketClientIp(io, socket)}`,
         300,
         60,
       );

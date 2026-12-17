@@ -355,7 +355,7 @@ export const PresentationSessionStateSchema = z.object({
   reactionsHeat: z.number().int().min(0).default(0),
   // Current slide public content
   currentSlide: SlideContentSchema.omit({ notes: true }),
-  // Next slide preview title (only for host or public preview)
+  // Next slide preview title (host only: future slide content)
   nextSlideTitle: z.string().optional(),
   // Private speaker notes (present only for authorized host)
   speakerNotes: z.string().optional(),
@@ -370,6 +370,7 @@ export const PresentationPublicStateSchema =
     speakerNotes: true,
     questions: true,
     playbackControl: true,
+    nextSlideTitle: true,
   });
 export type PresentationPublicState = z.infer<
   typeof PresentationPublicStateSchema

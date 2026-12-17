@@ -381,6 +381,7 @@ export function buildServer(options: ServerOptions = {}): FastifyInstance {
     featureAccess,
     raffleService,
     { identityService, authorizationService },
+    resolveTrustProxy(process.env.TRUST_PROXY),
   );
   registerAuthRoutes(app, identityService, limiter, isCorsOriginAllowed, {
     rbacRepository,

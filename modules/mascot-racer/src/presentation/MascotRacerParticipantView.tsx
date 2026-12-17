@@ -93,13 +93,37 @@ const TRACK_STAGE_STYLES: Record<
 
 import { useTranslation } from "react-i18next";
 
+interface RacerCredentials {
+  participantId: string;
+  participantToken: string;
+}
+
+// Legacy entries stored only the participant id (no token); they are ignored
+// so the participant rejoins and receives a token.
+function readStoredCredentials(storageKey: string): RacerCredentials | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(storageKey) ?? "null",
+    ) as Partial<RacerCredentials> | null;
+    return parsed?.participantId && parsed.participantToken
+      ? {
+          participantId: parsed.participantId,
+          participantToken: parsed.participantToken,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function MascotRacerParticipantView({ code }: { code: string }) {
   const { t } = useTranslation(["mascotRacer", "common"]);
   const storageKey = `meetstack_racer_participant_${code.toUpperCase()}`;
-  const [participantId, setParticipantId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem(storageKey);
-  });
+  const [credentials, setCredentials] = useState<RacerCredentials | null>(() =>
+    readStoredCredentials(storageKey),
+  );
+  const participantId = credentials?.participantId ?? null;
   const [nameInput, setNameInput] = useState("");
   const [state, setState] = useState<RaceSessionPublicState | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -170,17 +194,22 @@ export function MascotRacerParticipantView({ code }: { code: string }) {
       );
       const body = (await res.json().catch(() => ({}))) as {
         participantId?: string;
+        participantToken?: string;
         message?: string;
         state?: RaceSessionPublicState;
       };
-      if (!res.ok || !body.participantId) {
+      if (!res.ok || !body.participantId || !body.participantToken) {
         throw new Error(
           body.message ??
             t("mascotRacer:joinFailed", "Não foi possível entrar na corrida"),
         );
       }
-      localStorage.setItem(storageKey, body.participantId);
-      setParticipantId(body.participantId);
+      const next = {
+        participantId: body.participantId,
+        participantToken: body.participantToken,
+      };
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setCredentials(next);
       if (body.state) setState(body.state);
     } catch (err) {
       setError(
@@ -199,15 +228,18 @@ export function MascotRacerParticipantView({ code }: { code: string }) {
     ready?: boolean;
     randomize?: boolean;
   }) => {
-    if (!participantId) return;
+    if (!credentials) return;
     setSavingSelection(true);
     setError(null);
     try {
       const res = await fetch(
-        `/api/mascot-racer/sessions/${encodeURIComponent(code)}/participants/${encodeURIComponent(participantId)}/selection`,
+        `/api/mascot-racer/sessions/${encodeURIComponent(code)}/participants/${encodeURIComponent(credentials.participantId)}/selection`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${credentials.participantToken}`,
+          },
           body: JSON.stringify(payload),
         },
       );
