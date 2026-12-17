@@ -1,4 +1,4 @@
-import { Component, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useState, type ReactNode } from "react";
 import type {
   CustomMascot,
   GraphicsQualityProfile,
@@ -10,7 +10,13 @@ import type {
 } from "@meetstack/contracts";
 import { isWebGLAvailable } from "../engine/quality-manager.js";
 import { RaceCanvas } from "../presentation/RaceCanvas.js";
-import { MascotRacerThreeCanvas } from "./three/MascotRacerThreeCanvas.js";
+
+// three.js + @react-three/fiber are only downloaded when WebGL is used.
+const MascotRacerThreeCanvas = lazy(() =>
+  import("./three/MascotRacerThreeCanvas.js").then((m) => ({
+    default: m.MascotRacerThreeCanvas,
+  })),
+);
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -95,20 +101,22 @@ export function MascotRacerRenderer({
   return (
     <WebGLErrorBoundary onError={() => setFallbackActive(true)}>
       <div data-testid="mascot-racer-canvas">
-        <MascotRacerThreeCanvas
-          trackId={trackId}
-          customMascot={customMascot}
-          status={status}
-          racers={racers}
-          durationSeconds={durationSeconds}
-          raceStartedAt={raceStartedAt}
-          countdownEndsAt={countdownEndsAt}
-          showNames={showNames}
-          animationIntensity={animationIntensity}
-          qualityProfile={qualityProfile}
-          heightClassName={heightClassName}
-          onWebGLContextLost={() => setFallbackActive(true)}
-        />
+        <Suspense fallback={null}>
+          <MascotRacerThreeCanvas
+            trackId={trackId}
+            customMascot={customMascot}
+            status={status}
+            racers={racers}
+            durationSeconds={durationSeconds}
+            raceStartedAt={raceStartedAt}
+            countdownEndsAt={countdownEndsAt}
+            showNames={showNames}
+            animationIntensity={animationIntensity}
+            qualityProfile={qualityProfile}
+            heightClassName={heightClassName}
+            onWebGLContextLost={() => setFallbackActive(true)}
+          />
+        </Suspense>
       </div>
     </WebGLErrorBoundary>
   );

@@ -1,8 +1,6 @@
 import { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { TOOL_FEATURE_MAP, type NavRoute } from "./components/Sidebar.js";
 import { WorkspaceHome } from "./components/WorkspaceHome.js";
-import { SettingsView } from "./components/SettingsView.js";
-import { InitialSetupWizard } from "./components/InitialSetupWizard.js";
 import { MustChangePasswordGate } from "./components/MustChangePasswordGate.js";
 import {
   sanitizeReturnPath,
@@ -16,36 +14,82 @@ import {
 const DocsView = lazy(() =>
   import("./components/DocsView.js").then((m) => ({ default: m.DocsView })),
 );
+const SettingsView = lazy(() =>
+  import("./components/SettingsView.js").then((m) => ({
+    default: m.SettingsView,
+  })),
+);
+const InitialSetupWizard = lazy(() =>
+  import("./components/InitialSetupWizard.js").then((m) => ({
+    default: m.InitialSetupWizard,
+  })),
+);
 import { DashboardLayout } from "./layouts/DashboardLayout.js";
 import { StageLayout } from "./layouts/StageLayout.js";
 import { AudienceLayout } from "./layouts/AudienceLayout.js";
 import { RemoteLayout } from "./layouts/RemoteLayout.js";
-import {
-  PresentationShell,
-  StageView,
-  RemoteControlView,
-  AudienceView,
-} from "@meetstack/module-live-presentations";
-import {
-  RaffleShell,
-  ParticipantView,
-  StagePanel,
-} from "@meetstack/module-live-raffle";
-import {
-  QuizShell,
-  WordCloudShell,
-  InteractionRemoteView,
-  QuizStageView,
-  QuizParticipantView,
-  WordCloudStageView,
-  WordCloudParticipantView,
-} from "@meetstack/module-live-interactions";
-import { CrmShell } from "@meetstack/module-crm";
-import {
-  MascotRacerShell,
-  MascotRacerStageView,
-  MascotRacerParticipantView,
-} from "@meetstack/module-mascot-racer";
+
+// Module shells and views are code-split so each route only downloads the
+// module it renders (participant/stage routes skip studio-only modules).
+const presentations = () => import("@meetstack/module-live-presentations");
+const raffle = () => import("@meetstack/module-live-raffle");
+const interactions = () => import("@meetstack/module-live-interactions");
+const racer = () => import("@meetstack/module-mascot-racer");
+
+const PresentationShell = lazy(() =>
+  presentations().then((m) => ({ default: m.PresentationShell })),
+);
+const StageView = lazy(() =>
+  presentations().then((m) => ({ default: m.StageView })),
+);
+const RemoteControlView = lazy(() =>
+  presentations().then((m) => ({ default: m.RemoteControlView })),
+);
+const AudienceView = lazy(() =>
+  presentations().then((m) => ({ default: m.AudienceView })),
+);
+const RaffleShell = lazy(() =>
+  raffle().then((m) => ({ default: m.RaffleShell })),
+);
+const ParticipantView = lazy(() =>
+  raffle().then((m) => ({ default: m.ParticipantView })),
+);
+const StagePanel = lazy(() =>
+  raffle().then((m) => ({ default: m.StagePanel })),
+);
+const QuizShell = lazy(() =>
+  interactions().then((m) => ({ default: m.QuizShell })),
+);
+const WordCloudShell = lazy(() =>
+  interactions().then((m) => ({ default: m.WordCloudShell })),
+);
+const InteractionRemoteView = lazy(() =>
+  interactions().then((m) => ({ default: m.InteractionRemoteView })),
+);
+const QuizStageView = lazy(() =>
+  interactions().then((m) => ({ default: m.QuizStageView })),
+);
+const QuizParticipantView = lazy(() =>
+  interactions().then((m) => ({ default: m.QuizParticipantView })),
+);
+const WordCloudStageView = lazy(() =>
+  interactions().then((m) => ({ default: m.WordCloudStageView })),
+);
+const WordCloudParticipantView = lazy(() =>
+  interactions().then((m) => ({ default: m.WordCloudParticipantView })),
+);
+const CrmShell = lazy(() =>
+  import("@meetstack/module-crm").then((m) => ({ default: m.CrmShell })),
+);
+const MascotRacerShell = lazy(() =>
+  racer().then((m) => ({ default: m.MascotRacerShell })),
+);
+const MascotRacerStageView = lazy(() =>
+  racer().then((m) => ({ default: m.MascotRacerStageView })),
+);
+const MascotRacerParticipantView = lazy(() =>
+  racer().then((m) => ({ default: m.MascotRacerParticipantView })),
+);
 import { CapabilitiesProvider } from "./context/CapabilitiesContext.js";
 import { useCapabilities } from "./context/CapabilitiesContext.js";
 import {
@@ -65,7 +109,15 @@ export function App() {
       <UserPreferencesProvider>
         <CapabilitiesProvider>
           <UserQuickSettingsProvider>
-            <AppContent />
+            <Suspense
+              fallback={
+                <div className="min-h-screen flex items-center justify-center bg-background text-sm text-muted-foreground">
+                  Loading...
+                </div>
+              }
+            >
+              <AppContent />
+            </Suspense>
           </UserQuickSettingsProvider>
         </CapabilitiesProvider>
       </UserPreferencesProvider>
@@ -638,91 +690,99 @@ function AppContent() {
   // 5. Main Dashboard Layout (Catalog, Live Presentations, Live Raffle, Settings)
   return (
     <DashboardLayout currentRoute={currentRoute} onNavigate={handleNavigate}>
-      {currentRoute === "catalog" && (
-        <RouteFeatureBoundary
-          featureKey="catalog"
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <WorkspaceHome onNavigate={handleNavigate} />
-        </RouteFeatureBoundary>
-      )}
+      <Suspense
+        fallback={
+          <div className="min-h-[40vh] flex items-center justify-center text-xs text-muted-foreground">
+            Loading...
+          </div>
+        }
+      >
+        {currentRoute === "catalog" && (
+          <RouteFeatureBoundary
+            featureKey="catalog"
+            onNavigateHome={() => handleNavigate("catalog")}
+          >
+            <WorkspaceHome onNavigate={handleNavigate} />
+          </RouteFeatureBoundary>
+        )}
 
-      {currentRoute === "live-presentations" && (
-        <RouteFeatureBoundary
-          featureKey={TOOL_FEATURE_MAP["live-presentations"]!}
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <ToolAccessBoundary
+        {currentRoute === "live-presentations" && (
+          <RouteFeatureBoundary
             featureKey={TOOL_FEATURE_MAP["live-presentations"]!}
-            permission="presentations.read"
-            onBack={() => handleNavigate("catalog")}
+            onNavigateHome={() => handleNavigate("catalog")}
           >
-            <PresentationShell
-              betaImportModes={preferences.presentationBetaImportModes}
-              enabledFormats={preferences.presentationEnabledFormats}
-            />
-          </ToolAccessBoundary>
-        </RouteFeatureBoundary>
-      )}
+            <ToolAccessBoundary
+              featureKey={TOOL_FEATURE_MAP["live-presentations"]!}
+              permission="presentations.read"
+              onBack={() => handleNavigate("catalog")}
+            >
+              <PresentationShell
+                betaImportModes={preferences.presentationBetaImportModes}
+                enabledFormats={preferences.presentationEnabledFormats}
+              />
+            </ToolAccessBoundary>
+          </RouteFeatureBoundary>
+        )}
 
-      {currentRoute === "live-quiz" && (
-        <RouteFeatureBoundary
-          featureKey={TOOL_FEATURE_MAP["live-quiz"]!}
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <QuizShell />
-        </RouteFeatureBoundary>
-      )}
+        {currentRoute === "live-quiz" && (
+          <RouteFeatureBoundary
+            featureKey={TOOL_FEATURE_MAP["live-quiz"]!}
+            onNavigateHome={() => handleNavigate("catalog")}
+          >
+            <QuizShell />
+          </RouteFeatureBoundary>
+        )}
 
-      {currentRoute === "word-cloud" && (
-        <RouteFeatureBoundary
-          featureKey={TOOL_FEATURE_MAP["word-cloud"]!}
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <WordCloudShell />
-        </RouteFeatureBoundary>
-      )}
+        {currentRoute === "word-cloud" && (
+          <RouteFeatureBoundary
+            featureKey={TOOL_FEATURE_MAP["word-cloud"]!}
+            onNavigateHome={() => handleNavigate("catalog")}
+          >
+            <WordCloudShell />
+          </RouteFeatureBoundary>
+        )}
 
-      {currentRoute === "crm" && (
-        <RouteFeatureBoundary
-          featureKey="crm"
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <CrmShell />
-        </RouteFeatureBoundary>
-      )}
+        {currentRoute === "crm" && (
+          <RouteFeatureBoundary
+            featureKey="crm"
+            onNavigateHome={() => handleNavigate("catalog")}
+          >
+            <CrmShell />
+          </RouteFeatureBoundary>
+        )}
 
-      {(currentRoute === "raffle" ||
-        currentRoute === "sorteio" ||
-        currentRoute === "live-raffle") && (
-        <RouteFeatureBoundary
-          featureKey={TOOL_FEATURE_MAP["live-raffle"]!}
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <ToolAccessBoundary
+        {(currentRoute === "raffle" ||
+          currentRoute === "sorteio" ||
+          currentRoute === "live-raffle") && (
+          <RouteFeatureBoundary
             featureKey={TOOL_FEATURE_MAP["live-raffle"]!}
-            permission="raffle.manage"
-            onBack={() => handleNavigate("catalog")}
+            onNavigateHome={() => handleNavigate("catalog")}
           >
-            <RaffleShell />
-          </ToolAccessBoundary>
-        </RouteFeatureBoundary>
-      )}
+            <ToolAccessBoundary
+              featureKey={TOOL_FEATURE_MAP["live-raffle"]!}
+              permission="raffle.manage"
+              onBack={() => handleNavigate("catalog")}
+            >
+              <RaffleShell />
+            </ToolAccessBoundary>
+          </RouteFeatureBoundary>
+        )}
 
-      {currentRoute === "mascot-racer" && (
-        <RouteFeatureBoundary
-          featureKey={TOOL_FEATURE_MAP["mascot-racer"]!}
-          onNavigateHome={() => handleNavigate("catalog")}
-        >
-          <ToolAccessBoundary
+        {currentRoute === "mascot-racer" && (
+          <RouteFeatureBoundary
             featureKey={TOOL_FEATURE_MAP["mascot-racer"]!}
-            permission="racer.manage"
-            onBack={() => handleNavigate("catalog")}
+            onNavigateHome={() => handleNavigate("catalog")}
           >
-            <MascotRacerShell />
-          </ToolAccessBoundary>
-        </RouteFeatureBoundary>
-      )}
+            <ToolAccessBoundary
+              featureKey={TOOL_FEATURE_MAP["mascot-racer"]!}
+              permission="racer.manage"
+              onBack={() => handleNavigate("catalog")}
+            >
+              <MascotRacerShell />
+            </ToolAccessBoundary>
+          </RouteFeatureBoundary>
+        )}
+      </Suspense>
     </DashboardLayout>
   );
 }

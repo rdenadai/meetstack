@@ -96,6 +96,13 @@ export function engagementFixture() {
       });
       const identifierSelector =
         'input[autocomplete="username"]:visible, input[name="email"]:visible';
+      // The app renders after navigation resolves, and lazy-loaded tools and
+      // the engagement gate show a loading state first; decide how to log in
+      // only after both settle.
+      await page.locator("main").first().waitFor();
+      await expect(
+        page.getByText(/^(Loading|Carregando)(\.\.\.|…)$/),
+      ).toHaveCount(0);
       if (
         (await page.locator(identifierSelector).count()) === 0 &&
         (await authGate.count()) > 0

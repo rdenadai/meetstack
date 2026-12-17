@@ -8,6 +8,10 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./access": {
+      "types": "./dist/src/presentation/EngagementAccess.d.ts",
+      "default": "./dist/src/presentation/EngagementAccess.js"
+    },
     "./manifest": {
       "types": "./dist/manifest.d.ts",
       "default": "./dist/manifest.js"
