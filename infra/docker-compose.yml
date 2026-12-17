@@ -9,6 +9,11 @@ networks:
   meetstack-network:
     name: meetstack-network
     driver: bridge
+    # Fixed subnet (outside Docker's default 172.17-31 pools) so the reverse
+    # proxies below get stable addresses that TRUST_PROXY can name.
+    ipam:
+      config:
+        - subnet: 10.213.47.0/24
 
 services:
   postgres:
@@ -110,7 +115,9 @@ services:
       # sessions established via secure bootstrap (MEETSTACK_BOOTSTRAP_TOKEN).
       NODE_ENV: ${NODE_ENV:-development}
       MEETSTACK_BOOTSTRAP_TOKEN: ${MEETSTACK_BOOTSTRAP_TOKEN:-}
-      TRUST_PROXY: ${TRUST_PROXY:-127.0.0.1,::1}
+      # web (nginx) and tunnel (cloudflared) forward client IPs via
+      # X-Forwarded-For; only their fixed addresses are trusted.
+      TRUST_PROXY: ${TRUST_PROXY:-10.213.47.10,10.213.47.11}
       PORT: 3001
       HOST: "0.0.0.0"
       DATABASE_MODE: ${DATABASE_MODE:-local}
@@ -169,7 +176,8 @@ services:
       api:
         condition: service_healthy
     networks:
-      - meetstack-network
+      meetstack-network:
+        ipv4_address: 10.213.47.10
 
   tunnel:
     image: cloudflare/cloudflared:2026.12.0
@@ -194,7 +202,8 @@ services:
       api:
         condition: service_healthy
     networks:
-      - meetstack-network
+      meetstack-network:
+        ipv4_address: 10.213.47.11
 
 volumes:
   meetstack_api_data:

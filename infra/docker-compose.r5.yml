@@ -40,11 +40,15 @@ services:
       STORAGE_MODE: local
       PUBLIC_URL: http://127.0.0.1:3500
       CORS_ORIGIN: http://localhost:3500,http://127.0.0.1:3500
+      TRUST_PROXY: 10.213.49.10
     ports: !override
       - "127.0.0.1:3502:3001"
 
   web:
     container_name: meetstack-r5-web
+    networks:
+      meetstack-network:
+        ipv4_address: 10.213.49.10
     ports: !override
       - "127.0.0.1:3500:8080"
 
@@ -55,6 +59,10 @@ services:
 networks:
   meetstack-network:
     name: meetstack-r5-network
+    # Distinct subnet so this stack can run next to the main one.
+    ipam:
+      config: !override
+        - subnet: 10.213.49.0/24
 
 volumes:
   meetstack_api_data:

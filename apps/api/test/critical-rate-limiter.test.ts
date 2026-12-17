@@ -44,42 +44,33 @@ describe("CriticalRateLimiter", () => {
     expect((await limiter.consume("key", 2, 60)).allowed).toBe(false);
   });
 
-  it("does not evict live quotas when memory capacity is exhausted", async () => {
-    let now = 0;
-    const limiter = new CriticalRateLimiter(
-      {
-        rateLimit: async () => ({
-          allowed: true,
-          remaining: 0,
-          retryAfterSeconds: 60,
-        }),
-      },
-      () => now,
-      1,
-    );
-    expect((await limiter.consume("first", 1, 60)).allowed).toBe(true);
-    expect((await limiter.consume("other", 1, 60)).allowed).toBe(false);
-    expect((await limiter.consume("first", 1, 60)).allowed).toBe(false);
-    now = 60001;
-    expect((await limiter.consume("other", 1, 60)).allowed).toBe(true);
+  const allowAll = {
+    rateLimit: async () => ({
+      allowed: true,
+      remaining: 0,
+      retryAfterSeconds: 60,
+    }),
+  };
+
+  it("evicts the least recently used quota instead of denying new keys at capacity", async () => {
+    const limiter = new CriticalRateLimiter(allowAll, () => 0, 2);
+    expect((await limiter.consume("a", 2, 60)).allowed).toBe(true);
+    expect((await limiter.consume("b", 2, 60)).allowed).toBe(true);
+    expect((await limiter.consume("a", 2, 60)).allowed).toBe(true);
+    // Map is full of live keys: a new key must still be served.
+    expect((await limiter.consume("c", 2, 60)).allowed).toBe(true);
+    // "a" was used recently and kept its quota; "b" was evicted.
+    expect((await limiter.consume("a", 2, 60)).allowed).toBe(false);
+    expect((await limiter.consume("b", 2, 60)).allowed).toBe(true);
   });
 
-  it("retains quotas whose windows are longer than one minute", async () => {
+  it("drops expired quotas before evicting live ones", async () => {
     let now = 0;
-    const limiter = new CriticalRateLimiter(
-      {
-        rateLimit: async () => ({
-          allowed: true,
-          remaining: 0,
-          retryAfterSeconds: 120,
-        }),
-      },
-      () => now,
-      1,
-    );
+    const limiter = new CriticalRateLimiter(allowAll, () => now, 2);
     await limiter.consume("long", 1, 120);
+    await limiter.consume("short", 1, 60);
     now = 60001;
-    expect((await limiter.consume("other", 1, 60)).allowed).toBe(false);
+    expect((await limiter.consume("other", 1, 60)).allowed).toBe(true);
     expect((await limiter.consume("long", 1, 120)).allowed).toBe(false);
   });
 });

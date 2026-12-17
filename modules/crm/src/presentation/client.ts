@@ -1,3 +1,4 @@
+import { studioFetch } from "@meetstack/ui";
 import type {
   CrmActivity,
   CrmContact,
@@ -17,7 +18,7 @@ function getBaseUrl(): string {
 
 export const crmApi = {
   async listEvents(): Promise<CrmEventEdition[]> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/events`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/events`);
     if (!res.ok) throw new Error("Erro ao carregar eventos");
     return res.json();
   },
@@ -25,7 +26,7 @@ export const crmApi = {
     eventName: string;
     edition: string;
   }): Promise<CrmEventEdition> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/events`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -34,7 +35,7 @@ export const crmApi = {
     return res.json();
   },
   async deleteEvent(id: string): Promise<void> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/events/${id}`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/events/${id}`, {
       method: "DELETE",
     });
     if (!res.ok) {
@@ -43,7 +44,7 @@ export const crmApi = {
     }
   },
   async listOrganizations(): Promise<CrmOrganization[]> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/organizations`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/organizations`);
     if (!res.ok) throw new Error("Erro ao carregar organizações");
     return res.json();
   },
@@ -52,7 +53,7 @@ export const crmApi = {
     website?: string;
     notes?: string;
   }): Promise<CrmOrganization> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/organizations`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/organizations`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -64,16 +65,19 @@ export const crmApi = {
     id: string,
     input: { name?: string; website?: string; notes?: string },
   ): Promise<CrmOrganization> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/organizations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/crm/organizations/${id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      },
+    );
     if (!res.ok) throw new Error("Erro ao atualizar organização");
     return res.json();
   },
   async archiveOrganization(id: string): Promise<CrmOrganization> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/crm/organizations/${id}/archive`,
       { method: "POST" },
     );
@@ -85,7 +89,7 @@ export const crmApi = {
   },
   async listContacts(query?: string): Promise<CrmContact[]> {
     const qs = query ? `?q=${encodeURIComponent(query)}` : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/contacts${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar contatos");
     return res.json();
   },
@@ -93,11 +97,14 @@ export const crmApi = {
     name: string;
     email?: string;
   }): Promise<CrmContact[]> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts/duplicates`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/crm/contacts/duplicates`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      },
+    );
     if (!res.ok) return [];
     return res.json();
   },
@@ -109,7 +116,7 @@ export const crmApi = {
     organizationId?: string;
     notes?: string;
   }): Promise<CrmContact> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/contacts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -128,7 +135,7 @@ export const crmApi = {
       notes?: string;
     },
   ): Promise<CrmContact> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts/${id}`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/contacts/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -137,18 +144,24 @@ export const crmApi = {
     return res.json();
   },
   async archiveContact(id: string): Promise<CrmContact> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts/${id}/archive`, {
-      method: "POST",
-    });
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/crm/contacts/${id}/archive`,
+      {
+        method: "POST",
+      },
+    );
     if (!res.ok) throw new Error("Erro ao arquivar contato");
     return res.json();
   },
   async importContactsCsv(csv: string, dryRun = true) {
-    const res = await fetch(`${getBaseUrl()}/api/crm/contacts/import-csv`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ csv, dryRun }),
-    });
+    const res = await studioFetch(
+      `${getBaseUrl()}/api/crm/contacts/import-csv`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ csv, dryRun }),
+      },
+    );
     if (!res.ok) throw new Error("Erro ao importar CSV");
     return res.json() as Promise<{
       totalRows: number;
@@ -178,7 +191,7 @@ export const crmApi = {
     const qs = eventEditionId
       ? `?eventEditionId=${encodeURIComponent(eventEditionId)}`
       : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/relationships${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/relationships${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar relacionamentos");
     return res.json();
   },
@@ -190,7 +203,7 @@ export const crmApi = {
     owner: string;
     nextStep?: string;
   }): Promise<CrmRelationship> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/relationships`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/relationships`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -202,7 +215,7 @@ export const crmApi = {
     const qs = eventEditionId
       ? `?eventEditionId=${encodeURIComponent(eventEditionId)}`
       : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/sponsorships${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/sponsorships${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar patrocínios");
     return res.json();
   },
@@ -216,7 +229,7 @@ export const crmApi = {
     currency?: string;
     nextAction?: string;
   }): Promise<CrmSponsorship> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/sponsorships`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/sponsorships`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -233,7 +246,7 @@ export const crmApi = {
       lostReason?: string;
     },
   ): Promise<CrmSponsorship> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/crm/sponsorships/${id}/stage`,
       {
         method: "POST",
@@ -248,7 +261,7 @@ export const crmApi = {
     sponsorshipId: string,
     input: { description: string; owner: string; dueDate?: string },
   ): Promise<CrmSponsorship> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/crm/sponsorships/${sponsorshipId}/deliverables`,
       {
         method: "POST",
@@ -264,7 +277,7 @@ export const crmApi = {
     deliverableId: string,
     status: "pending" | "in_progress" | "completed",
   ): Promise<CrmSponsorship> {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/crm/sponsorships/${sponsorshipId}/deliverables/${deliverableId}`,
       {
         method: "POST",
@@ -279,7 +292,7 @@ export const crmApi = {
     const qs = eventEditionId
       ? `?eventEditionId=${encodeURIComponent(eventEditionId)}`
       : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/deliverables${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/deliverables${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar contrapartidas");
     return res.json() as Promise<
       Array<{
@@ -303,7 +316,7 @@ export const crmApi = {
     const qs = eventEditionId
       ? `?eventEditionId=${encodeURIComponent(eventEditionId)}`
       : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/activities${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/activities${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar atividades");
     return res.json();
   },
@@ -318,7 +331,7 @@ export const crmApi = {
     contactId?: string;
     organizationId?: string;
   }): Promise<CrmActivity> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/activities`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/activities`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -336,7 +349,7 @@ export const crmApi = {
       outcome?: string;
     },
   ): Promise<CrmActivity> {
-    const res = await fetch(`${getBaseUrl()}/api/crm/activities/${id}`, {
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/activities/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -353,7 +366,7 @@ export const crmApi = {
       owner: string;
     },
   ) {
-    const res = await fetch(
+    const res = await studioFetch(
       `${getBaseUrl()}/api/crm/activities/${id}/complete`,
       {
         method: "POST",
@@ -368,7 +381,7 @@ export const crmApi = {
     const qs = eventEditionId
       ? `?eventEditionId=${encodeURIComponent(eventEditionId)}`
       : "";
-    const res = await fetch(`${getBaseUrl()}/api/crm/reports${qs}`);
+    const res = await studioFetch(`${getBaseUrl()}/api/crm/reports${qs}`);
     if (!res.ok) throw new Error("Erro ao carregar relatórios");
     return res.json();
   },

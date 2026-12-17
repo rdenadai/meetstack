@@ -241,11 +241,19 @@ export function registerAuthRoutes(
       const rawIdentifier = (body.identifier ?? body.email ?? "").trim();
       const normalizedIdentifier = rawIdentifier.toLowerCase();
 
+      const rateLimited = (retryAfter: number) =>
+        reply.code(429).header("Retry-After", String(retryAfter)).send({
+          code: "RATE_LIMITED",
+          error: "Muitas tentativas de login. Tente novamente mais tarde.",
+        });
       const ipQuota = await limiter.consume(
         `auth:login:ip:${request.ip}`,
         10,
         900,
       );
+      // A blocked IP must not burn the quota of the identifiers it targets,
+      // otherwise it can lock out other users or flood the limiter.
+      if (!ipQuota.allowed) return rateLimited(ipQuota.retryAfterSeconds);
       const identifierQuota = await limiter.consume(
         `auth:login:id:${normalizedIdentifier}`,
         10,
@@ -258,17 +266,14 @@ export function registerAuthRoutes(
         ? await limiter.consume(`auth:login:user:${resolvedUser.id}`, 10, 900)
         : { allowed: true, retryAfterSeconds: 0 };
 
-      if (!ipQuota.allowed || !identifierQuota.allowed || !userQuota.allowed) {
-        const retryAfter = Math.max(
-          ipQuota.retryAfterSeconds,
-          identifierQuota.retryAfterSeconds,
-          userQuota.retryAfterSeconds,
+      if (!identifierQuota.allowed || !userQuota.allowed)
+        return rateLimited(
+          Math.max(
+            ipQuota.retryAfterSeconds,
+            identifierQuota.retryAfterSeconds,
+            userQuota.retryAfterSeconds,
+          ),
         );
-        return reply.code(429).header("Retry-After", String(retryAfter)).send({
-          code: "RATE_LIMITED",
-          error: "Muitas tentativas de login. Tente novamente mais tarde.",
-        });
-      }
 
       const { user, rawToken, session } = await svc.login(
         body,

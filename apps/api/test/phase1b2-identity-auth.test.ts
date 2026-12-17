@@ -7,6 +7,7 @@ import {
   type PasswordResetMailer,
 } from "@meetstack/core/server";
 import { buildServer } from "../src/server.js";
+import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
 
 function extractCookieValue(
   setCookieHeader: string | string[] | undefined,
@@ -508,6 +509,34 @@ describe("Phase 1B.2 — Identity & Authentication Security Suite", () => {
       }
     }
     expect(got429).toBe(true);
+
+    await app.close();
+  });
+
+  it("does not spend per-identifier login quota once the client IP is rate limited", async () => {
+    const app = buildServer({
+      identityService: new IdentityService(new InMemoryIdentityRepository()),
+    });
+    const admin = await bootstrapAdminSession(app);
+    const login = (remoteAddress: string, email: string, password: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        remoteAddress,
+        payload: { email, password },
+      });
+    const wrong = "WrongAttemptPassword!2026";
+
+    for (let i = 0; i < 10; i += 1)
+      await login("198.51.100.20", `nobody${i}@example.com`, wrong);
+    // Blocked IP keeps hammering the victim identifier.
+    for (let i = 0; i < 10; i += 1)
+      expect(
+        (await login("198.51.100.20", admin.email, wrong)).statusCode,
+      ).toBe(429);
+    // The victim can still sign in from another address.
+    const ok = await login("198.51.100.21", admin.email, "AdminPassword#2026!");
+    expect(ok.statusCode).toBe(200);
 
     await app.close();
   });
