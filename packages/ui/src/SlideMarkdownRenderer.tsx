@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useState } from "react";
-import mermaid from "mermaid";
 import { cn } from "./cn.js";
 
 let mermaidInitialized = false;
@@ -11,16 +10,19 @@ function MermaidBlock({ code }: { code: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (!mermaidInitialized) {
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: "dark",
-        securityLevel: "strict",
-      });
-      mermaidInitialized = true;
-    }
-    mermaid
-      .render(`mermaid-${uid}`, code)
+    // Loaded on demand so mermaid stays out of the main bundle.
+    import("mermaid")
+      .then(({ default: mermaid }) => {
+        if (!mermaidInitialized) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: "dark",
+            securityLevel: "strict",
+          });
+          mermaidInitialized = true;
+        }
+        return mermaid.render(`mermaid-${uid}`, code);
+      })
       .then(({ svg: rendered }) => {
         if (!cancelled) {
           setSvg(rendered);

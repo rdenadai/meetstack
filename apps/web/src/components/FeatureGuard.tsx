@@ -10,7 +10,7 @@ import {
 import { Button, Card, CardContent } from "@meetstack/ui";
 import type { FeatureDecision } from "@meetstack/contracts";
 import { useFeatureAccess } from "../context/CapabilitiesContext.js";
-import { EngagementAccess } from "@meetstack/module-live-interactions";
+import { EngagementAccess } from "@meetstack/module-live-interactions/access";
 import type { PermissionKey } from "@meetstack/contracts";
 import {
   AuthenticationGate,
