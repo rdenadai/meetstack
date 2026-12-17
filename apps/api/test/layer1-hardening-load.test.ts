@@ -45,7 +45,10 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     };
 
     const latencies: number[] = [];
-    const participantIds: string[] = [];
+    const participants: Array<{
+      participantId: string;
+      participantToken: string;
+    }> = [];
     const batchSize = 50;
     for (let b = 0; b < 6; b++) {
       await Promise.all(
@@ -60,15 +63,10 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
           latencies.push(performance.now() - t0);
           expect(res.statusCode).toBe(200);
           const joined = res.json() as {
-            id?: string;
-            participantId?: string;
-            participant?: { id: string };
+            participantId: string;
+            participantToken: string;
           };
-          const pid =
-            joined.participantId ?? joined.participant?.id ?? joined.id;
-          if (pid) {
-            participantIds.push(pid);
-          }
+          participants.push(joined);
         }),
       );
     }
@@ -94,7 +92,7 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     });
     expect(notReadyStart.statusCode).toBe(409);
 
-    expect(participantIds.length).toBe(300);
+    expect(participants.length).toBe(300);
 
     // Close registrations before starting
     const closeRegRes = await app.inject({
@@ -105,13 +103,32 @@ describe("Cycle 02 — Layer 1 Integrated Hardening, Concurrency & Load", () => 
     });
     expect(closeRegRes.statusCode).toBe(200);
 
+    // Selection requires the participant's own bearer token
+    const victim = participants[0]!;
+    const forged = await app.inject({
+      method: "POST",
+      url: `/api/mascot-racer/sessions/${code}/participants/${victim.participantId}/selection`,
+      headers: { Authorization: `Bearer ${participants[1]!.participantToken}` },
+      payload: { ready: false },
+    });
+    expect(forged.statusCode).toBe(403);
+    const anonymous = await app.inject({
+      method: "POST",
+      url: `/api/mascot-racer/sessions/${code}/participants/${victim.participantId}/selection`,
+      payload: { ready: false },
+    });
+    expect(anonymous.statusCode).toBe(401);
+
     // Mark all 300 participants ready
-    for (let b = 0; b < participantIds.length; b += batchSize) {
+    for (let b = 0; b < participants.length; b += batchSize) {
       await Promise.all(
-        participantIds.slice(b, b + batchSize).map(async (participantId) => {
+        participants.slice(b, b + batchSize).map(async (participant) => {
           const readyRes = await app.inject({
             method: "POST",
-            url: `/api/mascot-racer/sessions/${code}/participants/${participantId}/selection`,
+            url: `/api/mascot-racer/sessions/${code}/participants/${participant.participantId}/selection`,
+            headers: {
+              Authorization: `Bearer ${participant.participantToken}`,
+            },
             payload: { mascotId: "duck", paletteId: "original", ready: true },
           });
           expect(readyRes.statusCode).toBe(200);

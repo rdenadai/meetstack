@@ -1,4 +1,10 @@
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { writeJsonFileAtomic } from "@meetstack/core/server";
@@ -46,6 +52,17 @@ export interface RaffleServicePort {
   ): Promise<unknown>;
 }
 
+function sha256Hex(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function tokenMatches(token: string, expectedHash: string | undefined) {
+  if (!expectedHash) return false;
+  const actual = Buffer.from(sha256Hex(token), "hex");
+  const expected = Buffer.from(expectedHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
 export class MascotRacerError extends Error {
   constructor(
     public readonly statusCode: 400 | 401 | 403 | 404 | 409,
@@ -68,6 +85,8 @@ interface InternalParticipant {
   selectionSource: SelectionSource;
   connected: boolean;
   assetVersion: string;
+  /** sha256 of the participant bearer token; absent for legacy persisted participants. */
+  tokenHash?: string;
 }
 
 interface InternalRaceSession {
@@ -154,46 +173,12 @@ export class MascotRacerService {
     }
 
     this.raffleService = raffleService ?? null;
-    console.log(
-      "[constructor] About to loadFromDisk, persistencePath=",
-      this.persistencePath,
-    );
     this.loadFromDisk();
-    console.log(
-      "[constructor] After loadFromDisk, sessionsByCode entries:",
-      this.sessionsByCode.size,
-    );
-    for (const [code, session] of this.sessionsByCode.entries()) {
-      console.log(
-        "[constructor] session.code=",
-        code,
-        "status=",
-        session.status,
-        "selectionExpiresAt=",
-        session.selectionExpiresAt,
-        "registrationOpen=",
-        session.registrationOpen,
-      );
-    }
-    // Check timers
-    console.log(
-      "[constructor] Ready check timers before seed:",
-      Array.from(this.readyCheckTimers.keys()),
-    );
     this.seedDemoRaceIfEmpty();
-    console.log(
-      "[constructor] After seedDemoRaceIfEmpty, timers:",
-      Array.from(this.readyCheckTimers.keys()),
-    );
-    console.log("[constructor] About to recoverActiveReadyChecks");
     this.recoverActiveReadyChecks();
     if (this.persistencePath) {
       this.lastPersistedSnapshot = this.captureSnapshot();
     }
-    console.log(
-      "[constructor] After recoverActiveReadyChecks, timers:",
-      Array.from(this.readyCheckTimers.keys()),
-    );
   }
 
   setRealtimeHook(
@@ -206,16 +191,8 @@ export class MascotRacerService {
     action: T,
     input: RaffleProtocol[T]["input"],
   ): Promise<RaffleProtocol[T]["output"]> {
-    // Debug: log raffleService availability
-    console.log(
-      `[sendRaffleProtocol] action=${action}, raffleService=${!!this.raffleService}`,
-    );
-
     // Use in-memory raffleService if available (e.g., in test environment)
     if (this.raffleService) {
-      console.log(
-        `[sendRaffleProtocol] Using in-memory raffleService for action=${action}`,
-      );
       switch (action) {
         case "create": {
           const createInput = input as RaffleProtocol["create"]["input"];
@@ -349,7 +326,6 @@ export class MascotRacerService {
     if (!this.persistencePath || !fs.existsSync(this.persistencePath)) return;
     try {
       const raw = fs.readFileSync(this.persistencePath, "utf-8");
-      console.log("[loadFromDisk] Raw file content:", raw);
       const parsed = JSON.parse(raw) as PersistedRacerStore;
       this.loadedFromDiskStore = true;
       if (Array.isArray(parsed.races)) {
@@ -373,17 +349,6 @@ export class MascotRacerService {
               s.nextRacerNumber ?? (s.participants?.length ?? 0) + 1,
           });
         }
-      }
-      console.log("[loadFromDisk] After parsing sessionsByCode:");
-      for (const [code, session] of this.sessionsByCode.entries()) {
-        console.log(
-          "[loadFromDisk] session.code=",
-          code,
-          "status=",
-          session.status,
-          "selectionExpiresAt=",
-          session.selectionExpiresAt,
-        );
       }
     } catch {
       // Ignore corrupt local file.
@@ -469,43 +434,10 @@ export class MascotRacerService {
   }
 
   private recoverActiveReadyChecks(): void {
-    console.log("[recoverActiveReadyChecks] Checking sessions:");
-    for (const [code, session] of this.sessionsByCode.entries()) {
+    for (const session of this.sessionsByCode.values()) {
       if (session.status === "ready_check" && session.selectionExpiresAt) {
-        console.log("[recoverActiveReadyChecks] Scheduling timer for", code);
         this.scheduleReadyCheckTimer(session);
-      } else {
-        console.log(
-          "[recoverActiveReadyChecks] NOT scheduling timer for",
-          code,
-          "(status=",
-          session.status,
-          ", selectionExpiresAt=",
-          session.selectionExpiresAt,
-          ")",
-        );
       }
-    }
-    // Also log the timers map
-    console.log(
-      "[recoverActiveReadyChecks] Ready check timers after:",
-      Array.from(this.readyCheckTimers.keys()),
-    );
-    // Check if any timers are about to fire
-    for (const [code, timer] of this.readyCheckTimers.entries()) {
-      // setTimeout returns number | Timeout; check if unref method exists
-      const hasUnref =
-        typeof timer === "object" &&
-        timer !== null &&
-        typeof (timer as { unref?: unknown }).unref === "function";
-      console.log(
-        "[recoverActiveReadyChecks] Timer for",
-        code,
-        "fires in",
-        hasUnref ? "has unref" : "no unref",
-        "at",
-        typeof timer === "object" ? "timer object" : "unknown",
-      );
     }
   }
 
@@ -525,10 +457,6 @@ export class MascotRacerService {
       new Date(session.selectionExpiresAt).getTime() - Date.now(),
     );
     const timer = setTimeout(() => {
-      console.log(
-        "[scheduleReadyCheckTimer timeout fired] code=",
-        session.code,
-      );
       this.readyCheckTimers.delete(session.code);
       void this.applySelectionTimeout(session);
     }, delayMs);
@@ -536,12 +464,6 @@ export class MascotRacerService {
       timer.unref();
     }
     this.readyCheckTimers.set(session.code, timer);
-    console.log(
-      "[scheduleReadyCheckTimer] Timer set for",
-      session.code,
-      "delayMs=",
-      delayMs,
-    );
   }
 
   // --- Race Management CRUD ---
@@ -1146,28 +1068,13 @@ export class MascotRacerService {
         ? { ...rawInput, name: `${displayName} (#${session.nextRacerNumber})` }
         : rawInput;
 
-      console.log(
-        `[joinParticipant START] code=${session.code}, name=${rawInput.name}`,
-      );
       const joined = await this.sendRaffleProtocol("register", {
         code: session.code,
         raffleInput: raffleInput as { name: string; phone?: string },
       });
       const race = this.getRace(session.raceId, session.workspaceId);
-      console.log(
-        `[joinParticipant] joined.participantId=${joined.participantId}, name=${rawInput.name}`,
-      );
-      console.log(
-        `[joinParticipant] session.participants.length before=${session.participants.length}`,
-      );
       const existing = session.participants.find(
         (p) => p.id === joined.participantId,
-      );
-      console.log(
-        `[joinParticipant] existing=${existing ? existing.name : "none"}, session.participants.length after find=${session.participants.length}, using joined.participantId=${joined.participantId}`,
-      );
-      console.log(
-        `[joinParticipant] !existing branch, about to push new participant`,
       );
       const allowedSpecies =
         race.allowedSpecies?.length > 0
@@ -1189,6 +1096,8 @@ export class MascotRacerService {
               : allowedPalettes[0]!,
           };
 
+      const participantToken = randomBytes(24).toString("base64url");
+      const tokenHash = sha256Hex(participantToken);
       if (!existing) {
         session.participants.push({
           id: joined.participantId,
@@ -1201,18 +1110,17 @@ export class MascotRacerService {
           selectionSource: race.assignRandomOnJoin ? "random" : "default",
           connected: true,
           assetVersion: "3.1",
+          tokenHash,
         });
-        console.log(
-          `[joinParticipant] session.participants.length after push=${session.participants.length}`,
-        );
       } else {
         existing.connected = true;
+        existing.tokenHash = tokenHash;
       }
       session.stateVersion += 1;
       this.persistToDisk();
       const state = await this.buildPublicState(session);
       this.realtimeHook?.(session.code, "racer:state", state);
-      return { ...joined, state };
+      return { ...joined, participantToken, state };
     } catch (err) {
       if (err instanceof Error && err.name === "RaffleConflictError") {
         throw new MascotRacerError(403, "REGISTRATION_CLOSED", err.message);
@@ -1224,9 +1132,17 @@ export class MascotRacerService {
   async updateParticipantSelection(
     code: string,
     participantId: string,
+    participantToken: string | undefined,
     input: unknown,
   ) {
     const session = this.getSessionOrThrow(code);
+    if (!participantToken) {
+      throw new MascotRacerError(
+        401,
+        "UNAUTHORIZED",
+        "Token do participante obrigatório",
+      );
+    }
     await this.syncTimeTransitions(session);
 
     if (
@@ -1261,6 +1177,13 @@ export class MascotRacerService {
         404,
         "PARTICIPANT_NOT_FOUND",
         "Participante não encontrado nesta sessão.",
+      );
+    }
+    if (!tokenMatches(participantToken, participant.tokenHash)) {
+      throw new MascotRacerError(
+        403,
+        "FORBIDDEN",
+        "Token do participante inválido",
       );
     }
 
@@ -1734,9 +1657,6 @@ export class MascotRacerService {
       lanes[idx % maxLanes]!.members.push(p);
     });
 
-    console.log(
-      `[buildRacerEntries] lanes=${lanes.length}, active.length=${active.length}, winnerIds=${winnerIds.size}`,
-    );
     return lanes.map((lane, laneIdx) => {
       const winnerInLane = lane.members.find((m) => winnerIds.has(m.id));
       const rep = winnerInLane ?? lane.members[0]!;
@@ -1744,17 +1664,13 @@ export class MascotRacerService {
         lane.members.length > 1
           ? `${rep.name} (+${lane.members.length - 1})`
           : rep.name;
-      const entry = this.toRacerEntry(
+      return this.toRacerEntry(
         rep,
         laneIdx,
         computeProfile(laneIdx, Boolean(winnerInLane)),
         lane.members.length,
         label,
       );
-      console.log(
-        `[buildRacerEntries] lane${laneIdx}: rep=${rep.name}, pelotonSize=${entry.pelotonSize}, members=${lane.members.length}`,
-      );
-      return entry;
     });
   }
 
@@ -1783,15 +1699,9 @@ export class MascotRacerService {
       session.status === "finished";
 
     const readiness = this.computeReadinessSummary(session, race);
-    console.log(
-      `[buildPublicState] session.status=${session.status}, session.participants.length=${session.participants.length}, filtered=${session.participants.filter((p) => p.readinessStatus !== "REMOVED").length}`,
-    );
     const allParticipants = session.participants
       .filter((p) => p.readinessStatus !== "REMOVED")
       .map((p, idx) => this.toRacerEntry(p, idx, []));
-    console.log(
-      `[buildPublicState] allParticipants.length=${allParticipants.length}`,
-    );
 
     return {
       sessionId: session.sessionId,

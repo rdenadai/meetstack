@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ALL_MASCOT_PALETTES, ALL_MASCOT_SPECIES } from "@meetstack/contracts";
 import { MascotRacerService } from "../src/application/mascot-racer-service.js";
@@ -29,8 +32,6 @@ describe("MascotRacerService", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-11-25T14:00:00.000Z"));
-    // The service logs verbose debug traces; keep test output readable.
-    vi.spyOn(console, "log").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -266,6 +267,101 @@ describe("MascotRacerService", () => {
     });
   });
 
+  describe("participant authentication", () => {
+    it("returns a participant token on join without exposing it in public state", async () => {
+      const { racer, session, participants } = await setupSession({}, ["Ana"]);
+      const joined = participants[0]!;
+      expect(joined.participantToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      const publicJson = JSON.stringify(
+        await racer.getPublicState(session.code),
+      );
+      expect(publicJson).not.toContain(joined.participantToken);
+      expect(publicJson).not.toContain("tokenHash");
+    });
+
+    it("rejects selection updates without a participant token", async () => {
+      const { racer, session, participants } = await setupSession({}, ["Ana"]);
+      await expect(
+        racer.updateParticipantSelection(
+          session.code,
+          participants[0]!.participantId,
+          undefined,
+          { ready: true },
+        ),
+      ).rejects.toMatchObject({ code: "UNAUTHORIZED", statusCode: 401 });
+    });
+
+    it("rejects selection updates signed with another participant's token", async () => {
+      const { racer, session, participants } = await setupSession({}, [
+        "Ana",
+        "Bia",
+      ]);
+      await expect(
+        racer.updateParticipantSelection(
+          session.code,
+          participants[0]!.participantId,
+          participants[1]!.participantToken,
+          { species: "dragon", ready: false },
+        ),
+      ).rejects.toMatchObject({ code: "FORBIDDEN", statusCode: 403 });
+      const state = await racer.getPublicState(session.code);
+      expect(state.allParticipants[0]!.readinessStatus).toBe("SELECTING");
+    });
+
+    it("rejects legacy persisted participants without a token hash instead of crashing", async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "racer-legacy-"));
+      const storePath = path.join(dir, "store.json");
+      try {
+        const raffle = new InMemoryRafflePort();
+        const racer = new MascotRacerService(storePath, raffle);
+        const race = racer.createRace({ title: "Legacy" });
+        const session = await racer.createSession(race.id);
+        const joined = await racer.joinParticipant(session.code, {
+          name: "Ana",
+        });
+        const store = JSON.parse(fs.readFileSync(storePath, "utf-8"));
+        for (const s of store.sessions) {
+          for (const p of s.participants) delete p.tokenHash;
+        }
+        fs.writeFileSync(storePath, JSON.stringify(store));
+
+        const restarted = new MascotRacerService(storePath, raffle);
+        await expect(
+          restarted.updateParticipantSelection(
+            session.code,
+            joined.participantId,
+            joined.participantToken,
+            { ready: true },
+          ),
+        ).rejects.toMatchObject({ code: "FORBIDDEN", statusCode: 403 });
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe("logging", () => {
+    it("does not write debug traces with tokens or participant names", async () => {
+      const log = vi.spyOn(console, "log");
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "racer-log-"));
+      const storePath = path.join(dir, "store.json");
+      try {
+        const raffle = new InMemoryRafflePort();
+        const racer = new MascotRacerService(storePath, raffle);
+        const race = racer.createRace({ title: "Quiet" });
+        const session = await racer.createSession(race.id);
+        for (let i = 0; i < 30; i++) {
+          await racer.joinParticipant(session.code, { name: `Secret ${i}` });
+        }
+        await racer.setRegistration(session.code, session.hostToken, false);
+        new MascotRacerService(storePath, raffle);
+        expect(log).not.toHaveBeenCalled();
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
   describe("ready check", () => {
     it("locks an empty session and refuses to start it", async () => {
       const { racer, session } = await setupSession();
@@ -288,6 +384,7 @@ describe("MascotRacerService", () => {
       await racer.updateParticipantSelection(
         session.code,
         participants[0]!.participantId,
+        participants[0]!.participantToken,
         { ready: true },
       );
       const state = await racer.setRegistration(
@@ -306,15 +403,21 @@ describe("MascotRacerService", () => {
         "Bia",
       ]);
       for (const p of participants) {
-        await racer.updateParticipantSelection(session.code, p.participantId, {
-          ready: true,
-        });
+        await racer.updateParticipantSelection(
+          session.code,
+          p.participantId,
+          p.participantToken,
+          {
+            ready: true,
+          },
+        );
       }
       await racer.setRegistration(session.code, session.hostToken, false);
 
       const { state } = await racer.updateParticipantSelection(
         session.code,
         participants[1]!.participantId,
+        participants[1]!.participantToken,
         { ready: false },
       );
 
@@ -335,6 +438,7 @@ describe("MascotRacerService", () => {
       await racer.updateParticipantSelection(
         session.code,
         participants[0]!.participantId,
+        participants[0]!.participantToken,
         { ready: true },
       );
       await racer.setRegistration(session.code, session.hostToken, false);
@@ -352,6 +456,7 @@ describe("MascotRacerService", () => {
         racer.updateParticipantSelection(
           session.code,
           participants[1]!.participantId,
+          participants[1]!.participantToken,
           {
             ready: true,
           },
@@ -383,6 +488,7 @@ describe("MascotRacerService", () => {
         racer.updateParticipantSelection(
           session.code,
           participants[0]!.participantId,
+          participants[0]!.participantToken,
           {
             species: "dragon",
           },
@@ -401,6 +507,7 @@ describe("MascotRacerService", () => {
         await ctx.racer.updateParticipantSelection(
           ctx.session.code,
           p.participantId,
+          p.participantToken,
           {
             ready: true,
           },
@@ -440,9 +547,14 @@ describe("MascotRacerService", () => {
       await racer.startRace(code, hostToken);
       expect(raffle.drawInputs).toEqual([{ roundNumber: 1, count: 1 }]);
       await expect(
-        racer.updateParticipantSelection(code, participants[0]!.participantId, {
-          ready: false,
-        }),
+        racer.updateParticipantSelection(
+          code,
+          participants[0]!.participantId,
+          participants[0]!.participantToken,
+          {
+            ready: false,
+          },
+        ),
       ).rejects.toMatchObject({ code: "ROUND_LOCKED" });
       await expect(
         racer.removeParticipant(
@@ -534,6 +646,7 @@ describe("MascotRacerService", () => {
         racer.updateParticipantSelection(
           session.code,
           participants[0]!.participantId,
+          participants[0]!.participantToken,
           {
             ready: true,
           },

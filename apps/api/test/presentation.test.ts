@@ -1,5 +1,5 @@
 import { bootstrapAdminSession } from "./helpers/auth-test-helper.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import { InMemorySessionStore } from "@meetstack/core";
 import {
@@ -305,6 +305,118 @@ describe("Live Presentations HTTP and Socket.IO", () => {
     });
     expect(await burst).toMatchObject({ reactions: { "🔥": 1 } });
     expect(otherUpdates).toEqual([]);
+  });
+});
+
+describe("Live Presentations socket host actions", () => {
+  it("ignores host-only toggles from non-host sockets that carry a host token", async () => {
+    const { app } = setup();
+    const session = await create(app);
+    const address = await app.listen({ port: 0, host: "127.0.0.1" });
+    const connect = (role: string) => {
+      const socket = io(`${address}/presentations`, {
+        auth: { code: session.code, role, hostToken: session.hostToken },
+        transports: ["websocket"],
+        autoConnect: false,
+        reconnection: false,
+      });
+      sockets.push(socket);
+      return socket;
+    };
+    const stage = connect("stage");
+    const stageReady = event(stage, "presentation:snapshot");
+    stage.connect();
+    await stageReady;
+    stage.emit("presentation:share_toggle", { on: true });
+    stage.emit("presentation:bot_toggle", { on: true });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const afterStage = (await app.inject(`${session.base}/public`)).json();
+    expect(afterStage.share.on).toBe(false);
+    expect(afterStage.bot.on).toBe(false);
+
+    const host = connect("host");
+    const hostReady = event(host, "presentation:snapshot");
+    host.connect();
+    await hostReady;
+    const shared = event(stage, "presentation:share_updated");
+    host.emit("presentation:share_toggle", { on: true });
+    expect(await shared).toMatchObject({ share: { on: true } });
+  });
+
+  it("sends the next slide title only to the host", async () => {
+    const { app } = setup();
+    const session = await create(app);
+    const publicState = (await app.inject(`${session.base}/public`)).json();
+    expect(publicState.currentSlideIndex).toBe(0);
+    expect(publicState).not.toHaveProperty("nextSlideTitle");
+    const admin = await app.inject({
+      url: `${session.base}/admin`,
+      headers: session.headers,
+    });
+    expect(admin.json().nextSlideTitle).toBe("Second");
+
+    const address = await app.listen({ port: 0, host: "127.0.0.1" });
+    const connect = (role: string, hostToken?: string) => {
+      const socket = io(`${address}/presentations`, {
+        auth: { code: session.code, role, hostToken },
+        transports: ["websocket"],
+        reconnection: false,
+      });
+      sockets.push(socket);
+      return socket;
+    };
+    const stage = connect("stage");
+    const host = connect("host", session.hostToken);
+    const stageSnapshot = await event(stage, "presentation:snapshot");
+    expect(stageSnapshot).not.toHaveProperty("nextSlideTitle");
+    await event(host, "presentation:snapshot");
+
+    const nav = (slideIndex: number) =>
+      app.inject({
+        method: "POST",
+        url: `${session.base}/nav`,
+        headers: session.headers,
+        payload: { slideIndex },
+      });
+    const firstChanges = Promise.all([
+      event(stage, "presentation:slide_changed"),
+      event(host, "presentation:slide_changed"),
+    ]);
+    await nav(1);
+    await firstChanges;
+    const stageChanged = event(stage, "presentation:slide_changed");
+    const hostChanged = event(host, "presentation:slide_changed");
+    await nav(0);
+    expect(await stageChanged).not.toHaveProperty("nextSlideTitle");
+    expect(await hostChanged).toMatchObject({ nextSlideTitle: "Second" });
+  });
+
+  it("rate limits audience poll votes per socket like the HTTP route", async () => {
+    const { app } = setup();
+    const session = await create(app);
+    const opened = await app.inject({
+      method: "POST",
+      url: `${session.base}/poll/toggle`,
+      headers: session.headers,
+      payload: { open: true },
+    });
+    expect(opened.statusCode).toBe(200);
+    const address = await app.listen({ port: 0, host: "127.0.0.1" });
+    const audience = io(`${address}/presentations`, {
+      auth: { code: session.code, role: "audience" },
+      transports: ["websocket"],
+      reconnection: false,
+    });
+    sockets.push(audience);
+    await event(audience, "presentation:snapshot");
+    for (let i = 0; i < 130; i++) {
+      audience.emit("presentation:poll_vote", { choice: "up", cid: `c${i}` });
+    }
+    const votes = async () =>
+      (await app.inject(`${session.base}/public`)).json().poll.up as number;
+    await vi.waitFor(async () => expect(await votes()).toBeGreaterThan(119));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await votes()).toBe(120);
   });
 });
 

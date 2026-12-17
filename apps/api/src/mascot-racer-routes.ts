@@ -201,6 +201,7 @@ export function registerMascotRacerRoutes(
         return service.updateParticipantSelection(
           request.params.code,
           request.params.participantId,
+          bearerToken(request),
           request.body,
         );
       },

@@ -121,14 +121,20 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
     ).rejects.toMatchObject({ code: "PARTICIPANTS_NOT_READY" });
 
     // P1 chooses mascot & palette and confirms (idempotent)
-    await racer.updateParticipantSelection(session.code, p1.id, {
-      species: "frog",
-      palette: "mint",
-      ready: true,
-    });
+    await racer.updateParticipantSelection(
+      session.code,
+      p1.id,
+      p1.participantToken,
+      {
+        species: "frog",
+        palette: "mint",
+        ready: true,
+      },
+    );
     const p1Again = await racer.updateParticipantSelection(
       session.code,
       p1.id,
+      p1.participantToken,
       { ready: true },
     );
     expect(p1Again.participant.readinessStatus).toBe("READY");
@@ -138,6 +144,7 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
     const p2Ready = await racer.updateParticipantSelection(
       session.code,
       p2.id,
+      p2.participantToken,
       { species: "frog", palette: "mint", ready: true },
     );
     expect(p2Ready.state.status).toBe("ready_to_start");
@@ -166,15 +173,25 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
     const pC = await racer.joinParticipant(session.code, { name: "Carla" });
 
     // A: chooses & confirms
-    await racer.updateParticipantSelection(session.code, pA.id, {
-      species: "robot",
-      palette: "gold",
-      ready: true,
-    });
+    await racer.updateParticipantSelection(
+      session.code,
+      pA.id,
+      pA.participantToken,
+      {
+        species: "robot",
+        palette: "gold",
+        ready: true,
+      },
+    );
     // B: chooses species only, does not confirm
-    await racer.updateParticipantSelection(session.code, pB.id, {
-      species: "duck",
-    });
+    await racer.updateParticipantSelection(
+      session.code,
+      pB.id,
+      pB.participantToken,
+      {
+        species: "duck",
+      },
+    );
 
     await racer.setRegistration(session.code, session.hostToken, false);
 
@@ -210,9 +227,14 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
 
     // Reject manual change after expiration
     await expect(
-      racer.updateParticipantSelection(session.code, pB.id, {
-        species: "capybara",
-      }),
+      racer.updateParticipantSelection(
+        session.code,
+        pB.id,
+        pB.participantToken,
+        {
+          species: "capybara",
+        },
+      ),
     ).rejects.toMatchObject({ code: "SELECTION_EXPIRED" });
   });
 
@@ -232,63 +254,23 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
       const session = await racer.createSession(race.id);
       const p1 = await racer.joinParticipant(session.code, { name: "Davi" });
 
-      await racer.updateParticipantSelection(session.code, p1.id, {
-        species: "penguin",
-        palette: "blue",
-        ready: true,
-      });
+      await racer.updateParticipantSelection(
+        session.code,
+        p1.id,
+        p1.participantToken,
+        {
+          species: "penguin",
+          palette: "blue",
+          ready: true,
+        },
+      );
       await racer.setRegistration(session.code, session.hostToken, false);
       await racer.startRace(session.code, session.hostToken, {
         skipCountdown: true,
       });
-      console.log("=== After startRace ===");
-      const s1 = racer.getSessionOrThrow(session.code);
-      console.log("status:", s1.status);
-      console.log("selectionExpiresAt:", s1.selectionExpiresAt);
-      console.log("roundNumber:", s1.roundNumber);
-      console.log("registrationOpen:", s1.registrationOpen);
-      console.log("participants.length:", s1.participants.length);
-
-      console.log("=== After advance 5500ms ===");
-      const s2 = racer.getSessionOrThrow(session.code);
-      console.log("status:", s2.status);
-      console.log("selectionExpiresAt:", s2.selectionExpiresAt);
-      console.log("roundNumber:", s2.roundNumber);
-      console.log("registrationOpen:", s2.registrationOpen);
-      console.log("participants.length:", s2.participants.length);
-
-      console.log("=== Calling getPublicState ===");
       await racer.getPublicState(session.code); // transitions to revealed
-      console.log("=== After getPublicState ===");
-      const s3 = racer.getSessionOrThrow(session.code);
-      console.log("status:", s3.status);
-      console.log("selectionExpiresAt:", s3.selectionExpiresAt);
-      console.log("roundNumber:", s3.roundNumber);
-      console.log("registrationOpen:", s3.registrationOpen);
-      console.log("participants.length:", s3.participants.length);
 
-      console.log("=== About to call nextRound ===");
       const next = await racer.nextRound(session.code, session.hostToken);
-      console.log("=== After nextRound ===");
-      console.log("roundNumber:", next.roundNumber);
-      console.log("status:", next.status);
-      console.log(
-        "allParticipants[0].readinessStatus:",
-        next.allParticipants[0]?.readinessStatus,
-      );
-      console.log(
-        "allParticipants[0].species:",
-        next.allParticipants[0]?.species,
-      );
-      console.log(
-        "allParticipants[0].palette:",
-        next.allParticipants[0]?.palette,
-      );
-      console.log(
-        "allParticipants[0].racerNumber:",
-        next.allParticipants[0]?.racerNumber,
-      );
-      console.log("allParticipants.length:", next.allParticipants.length);
       expect(next.roundNumber).toBe(2);
       expect(next.status).toBe("lobby");
       expect(next.allParticipants[0]!.readinessStatus).toBe("SELECTING");
@@ -297,42 +279,8 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
       expect(next.allParticipants[0]!.racerNumber).toBe(1);
 
       // Simulate backend restart reading from disk (correct arg order: persistencePath, raffleService)
-      console.log("=== About to recover from disk ===");
       const recovered = new MascotRacerService(storePath, raffle);
-      console.log("=== Recovered service created ===");
-      console.log(
-        "Recovered sessionsByCode size:",
-        recovered.sessionsByCode.size,
-      );
-      for (const [code, s] of recovered.sessionsByCode.entries()) {
-        console.log(
-          "Recovered session code=",
-          code,
-          "status=",
-          s.status,
-          "selectionExpiresAt=",
-          s.selectionExpiresAt,
-          "registrationOpen=",
-          s.registrationOpen,
-        );
-        console.log(
-          "Recovered participants:",
-          s.participants.map((p) => ({
-            name: p.name,
-            readinessStatus: p.readinessStatus,
-            racerNumber: p.racerNumber,
-            species: p.species,
-          })),
-        );
-      }
       const recoveredState = await recovered.getPublicState(session.code);
-      console.log("=== Recovered state ===");
-      console.log("roundNumber:", recoveredState.roundNumber);
-      console.log("status:", recoveredState.status);
-      console.log(
-        "allParticipants[0].species:",
-        recoveredState.allParticipants[0]?.species,
-      );
       expect(recoveredState.roundNumber).toBe(2);
       expect(recoveredState.allParticipants[0]!.species).toBe("penguin");
     } finally {
@@ -353,9 +301,14 @@ describe("Mascot Racer 3.1 — Ready Check, Timeout, Auto-Assignment & Start Gat
       name: "Racer",
     });
 
-    await racer.updateParticipantSelection(session.code, participant.id, {
-      ready: true,
-    });
+    await racer.updateParticipantSelection(
+      session.code,
+      participant.id,
+      participant.participantToken,
+      {
+        ready: true,
+      },
+    );
     await racer.setRegistration(session.code, session.hostToken, false);
     await racer.startRace(session.code, session.hostToken, {
       skipCountdown: true,
