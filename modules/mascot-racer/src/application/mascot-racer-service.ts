@@ -1609,6 +1609,7 @@ export class MascotRacerService {
     // species, palette, and racerNumber
     session.roundNumber += 1;
     session.status = "lobby";
+    session.registrationOpen = true;
     for (const participant of session.participants) {
       participant.readinessStatus = "SELECTING";
       participant.readyAt = null;
