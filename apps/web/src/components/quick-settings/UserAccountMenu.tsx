@@ -74,7 +74,7 @@ export function UserAccountMenu({
 
   if (!open) return null;
 
-  const languageBadge = preferences.language === "pt-BR" ? "PT-BR" : "EN";
+  const languageBadge = preferences.language.toUpperCase();
   const modeLabel =
     resolvedAppearance.appearanceMode === "light"
       ? t("settings:appearance.themes.light", "Claro")

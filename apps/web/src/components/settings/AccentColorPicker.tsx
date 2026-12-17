@@ -2,7 +2,11 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, RotateCcw } from "lucide-react";
 import { Button } from "@meetstack/ui";
-import { ACCENT_COLOR_VALUES, type AccentColor } from "@meetstack/contracts";
+import {
+  ACCENT_COLOR_VALUES,
+  type AccentColor,
+  type SupportedLanguage,
+} from "@meetstack/contracts";
 import {
   ACCENT_COLOR_LABELS,
   DEFAULT_ACCENT_COLOR,
@@ -12,7 +16,7 @@ import { useTheme } from "../../context/ThemeContext.js";
 
 export interface AccentColorPickerProps {
   value: string;
-  language?: "pt-BR" | "en";
+  language?: SupportedLanguage;
   onChange: (color: AccentColor) => void;
   onReset?: () => void;
   /** True when the effective color is inherited from workspace/system. */

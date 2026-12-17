@@ -100,7 +100,7 @@ Running an engaging meetup, workshop, or conference often means juggling five di
 | **Local-First**      | Designed to operate reliably on local networks and run completely in-memory for development or offline stages (such as cached slide decks). _Features like external embeds (Google Slides/Canva), Cloudflare Tunnel public URLs, and external S3 storage require internet connectivity._ |
 | **Real-Time**        | Synchronized HTTP and Socket.IO channels keep the organizer control room, presenter remote, big-screen stage, and audience smartphones in lockstep.                                                                                                                                      |
 | **Modular**          | Each tool lives as an isolated domain module (`modules/<tool-id>`) managed at runtime via the Module Manager and feature flags.                                                                                                                                                          |
-| **Community-Driven** | Built specifically for meetups, conferences, workshops, classrooms, and developer communities — with bilingual (`en` / `pt-BR`) UI and accessible design.                                                                                                                                |
+| **Community-Driven** | Built specifically for meetups, conferences, workshops, classrooms, and developer communities — with multilingual (`en` / `pt-BR` / `es`) UI and accessible design.                                                                                                                      |
 
 ---
 
@@ -302,7 +302,7 @@ Deep dive: [Architecture Overview](docs/published/en/architecture-overview.md) �
 
 | Layer                                                     | Technologies                                                                                                           |
 | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| **Frontend & UI**                                         | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
+| **Frontend & UI**                                         | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR` / `es`)  |
 | **3D & Stage Graphics**                                   | Three.js, React Three Fiber 9, Canvas 2D fallback, `canvas-confetti`                                                   |
 | **Backend & Realtime**                                    | Node.js 24+ (`node:26-alpine` in Docker), Fastify 5, Socket.IO 4, Zod 4                                                |
 | **Data & Infrastructure**                                 | PostgreSQL 16, Drizzle ORM, Redis 7 (`ioredis`), RustFS / S3 (`@aws-sdk/client-s3`), Docker Compose, Cloudflare Tunnel |

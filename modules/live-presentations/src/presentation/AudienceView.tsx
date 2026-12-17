@@ -24,8 +24,12 @@ import type {
   SlideContent,
   PresentationQaRound,
   PresentationPublicQuestion,
+  SupportedLanguage,
 } from "@meetstack/contracts";
-import { normalizePresentationDeck } from "@meetstack/contracts";
+import {
+  normalizePresentationDeck,
+  SUPPORTED_LANGUAGE_VALUES,
+} from "@meetstack/contracts";
 import { presentationApi, connectPresentationSocket } from "./client.js";
 import { SlideMarkdownRenderer } from "@meetstack/ui";
 
@@ -52,6 +56,17 @@ const REACTIONS: Array<{
   { emoji: "💡", label: "Genial" },
   { emoji: "🎉", label: "Festa" },
 ];
+
+const LANGUAGE_BADGES: Record<SupportedLanguage, string> = {
+  "pt-BR": "🇧🇷 PT",
+  en: "🇺🇸 EN",
+  es: "🇪🇸 ES",
+};
+
+const resolveAudienceLanguage = (language?: string): SupportedLanguage =>
+  SUPPORTED_LANGUAGE_VALUES.find((code) =>
+    language?.startsWith(code.slice(0, 2)),
+  ) ?? "pt-BR";
 
 const buzz = (ms = 10) => {
   try {
@@ -851,7 +866,13 @@ export function AudienceView({ sessionCode }: AudienceViewProps) {
             <button
               type="button"
               onClick={() => {
-                const next = i18n.language?.startsWith("en") ? "pt-BR" : "en";
+                const index = SUPPORTED_LANGUAGE_VALUES.indexOf(
+                  resolveAudienceLanguage(i18n.language),
+                );
+                const next =
+                  SUPPORTED_LANGUAGE_VALUES[
+                    (index + 1) % SUPPORTED_LANGUAGE_VALUES.length
+                  ] ?? "pt-BR";
                 void i18n.changeLanguage(next);
                 try {
                   localStorage.setItem("meetstack_language", next);
@@ -863,7 +884,7 @@ export function AudienceView({ sessionCode }: AudienceViewProps) {
               aria-label={t("common:language", "Idioma")}
               className="px-2 py-1 rounded-lg bg-[#111513] hover:bg-[#28312B] border border-[#334139] text-[10px] font-mono font-bold text-[#A8C5AE] transition-colors"
             >
-              {i18n.language?.startsWith("en") ? "🇺🇸 EN" : "🇧🇷 PT"}
+              {LANGUAGE_BADGES[resolveAudienceLanguage(i18n.language)]}
             </button>
             <span className="font-mono text-[11px] font-bold text-[#A1AAA2]">
               #{sessionCode}

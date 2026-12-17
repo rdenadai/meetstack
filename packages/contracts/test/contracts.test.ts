@@ -3,6 +3,8 @@ import {
   RealtimeEnvelopeSchema,
   SessionSchema,
   ToolManifestSchema,
+  UpdateUserPreferencesInputSchema,
+  UpdateWorkspaceSettingsInputSchema,
 } from "../src/index.js";
 
 describe("Contracts & Schemas Validation", () => {
@@ -99,5 +101,20 @@ describe("Contracts & Schemas Validation", () => {
     expect(googleCaps.remoteControl).toBe(false);
     expect(googleCaps.laser).toBe(true);
     expect(googleCaps.spotlight).toBe(true);
+  });
+
+  it("should accept every supported UI language and reject unknown ones", () => {
+    for (const language of ["pt-BR", "en", "es"]) {
+      expect(
+        UpdateUserPreferencesInputSchema.parse({ language }).language,
+      ).toBe(language);
+      expect(
+        UpdateWorkspaceSettingsInputSchema.parse({ defaultLanguage: language })
+          .defaultLanguage,
+      ).toBe(language);
+    }
+    expect(
+      UpdateUserPreferencesInputSchema.safeParse({ language: "fr" }).success,
+    ).toBe(false);
   });
 });

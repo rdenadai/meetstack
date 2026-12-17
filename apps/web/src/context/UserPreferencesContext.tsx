@@ -22,7 +22,7 @@ import {
 import { studioFetch } from "@meetstack/ui";
 import { useTheme } from "./ThemeContext.js";
 import { useWorkspaceSettings } from "./WorkspaceSettingsContext.js";
-import { setLanguage } from "../i18n/index.js";
+import { isSupportedLanguage, setLanguage } from "../i18n/index.js";
 import {
   getAccentCssVariables,
   isPublicOrStageRoute,
@@ -125,10 +125,9 @@ function loadLocalPreferences(): UserPreferences {
             ? "original"
             : null,
         density: "comfortable",
-        language:
-          legacyLanguage === "pt-BR" || legacyLanguage === "en"
-            ? legacyLanguage
-            : DEFAULT_PREFERENCES.language,
+        language: isSupportedLanguage(legacyLanguage)
+          ? legacyLanguage
+          : DEFAULT_PREFERENCES.language,
       };
     }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
@@ -156,10 +155,9 @@ function loadLocalPreferences(): UserPreferences {
     if (result.success) return result.data;
     return {
       ...DEFAULT_PREFERENCES,
-      language:
-        migrated.language === "pt-BR" || migrated.language === "en"
-          ? migrated.language
-          : DEFAULT_PREFERENCES.language,
+      language: isSupportedLanguage(migrated.language)
+        ? migrated.language
+        : DEFAULT_PREFERENCES.language,
       theme:
         migrated.theme === "light" ||
         migrated.theme === "dark" ||

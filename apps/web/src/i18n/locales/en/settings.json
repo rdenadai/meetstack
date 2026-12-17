@@ -63,7 +63,7 @@
     "appearanceTitle": "Appearance & theme",
     "appearanceDesc": "Light, dark, system theme, and visual density.",
     "languageTitle": "Language & region",
-    "languageDesc": "Portuguese, English, timezone, and formats.",
+    "languageDesc": "Portuguese, English, Spanish, timezone, and formats.",
     "modulesTitle": "Manage modules",
     "modulesDesc": "Toggle modules, internal testing, and feature flags.",
     "infraTitle": "Check infrastructure",

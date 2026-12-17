@@ -88,7 +88,7 @@ export function LanguagePreferencesDialog({
         >
           {LANGUAGE_OPTIONS.map((opt) => {
             const selected = draft === opt.code;
-            const codeBadge = opt.code === "pt-BR" ? "PT-BR" : "EN";
+            const codeBadge = opt.code.toUpperCase();
             return (
               <button
                 key={opt.code}

@@ -11,7 +11,6 @@ const LOCALES_ROOT = path.resolve(
   "locales",
 );
 const BASE_LANG = "pt-BR";
-const TARGET_LANG = "en";
 
 /**
  * Flatten nested JSON object keys into dot-notation paths.
@@ -36,64 +35,80 @@ function flattenKeys(obj, prefix = "") {
 }
 
 const baseDir = path.join(LOCALES_ROOT, BASE_LANG);
-const targetDir = path.join(LOCALES_ROOT, TARGET_LANG);
 
-if (!fs.existsSync(baseDir) || !fs.existsSync(targetDir)) {
-  console.error(
-    `Missing locale directories under ${LOCALES_ROOT} (${BASE_LANG}, ${TARGET_LANG}).`,
-  );
+if (!fs.existsSync(baseDir)) {
+  console.error(`Missing base locale directory ${baseDir}.`);
   process.exit(1);
 }
 
-const baseFiles = fs
-  .readdirSync(baseDir)
-  .filter((f) => f.endsWith(".json"))
-  .sort();
-const targetFiles = fs
-  .readdirSync(targetDir)
-  .filter((f) => f.endsWith(".json"))
+const listJson = (dir) =>
+  fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".json"))
+    .sort();
+
+const targetLangs = fs
+  .readdirSync(LOCALES_ROOT, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name !== BASE_LANG)
+  .map((entry) => entry.name)
   .sort();
 
-const allFiles = Array.from(new Set([...baseFiles, ...targetFiles])).sort();
+if (targetLangs.length === 0) {
+  console.error(`No target locale directories found under ${LOCALES_ROOT}.`);
+  process.exit(1);
+}
+
+const readKeys = (filePath) =>
+  new Set(flattenKeys(JSON.parse(fs.readFileSync(filePath, "utf8"))));
+
+const baseFiles = listJson(baseDir);
+const baseKeysByFile = new Map(
+  baseFiles.map((file) => [file, readKeys(path.join(baseDir, file))]),
+);
+const totalKeys = [...baseKeysByFile.values()].reduce(
+  (sum, keys) => sum + keys.size,
+  0,
+);
 let errors = 0;
-let totalKeys = 0;
 
-for (const file of allFiles) {
-  const basePath = path.join(baseDir, file);
-  const targetPath = path.join(targetDir, file);
+for (const targetLang of targetLangs) {
+  const targetDir = path.join(LOCALES_ROOT, targetLang);
+  const allFiles = Array.from(
+    new Set([...baseFiles, ...listJson(targetDir)]),
+  ).sort();
 
-  if (!fs.existsSync(basePath)) {
-    console.error(`[i18n] Missing ${BASE_LANG}/${file}`);
-    errors++;
-    continue;
-  }
-  if (!fs.existsSync(targetPath)) {
-    console.error(`[i18n] Missing ${TARGET_LANG}/${file}`);
-    errors++;
-    continue;
-  }
+  for (const file of allFiles) {
+    const targetPath = path.join(targetDir, file);
 
-  const baseJson = JSON.parse(fs.readFileSync(basePath, "utf8"));
-  const targetJson = JSON.parse(fs.readFileSync(targetPath, "utf8"));
+    if (!baseKeysByFile.has(file)) {
+      console.error(`[i18n] Missing ${BASE_LANG}/${file}`);
+      errors++;
+      continue;
+    }
+    if (!fs.existsSync(targetPath)) {
+      console.error(`[i18n] Missing ${targetLang}/${file}`);
+      errors++;
+      continue;
+    }
 
-  const baseKeys = new Set(flattenKeys(baseJson));
-  const targetKeys = new Set(flattenKeys(targetJson));
-  totalKeys += baseKeys.size;
+    const baseKeys = baseKeysByFile.get(file);
+    const targetKeys = readKeys(targetPath);
 
-  const missingInTarget = [...baseKeys].filter((k) => !targetKeys.has(k));
-  const missingInBase = [...targetKeys].filter((k) => !baseKeys.has(k));
+    const missingInTarget = [...baseKeys].filter((k) => !targetKeys.has(k));
+    const missingInBase = [...targetKeys].filter((k) => !baseKeys.has(k));
 
-  if (missingInTarget.length > 0) {
-    console.error(
-      `[i18n] ${file}: missing in ${TARGET_LANG} (${missingInTarget.length}): ${missingInTarget.join(", ")}`,
-    );
-    errors += missingInTarget.length;
-  }
-  if (missingInBase.length > 0) {
-    console.error(
-      `[i18n] ${file}: missing in ${BASE_LANG} (${missingInBase.length}): ${missingInBase.join(", ")}`,
-    );
-    errors += missingInBase.length;
+    if (missingInTarget.length > 0) {
+      console.error(
+        `[i18n] ${file}: missing in ${targetLang} (${missingInTarget.length}): ${missingInTarget.join(", ")}`,
+      );
+      errors += missingInTarget.length;
+    }
+    if (missingInBase.length > 0) {
+      console.error(
+        `[i18n] ${file}: missing in ${BASE_LANG} (${missingInBase.length}): ${missingInBase.join(", ")}`,
+      );
+      errors += missingInBase.length;
+    }
   }
 }
 
@@ -103,5 +118,5 @@ if (errors > 0) {
 }
 
 console.log(
-  `i18n parity check PASSED: ${allFiles.length} namespaces, ${totalKeys} keys matched across ${BASE_LANG} and ${TARGET_LANG}.`,
+  `i18n parity check PASSED: ${baseFiles.length} namespaces, ${totalKeys} keys matched across ${BASE_LANG} and ${targetLangs.join(", ")}.`,
 );
