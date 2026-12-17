@@ -1,0 +1,757 @@
+{
+  "title": "Configuración",
+  "subtitle": "Gestiona el espacio de trabajo, los usuarios, los módulos y la infraestructura.",
+  "active": "Activo",
+  "searchPlaceholder": "Buscar configuración...",
+  "searchEmpty": "No se encontró ninguna configuración coincidente.",
+  "restoreDefaults": "Restaurar valores predeterminados",
+  "saveStatus": {
+    "saving": "Guardando...",
+    "saved": "Guardado",
+    "error": "Error al guardar"
+  },
+  "scopes": {
+    "USER": "Personal",
+    "WORKSPACE": "Espacio de trabajo",
+    "SYSTEM": "Sistema",
+    "RUNTIME": "Runtime"
+  },
+  "groups": {
+    "home": "Inicio",
+    "personal": "Preferencias personales",
+    "workspace": "Espacio de trabajo",
+    "system": "Administración del sistema",
+    "info": "Información"
+  },
+  "nav": {
+    "overview": "Vista general",
+    "general": "General",
+    "appearance": "Apariencia",
+    "language": "Idioma y región",
+    "accessibility": "Accesibilidad",
+    "workspace": "Información general",
+    "modules": "Módulos y funcionalidades",
+    "infrastructure": "Información del sistema",
+    "security": "Seguridad",
+    "audit": "Registro de auditoría",
+    "about": "Acerca de MeetStack"
+  },
+  "adminCenter": {
+    "title": "Admin Center 4.0",
+    "subtitle": "Panel de administración avanzada",
+    "statusLabels": {
+      "enabled": "Habilitado",
+      "disabled": "Deshabilitado"
+    },
+    "roles": {
+      "admin": "Administrador",
+      "organizer": "Organizador",
+      "host": "Anfitrión",
+      "moderator": "Moderador",
+      "presenter": "Presentador",
+      "participant": "Participante",
+      "viewer": "Espectador"
+    }
+  },
+  "overview": {
+    "infraNote": "Operación Local-First • Haz clic para ver los detalles de los servicios",
+    "viewInfra": "Ver infraestructura",
+    "shortcutsHeading": "Accesos rápidos",
+    "categoriesHeading": "Todas las áreas"
+  },
+  "shortcuts": {
+    "appearanceTitle": "Apariencia y tema",
+    "appearanceDesc": "Tema claro, oscuro o del sistema, y densidad visual.",
+    "languageTitle": "Idioma y región",
+    "languageDesc": "Portugués, inglés, español, zona horaria y formatos.",
+    "modulesTitle": "Gestionar módulos",
+    "modulesDesc": "Activa o desactiva módulos, pruebas internas y feature flags.",
+    "infraTitle": "Verificar infraestructura",
+    "infraDesc": "Estado de Fastify, PostgreSQL, Redis y Storage."
+  },
+  "generalPrefs": {
+    "navigationTitle": "Navegación y productividad",
+    "navigationDesc": "Preferencias personales de inicio y comportamiento de la interfaz.",
+    "defaultRouteTitle": "Página de inicio preferida",
+    "defaultRouteDesc": "Elige qué área se abre al iniciar MeetStack.",
+    "sidebarTitle": "Comportamiento de la barra lateral",
+    "sidebarDesc": "Controla el estado inicial del menú de navegación izquierdo.",
+    "confirmTitle": "Confirmar acciones destructivas",
+    "confirmDesc": "Solicita confirmación antes de finalizar sesiones o eliminar elementos.",
+    "routes": {
+      "catalog": "Catálogo",
+      "interactions": "Interacciones en vivo",
+      "presentations": "Presentaciones en vivo",
+      "raffle": "Sorteos en vivo"
+    },
+    "sidebarModes": {
+      "adaptive": "Adaptable",
+      "expanded": "Expandida",
+      "collapsed": "Contraída"
+    },
+    "betaImportsTitle": "Modos de importación beta",
+    "betaImportsDesc": "Habilita la importación por enlace (Google Slides/Canva) y Slidev. Funcionalidades aún en validación."
+  },
+  "appearance": {
+    "themeTitle": "Tema de la interfaz",
+    "themeDesc": "Elige un esquema de colores o sigue tu sistema operativo.",
+    "themes": {
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    },
+    "layoutSection": "Densidad",
+    "motionShortcut": "Configura las animaciones en Accesibilidad",
+    "densityTitle": "Densidad visual",
+    "densityDesc": "Ajusta el espaciado y la altura de las filas en listas y formularios.",
+    "densities": {
+      "compact": "Compacta",
+      "comfortable": "Cómoda",
+      "spacious": "Espaciosa"
+    },
+    "motionTitle": "Animaciones",
+    "motionDesc": "Sincronizado con la preferencia de movimiento reducido en Accesibilidad.",
+    "motions": {
+      "enabled": "Habilitadas",
+      "reduced": "Movimiento reducido",
+      "system": "Seguir el sistema"
+    }
+  },
+  "languageRegion": {
+    "title": "Idioma y localización",
+    "desc": "Los cambios de idioma se aplican de inmediato sin recargar la página.",
+    "interfaceLang": "Idioma de la interfaz",
+    "interfaceLangDesc": "Selecciona el idioma predeterminado para menús, controles y mensajes.",
+    "timezone": "Zona horaria (IANA)",
+    "preview": "Vista previa",
+    "formats": "Formato de fecha y hora",
+    "dateFormat": "Formato de fecha",
+    "timeFormat": "Formato de hora"
+  },
+  "accessibility": {
+    "title": "Accesibilidad",
+    "desc": "Preferencias personales de movimiento, contraste y lectura.",
+    "motionGroup": "Movimiento",
+    "visualGroup": "Visual",
+    "motionPreference": "Preferencia de movimiento",
+    "reducedMotion": "Reducir movimiento",
+    "reducedMotionDesc": "Minimiza animaciones y transiciones. Se refleja automáticamente en Apariencia.",
+    "highContrast": "Alto contraste",
+    "highContrastDesc": "Refuerza bordes y divisores para mejorar la legibilidad.",
+    "textScale": "Escala del texto",
+    "textScaleDesc": "Ajusta el tamaño base de la tipografía en toda la interfaz.",
+    "soundEffects": "Efectos de sonido",
+    "soundEffectsDesc": "Habilita la retroalimentación sonora en transiciones e interacciones en vivo.",
+    "scales": {
+      "sm": "Pequeña",
+      "md": "Predeterminada",
+      "lg": "Grande"
+    }
+  },
+  "workspace": {
+    "title": "Información del espacio de trabajo",
+    "desc": "Identidad compartida y valores predeterminados del espacio de trabajo activo.",
+    "name": "Nombre del espacio de trabajo",
+    "description": "Descripción",
+    "defaultLanguage": "Idioma predeterminado",
+    "accentColor": "Color de acento",
+    "identityTitle": "Identidad visual",
+    "identityDesc": "Define el color institucional y deja clara la precedencia de las preferencias.",
+    "brandingTabs": {
+      "palette": "Valores visuales predeterminados",
+      "precedence": "Precedencia de colores"
+    },
+    "colorPrecedenceTitle": "Precedencia de colores",
+    "systemDefault": "Predeterminado del sistema",
+    "institutionalColor": "Color institucional del espacio de trabajo",
+    "personalAccent": "Acento personal",
+    "inheritsWorkspace": "hereda del espacio de trabajo",
+    "colorPrecedenceDesc": "El acento personal tiene prioridad en tu cuenta; sin él, el espacio de trabajo usa su color institucional y luego el predeterminado del sistema.",
+    "pendingChanges": "Cambios pendientes",
+    "discard": "Descartar",
+    "save": "Guardar cambios",
+    "saved": "Configuración del espacio de trabajo guardada.",
+    "saveError": "No se pudieron guardar los cambios.",
+    "previewScope": "Vista previa del valor predeterminado compartido",
+    "defaultScopeNotice": "Se aplica a los usuarios sin preferencias personales. Las preferencias personales explícitas se mantienen intactas.",
+    "personalOverrides": "Ajustes personales"
+  },
+  "infra": {
+    "refresh": "Actualizar",
+    "localFirst": "Local-First",
+    "localFirstDesc": "MeetStack funciona con una arquitectura Local-First. Quizzes, Nube de palabras, Sorteos y Presentaciones operan en la red local sin necesidad obligatoria de internet externo.",
+    "autoRefresh": "Actualización automática",
+    "colService": "Servicio",
+    "colCategory": "Categoría",
+    "colStatus": "Estado",
+    "colLatency": "Latencia",
+    "colMode": "Modo",
+    "states": {
+      "operational": "Operativo",
+      "degraded": "Degradado",
+      "offline": "No disponible",
+      "checking": "Verificando",
+      "unknown": "Desconocido"
+    },
+    "modes": {
+      "active": "Activo",
+      "connected": "Conectado",
+      "disconnected": "Desconectado",
+      "unavailable": "No disponible",
+      "in-memory": "En memoria",
+      "off": "Apagado"
+    }
+  },
+  "security": {
+    "title": "Seguridad y gobernanza",
+    "desc": "Políticas de protección activas, aislamiento del espacio de trabajo y recuperación administrativa.",
+    "rbacTitle": "Control de acceso administrativo (RBAC)",
+    "rbacDesc": "Las operaciones administrativas requieren privilegios validados por el servidor.",
+    "criticalTitle": "Protección de módulos esenciales",
+    "criticalDesc": "Los módulos settings, feature_flags y auth están protegidos contra la desactivación accidental.",
+    "workspaceIsolation": "Aislamiento del espacio de trabajo",
+    "workspaceIsolationDesc": "Los overrides del espacio de trabajo no pueden eludir bloqueos globales ni Kill Switches.",
+    "enforced": "Aplicado",
+    "tabs": {
+      "governance": "Gobernanza y protección",
+      "access": "Control de acceso"
+    }
+  },
+  "accountSecurity": {
+    "guidelinesTitle": "Requisitos y recomendaciones de seguridad",
+    "guidelinesDesc": "Política aplicada por el servidor y prácticas recomendadas para tu cuenta.",
+    "requirementLength": "Longitud de la contraseña",
+    "requirementLengthDesc": "Las contraseñas deben tener entre 12 y 128 caracteres. Es el único requisito obligatorio validado por el servidor.",
+    "requirementComplexity": "Complejidad",
+    "requirementComplexityDesc": "No se exigen mayúsculas, números ni símbolos. Prefiere una frase de contraseña larga y única que no reutilices en otros servicios.",
+    "notRequired": "No obligatorio",
+    "requirementRotation": "Cambio de contraseña",
+    "requirementRotationDesc": "Para cambiar la contraseña se requiere la actual. El sistema no hace caducar las contraseñas automáticamente.",
+    "requirementSessions": "Sesiones y acceso",
+    "requirementSessionsDesc": "Revoca las sesiones que no reconozcas. Las operaciones administrativas pasan por validación de privilegios (RBAC) y se registran en el registro de auditoría."
+  },
+  "users": {
+    "preferencesTitle": "Preferencias",
+    "preferencesLoading": "Cargando preferencias...",
+    "preferencesLoadError": "No se pudieron cargar las preferencias del usuario."
+  },
+  "pagination": {
+    "pageOf": "Página {{page}} de {{total}}",
+    "range": "({{start}}–{{end}})",
+    "showing": "Mostrando {{start}}–{{end}} de {{total}}",
+    "perPage": "Por página",
+    "first": "Primera página",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "last": "Última página"
+  },
+  "access": {
+    "title": "Control de acceso",
+    "desc": "Activa el acceso público para cada herramienta. Los cambios se aplican de inmediato.",
+    "public": "Público",
+    "restricted": "Requiere inicio de sesión",
+    "switch": "Acceso público a {{tool}}",
+    "loadError": "No se pudieron cargar las políticas de acceso.",
+    "reason": {
+      "enabled": "Los visitantes pueden abrir la herramienta sin iniciar sesión.",
+      "disabled": "Solo los usuarios autorizados pueden abrir la herramienta después de iniciar sesión."
+    },
+    "presentations": "Presentaciones en vivo",
+    "draws": "Sorteos en vivo",
+    "mascot_racer": "Mascot Racer",
+    "quiz": "Quiz en vivo",
+    "word_cloud": "Nube de palabras"
+  },
+  "audit": {
+    "search": "Filtrar por módulo, acción o usuario...",
+    "records": "registros",
+    "recordCount_one": "{{count}} registro",
+    "recordCount_other": "{{count}} registros",
+    "category": "Categoría",
+    "allCategories": "Todas",
+    "modules": "Módulos",
+    "actions": {
+      "WORKSPACE_SETTINGS_UPDATED": "Configuración del espacio de trabajo actualizada",
+      "CREATED": "Configuración creada",
+      "UPDATED": "Configuración actualizada",
+      "ENABLED": "Funcionalidad habilitada",
+      "DISABLED": "Funcionalidad deshabilitada",
+      "ROLLED_BACK": "Cambio revertido"
+    },
+    "empty": "No hay eventos de auditoría registrados."
+  },
+  "about": {
+    "title": "Acerca de MeetStack",
+    "desc": "Detalles técnicos de la instalación actual y diagnóstico depurado.",
+    "platform": "Plataforma",
+    "version": "Versión",
+    "mode": "Arquitectura",
+    "runtime": "Runtime",
+    "licenses": "Licencias",
+    "copied": "Diagnóstico copiado",
+    "copyDiagnostics": "Copiar diagnóstico depurado"
+  },
+  "sections": {
+    "infrastructure": "Infraestructura",
+    "general": "General y apariencia",
+    "systemAdmin": "Administración del sistema",
+    "modulesTab": "Módulos y funcionalidades"
+  },
+  "modules": {
+    "title": "Módulos y funcionalidades",
+    "subtitle": "Controla la disponibilidad en tiempo real, las etapas del ciclo de vida, los overrides por espacio de trabajo y el historial de auditoría.",
+    "overview": {
+      "title": "Vista general de módulos",
+      "description": "Una vista operativa del catálogo, la disponibilidad y los riesgos actuales.",
+      "total": "Registros gestionables",
+      "modules": "módulos",
+      "features": "funcionalidades",
+      "sessions": "sesiones activas",
+      "protected": "Componentes protegidos",
+      "overrides": "overrides",
+      "alerts": "Alertas operativas",
+      "healthy": "No se detectaron riesgos",
+      "review": "Revisar antes de cambiar",
+      "availability": "Distribución de la disponibilidad",
+      "availabilityDesc": "Estado configurado en los registros gestionables.",
+      "maturity": "Madurez",
+      "maturityDesc": "Distribución por etapa de evolución.",
+      "domains": "Dominios",
+      "domainsDesc": "Ir a una sección específica del catálogo.",
+      "records": "registros",
+      "effective": "efectivos",
+      "operationalAlerts": "Alertas operativas",
+      "noAlerts": "Todo en orden: no hay alertas operativas activas.",
+      "recentChanges": "Cambios administrativos recientes",
+      "auditLoading": "Cargando historial...",
+      "auditUnavailable": "El historial no está disponible para esta sesión.",
+      "auditEmpty": "No hay cambios recientes en los módulos."
+    },
+    "domains": {
+      "live-engagement": {
+        "title": "Participación en vivo",
+        "description": "Interacciones, presentaciones y experiencias en tiempo real."
+      },
+      "business": {
+        "title": "Negocio",
+        "description": "Gestión empresarial y capacidades operativas."
+      },
+      "platform": {
+        "title": "Plataforma",
+        "description": "Recursos transversales, catálogo y documentación."
+      },
+      "system-core": {
+        "title": "Núcleo del sistema",
+        "description": "Administración, acceso y componentes protegidos del sistema."
+      }
+    },
+    "kinds": {
+      "module": "Módulo",
+      "submodule": "Submódulo",
+      "feature": "Funcionalidad",
+      "operation": "Operación"
+    },
+    "configTabs": {
+      "overview": "Vista general",
+      "features": "Funcionalidades",
+      "dependencies": "Dependencias",
+      "access": "Acceso",
+      "history": "Historial"
+    },
+    "configure": "Configurar",
+    "override": "Override",
+    "name": "Nombre",
+    "version": "Versión",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "systemActor": "Sistema",
+    "kind": "Tipo de recurso",
+    "effectiveState": "Estado efectivo",
+    "blocked": "Bloqueado",
+    "different": "Diferente",
+    "clearFilters": "Limpiar filtros",
+    "mobileTabSelect": "Seleccionar dominio",
+    "key": "Clave",
+    "apply": "Aplicar",
+    "workspaceSaved": "Override del espacio de trabajo guardado.",
+    "killSwitchOn": "Activar Kill Switch",
+    "killSwitchOff": "Desactivar Kill Switch",
+    "confirm": {
+      "title": "Confirmar cambio operativo",
+      "description": "Estás a punto de {{action}} para {{name}}.",
+      "risk": "Riesgo",
+      "dependents": "Dependientes",
+      "sessions": "Sesiones activas",
+      "sessionsShort": "Sesiones",
+      "overrides": "Overrides",
+      "loadingImpact": "Calculando impacto...",
+      "confirm": "Confirmar cambio",
+      "killSwitch": "activar el kill switch"
+    },
+    "config": {
+      "features": "Funcionalidades y operaciones vinculadas",
+      "noChildren": "No hay recursos hijos directos.",
+      "featuresDescription": "Los recursos vinculados siguen gobernados por el catálogo y los permisos del módulo padre.",
+      "children": "Hijos directos",
+      "dependencies": "Dependencias",
+      "access": "Acceso y permisos",
+      "accessDescription": "Los permisos efectivos siguen gobernados por el RBAC del servidor.",
+      "rolesLink": "Roles y permisos"
+    },
+    "critical": "Crítico",
+    "criticalProtected": "Los módulos críticos del sistema no se pueden deshabilitar.",
+    "saved": "Configuración del módulo actualizada.",
+    "rollbackDone": "Cambio revertido correctamente.",
+    "details": "Gestionar",
+    "all": "Todos",
+    "environment": "Entorno",
+    "loading": "Cargando el catálogo de módulos...",
+    "empty": "No hay módulos registrados en el catálogo.",
+    "filteredEmpty": "Ningún módulo coincide con los filtros seleccionados.",
+    "treeTitle": "Módulos",
+    "treeCount": "{{visible}} de {{total}}",
+    "treeTotal": "{{total}} módulos",
+    "errors": {
+      "unauthorizedTitle": "Se requiere una sesión administrativa",
+      "unauthorizedDescription": "Tu sesión administrativa no es válida o expiró. Vuelve a iniciar sesión para continuar.",
+      "forbiddenTitle": "Acceso restringido",
+      "forbiddenDescription": "No tienes los permisos necesarios para gestionar módulos y funcionalidades en este espacio de trabajo. Solicita acceso a un administrador.",
+      "unavailableTitle": "No se pudieron cargar los módulos",
+      "unavailableDescription": "La API no está disponible temporalmente. Inténtalo de nuevo en unos momentos.",
+      "requestId": "ID de la solicitud",
+      "retry": "Intentar de nuevo",
+      "back": "Volver a la vista general"
+    },
+    "environments": {
+      "development": "Desarrollo",
+      "staging": "Staging",
+      "production": "Producción",
+      "test": "Pruebas"
+    },
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo",
+    "moduleColumn": "Módulo",
+    "protected": "Protegido",
+    "effective": "Efectivo",
+    "activeSessions_one": "{{count}} sesión activa",
+    "activeSessions_other": "{{count}} sesiones activas",
+    "tabs": {
+      "overview": "Vista general",
+      "availability": "Disponibilidad",
+      "settings": "Configuración",
+      "dependencies": "Dependencias",
+      "workspaces": "Espacios de trabajo",
+      "history": "Historial"
+    },
+    "searchPlaceholder": "Buscar módulo o funcionalidad...",
+    "availabilityMode": "Modo de disponibilidad",
+    "maintenanceMessage": "Mensaje de mantenimiento",
+    "lifecycle": "Etapa del ciclo de vida",
+    "disablePolicy": "Política de desactivación",
+    "internalTesters": "Testers internos (ID separados por comas)",
+    "reason": "Motivo del cambio (auditoría)",
+    "saveChanges": "Guardar cambios",
+    "sourceSettingsLoadError": "No se pudieron cargar las fuentes de presentación.",
+    "sourceSettingsSaved": "Fuentes de presentación actualizadas.",
+    "presentationSources": {
+      "title": "Fuentes de presentación",
+      "description": "Gestiona los formatos de archivo, las fuentes externas y los métodos de creación disponibles en este módulo.",
+      "enabled": "habilitadas",
+      "enableAll": "Habilitar todas",
+      "disableAll": "Deshabilitar todas",
+      "existingPolicy": "Política para presentaciones existentes",
+      "preserve": "Conservar las presentaciones existentes",
+      "block": "Bloquear nuevas ejecuciones",
+      "reason": "Motivo del cambio (obligatorio)",
+      "pending": "Cambios sin guardar"
+    },
+    "impactTitle": "Impacto operativo",
+    "workspaceOverrides": "Overrides por espacio de trabajo",
+    "workspaceOverridesProtected": "Los overrides no están disponibles para componentes críticos del sistema.",
+    "auditHistory": "Historial y reversión",
+    "rollback": "Revertir el último",
+    "unavailableTitle": "Módulo no disponible",
+    "unavailableDesc": "Esta funcionalidad está deshabilitada actualmente por la administración del sistema.",
+    "maintenanceTitle": "Módulo en mantenimiento",
+    "maintenanceDesc": "Esta funcionalidad está en mantenimiento programado. Inténtalo de nuevo más tarde.",
+    "internalTitle": "Restringido a pruebas internas",
+    "internalDesc": "Esta funcionalidad está habilitada solo para testers internos autorizados.",
+    "killSwitchTitle": "Funcionalidad suspendida temporalmente",
+    "killSwitchDesc": "Se activó un kill switch de emergencia para este módulo.",
+    "blockedBy": "Dependencia bloqueada",
+    "backToCatalog": "Volver al catálogo",
+    "metrics": {
+      "total": "Total"
+    },
+    "modes": {
+      "ENABLED": "Habilitado",
+      "INTERNAL": "Interno",
+      "MAINTENANCE": "Mantenimiento",
+      "DISABLED": "Deshabilitado"
+    },
+    "shortModes": {
+      "ENABLED": "Act.",
+      "INTERNAL": "Int.",
+      "MAINTENANCE": "Mant.",
+      "DISABLED": "Des."
+    },
+    "lifecycleStatuses": {
+      "PLANNED": "Planificado",
+      "DEVELOPMENT": "En desarrollo",
+      "ALPHA": "Alpha",
+      "BETA": "Beta",
+      "STABLE": "Estable",
+      "DEPRECATED": "Obsoleto"
+    }
+  },
+  "dataRecovery": {
+    "cliNoticeTitle": "Las operaciones se ejecutan mediante la CLI operativa",
+    "cliNoticeDesc": "Las copias de seguridad y restauraciones destructivas no se activan desde el navegador; ejecuta los comandos después de verificar la pausa de escrituras y los permisos.",
+    "tabs": {
+      "protection": "Protección de datos",
+      "recovery": "Recuperación",
+      "update": "Actualizaciones",
+      "documentation": "Documentación"
+    },
+    "protectionTitle": "Protección de datos",
+    "protectionDesc": "Componentes duraderos incluidos en el modelo Local-First.",
+    "badges": {
+      "durable": "Duradero",
+      "apiState": "Volumen de estado de la API"
+    },
+    "protection": {
+      "postgresTitle": "PostgreSQL",
+      "postgresDescription": "Estado relacional, IAM, sesiones, auditoría y módulos.",
+      "objectsTitle": "RustFS / S3",
+      "objectsDescription": "Objetos e índice de checksums para almacenamiento compatible con S3.",
+      "jsonTitle": "Almacenes JSON aplicables",
+      "jsonDescription": "Estado local duradero usado por los módulos y las funcionalidades operativas."
+    },
+    "recoveryTitle": "Recuperación",
+    "recoveryDesc": "Comandos aprobados en el Makefile para crear, verificar y restaurar bundles.",
+    "recovery": {
+      "backupTitle": "Copia de seguridad completa",
+      "backupDescription": "PostgreSQL, objetos, configuración, metadatos y almacenes JSON disponibles.",
+      "verifyTitle": "Verificación de integridad",
+      "verifyDescription": "Valida el manifiesto, los checksums, el dump y el índice de objetos.",
+      "restoreTitle": "Restauración confirmada",
+      "restoreDescription": "Restaura un bundle después de la pausa de escrituras y las confirmaciones operativas.",
+      "restoreVerifyTitle": "Prueba de restauración aislada",
+      "restoreVerifyDescription": "Prueba la restauración en una base de datos aislada sin modificar el entorno principal."
+    },
+    "updateTitle": "Actualizaciones",
+    "updateDesc": "Las migraciones se aplican mediante el mecanismo oficial del proyecto.",
+    "update": {
+      "migrationTitle": "Migraciones de Drizzle",
+      "migrationDescription": "Aplica migraciones versionadas de forma idempotente.",
+      "checklistTitle": "Lista de verificación operativa",
+      "backupBefore": "Haz una copia de seguridad antes de migrar.",
+      "idempotent": "Usa migraciones versionadas e idempotentes.",
+      "cliOnly": "Ejecuta las migraciones solo mediante la CLI oficial."
+    },
+    "documentationTitle": "Documentación",
+    "documentationDesc": "Runbooks y límites operativos para recuperación y reversión.",
+    "documentation": {
+      "persistenceTitle": "Copia de seguridad y recuperación",
+      "persistenceDescription": "Durabilidad, bundles de copia de seguridad y procedimientos de recuperación.",
+      "upgradeTitle": "Actualización, reversión y solución de problemas",
+      "upgradeDescription": "Actualizaciones seguras, reversión y diagnóstico de fallas operativas."
+    },
+    "copyCommand": "Copiar comando",
+    "copied": "Copiado",
+    "openDocs": "Abrir documentación"
+  },
+  "quickSettings": {
+    "profileTitle": "Mi perfil",
+    "profileDesc": "Actualiza tus datos personales sin salir de la página actual.",
+    "passwordTitle": "Cambiar contraseña",
+    "passwordDesc": "Actualiza la contraseña de tu cuenta. Por seguridad, se cerrarán las demás sesiones.",
+    "languageTitle": "Idioma de la interfaz",
+    "languageDesc": "Elige el idioma que se muestra en MeetStack y en la documentación.",
+    "languageSaved": "Idioma actualizado.",
+    "appearanceTitle": "Apariencia",
+    "appearanceDesc": "Elige el tema visual de la interfaz. La vista previa se aplica de inmediato.",
+    "appearanceSaved": "Apariencia actualizada.",
+    "accentTitle": "Color de acento",
+    "accentDesc": "Un toque personal para tu espacio de trabajo.",
+    "accentSaved": "Color de acento actualizado.",
+    "applyAccent": "Aplicar color",
+    "accentScopeNotice": "Esta personalización solo afecta a tu interfaz.",
+    "saveError": "No se pudo guardar la preferencia.",
+    "sessionExpired": "Tu sesión expiró. Vuelve a iniciar sesión para continuar."
+  },
+  "accent": {
+    "title": "Color de acento",
+    "desc": "Personaliza el color de acento de tu interfaz personal sin cambiar el espacio de trabajo.",
+    "previewTitle": "Vista previa",
+    "previewDesc": "Las selecciones, el foco y las acciones principales usan este color.",
+    "restoreDefault": "Restaurar predeterminado",
+    "previewSidebarItem": "Elemento activo de la barra lateral",
+    "previewButton": "Botón principal",
+    "previewLink": "Enlace",
+    "previewFocus": "Foco",
+    "paletteTitle": "Paleta de colores",
+    "previewLight": "Claro",
+    "previewDark": "Oscuro",
+    "previewAriaLabel": "Vista previa del color de acento",
+    "previewNav": {
+      "ariaLabel": "Navegación de la vista previa",
+      "overview": "Vista general",
+      "live": "Presentaciones en vivo",
+      "raffles": "Sorteos",
+      "settings": "Configuración"
+    },
+    "previewMain": {
+      "workspaceLabel": "Espacio de trabajo",
+      "greeting": "Hola",
+      "greetingNamed": "Hola, {{name}}",
+      "quickActionTitle": "Acción rápida",
+      "quickActionDescription": "Inicia una nueva experiencia.",
+      "primaryAction": "Crear ahora",
+      "secondaryAction": "Ver detalles",
+      "switch": "Activo",
+      "checkbox": "Confirmado"
+    },
+    "colors": {
+      "sage": "Salvia",
+      "emerald": "Verde",
+      "blue": "Azul",
+      "cyan": "Cian",
+      "indigo": "Índigo",
+      "violet": "Violeta",
+      "teal": "Verde azulado",
+      "fuchsia": "Fucsia",
+      "amber": "Ámbar",
+      "pink": "Rosa",
+      "rose": "Rosado",
+      "red": "Rojo",
+      "orange": "Naranja",
+      "lime": "Lima",
+      "neutral": "Neutro"
+    },
+    "inheritedShort": "heredado del espacio de trabajo",
+    "inheritWorkspace": "Heredar el predeterminado del espacio de trabajo"
+  },
+  "themeStudio": {
+    "title": "Apariencia",
+    "description": "Personaliza la familia visual, el modo, el color de acento y la densidad de tu interfaz.",
+    "tabs": {
+      "themes": "Temas",
+      "colors": "Colores",
+      "interface": "Interfaz"
+    },
+    "tabsLabel": "Secciones de apariencia",
+    "apply": "Aplicar cambios",
+    "pending": "Cambios pendientes",
+    "saved": "Apariencia actualizada.",
+    "saveError": "No se pudo guardar la apariencia. Inténtalo de nuevo.",
+    "invalid": "Las preferencias seleccionadas no son válidas.",
+    "modeLabels": {
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    },
+    "modes": {
+      "title": "Modo de apariencia",
+      "description": "Claro, oscuro o seguir el sistema operativo.",
+      "lightDesc": "Superficies claras para leer de día.",
+      "darkDesc": "Superficies oscuras para poca luz.",
+      "systemDesc": "Sigue el tema del sistema operativo."
+    },
+    "families": {
+      "title": "Familia visual",
+      "description": "Superficies, bordes y contraste. El color de acento es independiente."
+    },
+    "inherit": {
+      "usingWorkspaceMode": "Usando el predeterminado del espacio de trabajo: {{mode}}",
+      "overrideMode": "Preferencia personal activa",
+      "useWorkspaceMode": "Heredar el predeterminado del espacio de trabajo ({{mode}})",
+      "usingWorkspaceFamily": "Usando el predeterminado del espacio de trabajo: {{family}}",
+      "overrideFamily": "Familia personal activa",
+      "useWorkspaceFamily": "Heredar el predeterminado del espacio de trabajo ({{family}})",
+      "inherited": "heredado"
+    },
+    "colors": {
+      "title": "Color de acento",
+      "description": "Acciones principales, enlaces, selección y foco. Los colores semánticos se mantienen independientes.",
+      "scopeTitle": "Alcance y precedencia",
+      "scopeDescription": "Tu elección personal tiene prioridad sobre el predeterminado del espacio de trabajo. Sin una elección personal, se hereda el color institucional.",
+      "workspaceColor": "Espacio de trabajo",
+      "personalColor": "Personal"
+    },
+    "density": {
+      "title": "Densidad de la interfaz",
+      "description": "Ajusta tablas, formularios y navegación sin reducir las áreas táctiles.",
+      "compactDesc": "Tablas más densas y espaciado más ajustado para mayor productividad.",
+      "comfortableDesc": "Equilibrio predeterminado entre espacio y legibilidad.",
+      "spaciousDesc": "Más espacio para formularios y navegación."
+    },
+    "preview": {
+      "title": "Vista previa",
+      "viewLabel": "Contexto de la vista previa",
+      "views": {
+        "workspace": "Espacio de trabajo",
+        "admin": "Admin Center",
+        "docs": "Documentación"
+      },
+      "greetingLabel": "Espacio de trabajo",
+      "greeting": "Hola, Marina",
+      "primaryAction": "Nueva sesión",
+      "secondaryAction": "Exportar",
+      "activeSessions": "Sesiones activas",
+      "operational": "Activo",
+      "switch": "Activado",
+      "quickFilter": "Filtro rápido",
+      "inputPlaceholder": "Nombre del evento",
+      "selected": "Seleccionado",
+      "hover": "Al pasar el cursor",
+      "tableTitle": "Sesiones recientes",
+      "tableName": "Sesión",
+      "tableStatus": "Estado",
+      "tableCount": "Participantes",
+      "warning": "Advertencia",
+      "info": "Información",
+      "error": "Error",
+      "adminContext": "Administración",
+      "adminTitle": "Estado de los servicios",
+      "save": "Guardar cambios",
+      "degraded": "Degradado",
+      "auditFilter": "Filtrar auditoría...",
+      "autoRefresh": "Actualización automática",
+      "adminTableTitle": "Usuarios y roles",
+      "adminTableUser": "Usuario",
+      "adminTableRole": "Rol",
+      "docsContext": "Documentación",
+      "docsTitle": "Guía de arquitectura",
+      "docsParagraph": "Los tokens semánticos centralizan superficies, bordes y acciones en toda la interfaz.",
+      "docsLink": "Ver arquitectura",
+      "docsToc": "En esta página",
+      "docsTocOverview": "Vista general",
+      "docsTocTokens": "Tokens",
+      "docsTocExamples": "Ejemplos",
+      "docsTableToken": "Token",
+      "docsTableUse": "Uso",
+      "docsTableSurface": "Superficie base",
+      "docsTableAction": "Acciones principales",
+      "destructive": "Destructivo",
+      "navOverview": "Vista general",
+      "navPresentations": "Presentaciones en vivo",
+      "navQuiz": "Quiz en vivo",
+      "navSettings": "Configuración",
+      "adminNavOverview": "Vista general",
+      "adminNavUsers": "Usuarios",
+      "adminNavModules": "Módulos",
+      "adminNavAudit": "Auditoría",
+      "adminBrand": "Admin",
+      "docsBrand": "Docs",
+      "docsCrumb": "Documentación / Guía rápida",
+      "workspaceCrumb": "Espacio de trabajo / Vista general",
+      "adminCrumb": "Admin Center / Vista general",
+      "search": "Buscar...",
+      "docsNavStart": "Primeros pasos",
+      "docsNavAdmin": "Administración",
+      "docsNavDev": "Desarrolladores",
+      "docsNavChangelog": "Novedades"
+    }
+  }
+}

@@ -1,5 +1,9 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import {
+  SUPPORTED_LANGUAGE_VALUES,
+  type SupportedLanguage,
+} from "@meetstack/contracts";
 
 import ptBRCommon from "./locales/pt-BR/common.json" with { type: "json" };
 import ptBRNavigation from "./locales/pt-BR/navigation.json" with { type: "json" };
@@ -23,8 +27,19 @@ import enQuiz from "./locales/en/quiz.json" with { type: "json" };
 import enWordCloud from "./locales/en/wordCloud.json" with { type: "json" };
 import enMascotRacer from "./locales/en/mascotRacer.json" with { type: "json" };
 
-export const SUPPORTED_LANGUAGES = ["pt-BR", "en"] as const;
-export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+import esCommon from "./locales/es/common.json" with { type: "json" };
+import esNavigation from "./locales/es/navigation.json" with { type: "json" };
+import esCatalog from "./locales/es/catalog.json" with { type: "json" };
+import esRaffle from "./locales/es/raffle.json" with { type: "json" };
+import esPresentations from "./locales/es/presentations.json" with { type: "json" };
+import esDocs from "./locales/es/docs.json" with { type: "json" };
+import esSettings from "./locales/es/settings.json" with { type: "json" };
+import esQuiz from "./locales/es/quiz.json" with { type: "json" };
+import esWordCloud from "./locales/es/wordCloud.json" with { type: "json" };
+import esMascotRacer from "./locales/es/mascotRacer.json" with { type: "json" };
+
+export const SUPPORTED_LANGUAGES = SUPPORTED_LANGUAGE_VALUES;
+export type { SupportedLanguage };
 
 export const LANGUAGE_OPTIONS: Array<{
   code: SupportedLanguage;
@@ -47,7 +62,19 @@ export const LANGUAGE_OPTIONS: Array<{
     flag: "🇺🇸",
     flagSrc: "/flags/us.svg",
   },
+  {
+    code: "es",
+    label: "Español",
+    shortLabel: "ES",
+    flag: "🇪🇸",
+    flagSrc: "/flags/es.svg",
+  },
 ];
+
+export const isSupportedLanguage = (
+  value: unknown,
+): value is SupportedLanguage =>
+  SUPPORTED_LANGUAGES.includes(value as SupportedLanguage);
 
 const getStoredLanguage = (): SupportedLanguage => {
   if (typeof window !== "undefined") {
@@ -55,14 +82,14 @@ const getStoredLanguage = (): SupportedLanguage => {
       const preferences = JSON.parse(
         localStorage.getItem("meetstack_user_prefs") ?? "{}",
       ) as { language?: unknown };
-      if (preferences.language === "pt-BR" || preferences.language === "en") {
+      if (isSupportedLanguage(preferences.language)) {
         return preferences.language;
       }
     } catch {
       // Fall through to the legacy key used only for one-time migration.
     }
     const legacy = localStorage.getItem("meetstack_language");
-    if (legacy === "pt-BR" || legacy === "en") {
+    if (isSupportedLanguage(legacy)) {
       return legacy;
     }
   }
@@ -95,6 +122,18 @@ const resources = {
     quiz: enQuiz,
     wordCloud: enWordCloud,
     mascotRacer: enMascotRacer,
+  },
+  es: {
+    common: esCommon,
+    navigation: esNavigation,
+    catalog: esCatalog,
+    raffle: esRaffle,
+    presentations: esPresentations,
+    docs: esDocs,
+    settings: esSettings,
+    quiz: esQuiz,
+    wordCloud: esWordCloud,
+    mascotRacer: esMascotRacer,
   },
 };
 

@@ -1,0 +1,81 @@
+{
+  "brandName": "MeetStack",
+  "brandSubtitle": "Event OS",
+  "catalog": "Catálogo",
+  "tools": "Participación en vivo",
+  "livePresentations": "Presentaciones en vivo",
+  "liveRaffle": "Sorteos en vivo",
+  "liveQuiz": "Quiz en vivo",
+  "wordCloud": "Nube de palabras",
+  "liveInteractions": "Interacciones en vivo",
+  "crm": "CRM",
+  "erp": "ERP",
+  "eventManagement": "Gestión de eventos",
+  "liveEngagement": "Participación en vivo",
+  "docs": "Documentación",
+  "settings": "Configuración",
+  "changePassword": "Contraseña y seguridad",
+  "changePasswordHint": "Cambiar contraseña y sesiones activas",
+  "appearance": "Apariencia y color",
+  "appearanceHint": "Tema, color de acento y densidad",
+  "expandSidebar": "Expandir barra lateral",
+  "collapseSidebar": "Contraer barra lateral",
+  "openMenu": "Abrir menú de navegación",
+  "closeMenu": "Cerrar menú",
+  "groups": {
+    "main": "Navegación",
+    "tools": "Herramientas",
+    "resources": "Recursos"
+  },
+  "routeTitles": {
+    "catalog": {
+      "title": "Catálogo de herramientas",
+      "subtitle": "Gestiona presentaciones, sorteos y experiencias interactivas para tus eventos",
+      "category": "MeetStack Core"
+    },
+    "livePresentations": {
+      "title": "Presentaciones en vivo",
+      "subtitle": "Presentaciones interactivas con control remoto y resiliencia en el escenario",
+      "category": "Presentaciones"
+    },
+    "raffle": {
+      "title": "Sorteos en vivo",
+      "subtitle": "Sorteos en vivo con escenario animado, Fisher-Yates y revelación en tiempo real",
+      "category": "Participación"
+    },
+    "docs": {
+      "title": "Documentación y arquitectura",
+      "subtitle": "Especificaciones técnicas y guías operativas para organizadores",
+      "category": "Documentación"
+    },
+    "settings": {
+      "title": "Configuración",
+      "subtitle": "Preferencias del sistema, diagnóstico y estado de la infraestructura",
+      "category": "Sistema"
+    },
+    "adminCenter": {
+      "title": "Admin Center 4.0",
+      "subtitle": "Panel de administración avanzada",
+      "category": "Administración"
+    }
+  },
+  "collapseTools": "Ocultar herramientas",
+  "expandTools": "Mostrar herramientas",
+  "userLoggedIn": "Usuario",
+  "signOut": "Cerrar sesión",
+  "userMenu": {
+    "label": "Menú de la cuenta",
+    "accountGroup": "Mi cuenta",
+    "profile": "Mi perfil",
+    "changePassword": "Cambiar contraseña",
+    "personalizationGroup": "Personalización",
+    "language": "Idioma",
+    "appearance": "Apariencia",
+    "accentColor": "Color de acento",
+    "generalGroup": "General",
+    "allSettings": "Toda la configuración",
+    "sessionGroup": "Sesión",
+    "interface": "Interfaz"
+  },
+  "access:default": "predeterminado"
+}

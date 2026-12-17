@@ -46,6 +46,10 @@ export const THEME_FAMILY_VALUES = [
 export const ThemeFamilySchema = z.enum(THEME_FAMILY_VALUES);
 export type ThemeFamily = z.infer<typeof ThemeFamilySchema>;
 
+export const SUPPORTED_LANGUAGE_VALUES = ["pt-BR", "en", "es"] as const;
+export const SupportedLanguageSchema = z.enum(SUPPORTED_LANGUAGE_VALUES);
+export type SupportedLanguage = z.infer<typeof SupportedLanguageSchema>;
+
 export const DensityPreferenceSchema = z.enum([
   "compact",
   "comfortable",
@@ -166,7 +170,7 @@ export const UserPreferencesSchema = z.object({
   accentColor: z.enum(ACCENT_COLOR_VALUES).nullable().default(null),
   density: DensityPreferenceSchema.default("comfortable"),
   motion: MotionPreferenceSchema.default("system"),
-  language: z.enum(["pt-BR", "en"]).default("pt-BR"),
+  language: SupportedLanguageSchema.default("pt-BR"),
   timezone: z.string().min(1).default("America/Sao_Paulo"),
   dateFormat: DateFormatSchema.default("DD/MM/YYYY"),
   timeFormat: TimeFormatSchema.default("24h"),
@@ -193,7 +197,7 @@ export const UpdateUserPreferencesInputSchema = z.object({
   accentColor: z.enum(ACCENT_COLOR_VALUES).nullable().optional(),
   density: DensityPreferenceSchema.optional(),
   motion: MotionPreferenceSchema.optional(),
-  language: z.enum(["pt-BR", "en"]).optional(),
+  language: SupportedLanguageSchema.optional(),
   timezone: z.string().min(1).optional(),
   dateFormat: DateFormatSchema.optional(),
   timeFormat: TimeFormatSchema.optional(),
@@ -214,7 +218,7 @@ export const WorkspaceSettingsSchema = z.object({
     .string()
     .max(500)
     .default("Workspace principal para eventos e engajamento ao vivo."),
-  defaultLanguage: z.enum(["pt-BR", "en"]).default("pt-BR"),
+  defaultLanguage: SupportedLanguageSchema.default("pt-BR"),
   defaultTimezone: z.string().min(1).default("America/Sao_Paulo"),
   defaultThemeFamily: ThemeFamilySchema.default("original"),
   defaultAppearanceMode: ThemePreferenceSchema.default("dark"),
@@ -227,7 +231,7 @@ export type WorkspaceSettings = z.infer<typeof WorkspaceSettingsSchema>;
 export const UpdateWorkspaceSettingsInputSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(500).optional(),
-  defaultLanguage: z.enum(["pt-BR", "en"]).optional(),
+  defaultLanguage: SupportedLanguageSchema.optional(),
   defaultTimezone: z.string().min(1).optional(),
   defaultThemeFamily: ThemeFamilySchema.optional(),
   defaultAppearanceMode: ThemePreferenceSchema.optional(),

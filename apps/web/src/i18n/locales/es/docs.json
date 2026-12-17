@@ -1,0 +1,134 @@
+{
+  "title": "Centro de documentación",
+  "subtitle": "Guías prácticas de instalación, configuración, operación de eventos en vivo y arquitectura de MeetStack Event OS.",
+  "badge": "Centro de documentación",
+  "portalBadge": "Documentación",
+  "overview": "Vista general",
+  "backToMeetStack": "Volver a MeetStack",
+  "backToMeetStackSubtitle": "Acceder a las herramientas",
+  "collapseSidebar": "Contraer barra lateral",
+  "expandSidebar": "Expandir barra lateral",
+  "skipToContent": "Saltar al contenido principal",
+  "openSidebar": "Abrir menú de documentación",
+  "closeSidebar": "Cerrar menú de documentación",
+  "githubRepo": "GitHub",
+  "footerNote": "Documentación de MeetStack · Local-First y código abierto",
+  "versionLabel": "Versión",
+  "searchPlaceholder": "Buscar en la documentación...",
+  "searchShortcut": "Ctrl+K",
+  "searchButton": "Buscar",
+  "searchDialogTitle": "Buscar en la documentación",
+  "searchDialogEmpty": "Escribe para buscar guías, módulos, comandos o conceptos.",
+  "searchDialogNoResults": "No se encontraron resultados para",
+  "searchDialogHint": "Usa ↑ ↓ para navegar, Enter para abrir y Esc para cerrar.",
+  "home": {
+    "breadcrumbsRoot": "Documentación",
+    "quickStartTitle": "Inicio rápido",
+    "quickStartSubtitle": "Desde el primer arranque hasta la operación segura de eventos en la red local.",
+    "quickStart": {
+      "startNow": {
+        "title": "Empieza ahora",
+        "description": "Vista general de MeetStack, roles de usuario y el recorrido del evento en vivo."
+      },
+      "selfHosted": {
+        "title": "Instalación autoalojada",
+        "description": "Levanta el entorno con Docker Compose, variables de entorno e IAM inicial."
+      },
+      "firstEvent": {
+        "title": "Crear tu primer evento",
+        "description": "Configura sesiones, comparte códigos QR y opera el escenario en vivo."
+      },
+      "localFirst": {
+        "title": "Local-First",
+        "description": "Operación en LAN, caché del escenario sin conexión y persistencia duradera."
+      },
+      "admin": {
+        "title": "Administración",
+        "description": "IAM, RBAC, gestión de módulos, temas y configuración."
+      }
+    },
+    "toolsTitle": "Explora las herramientas",
+    "toolsSubtitle": "Cinco módulos de participación en vivo creados para conectar el escenario y el público.",
+    "openDocs": "Leer guía",
+    "openTool": "Abrir herramienta",
+    "resourcesTitle": "Recursos adicionales",
+    "resourcesSubtitle": "Referencias técnicas, operación, historial de versiones y demostraciones.",
+    "resources": {
+      "architecture": {
+        "title": "Arquitectura",
+        "description": "Monorepo modular, contratos Zod, tiempo real con Socket.IO y adaptadores híbridos."
+      },
+      "backup": {
+        "title": "Copia de seguridad y recuperación",
+        "description": "Recovery Bundle v2.0.0, pausa de escrituras, restauración y reversión."
+      },
+      "troubleshooting": {
+        "title": "Solución de problemas",
+        "description": "Diagnóstico de red, Docker, sesiones, importaciones y recuperación."
+      },
+      "releaseNotes": {
+        "title": "Notas de la versión",
+        "description": "Notas de versión versionadas, alcance validado y limitaciones conocidas."
+      },
+      "repository": {
+        "title": "Repositorio",
+        "description": "Código fuente, issues y contribuciones en GitHub."
+      },
+      "videos": {
+        "title": "Videos de demostración",
+        "description": "Recorridos oficiales de MeetStack en PT-BR y EN en YouTube."
+      }
+    },
+    "releasesTitle": "Historial de versiones",
+    "releasesSubtitle": "Notas de versión ordenadas por versión semántica.",
+    "openRelease": "Leer notas de la versión"
+  },
+  "article": {
+    "backToHome": "Volver al Centro",
+    "browseDocs": "Explorar la documentación",
+    "onThisPage": "En esta página",
+    "noHeadings": "Este artículo no tiene subsecciones.",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "relatedGuides": "Guías relacionadas",
+    "viewInRepo": "Ver en el repositorio",
+    "applicableVersion": "Versión aplicable",
+    "lastUpdated": "Última actualización",
+    "copyCode": "Copiar código",
+    "copied": "¡Copiado!",
+    "fallbackNotice": "Traducción no disponible — mostrando en en",
+    "loading": "Cargando documento...",
+    "notFound": "Documento no encontrado."
+  },
+  "maturity": {
+    "stable": "Estable",
+    "available": "Disponible",
+    "beta": "Beta",
+    "experimental": "Experimental",
+    "prerelease": "Prelanzamiento"
+  },
+  "categories": {
+    "getting-started": "Primeros pasos",
+    "live-engagement": "Participación en vivo",
+    "administration": "Administración",
+    "event-management": "Gestión de eventos",
+    "infrastructure": "Infraestructura y operaciones",
+    "developers": "Desarrolladores",
+    "whats-new": "Novedades"
+  },
+  "release": {
+    "selector": "Versión",
+    "date": "Fecha de lanzamiento",
+    "compare": "Comparar cambios",
+    "githubRelease": "GitHub Release",
+    "prerelease": "Prelanzamiento",
+    "knownLimitations": "Limitaciones conocidas",
+    "translationPending": "Traducción pendiente: {{count}}",
+    "statuses": {
+      "published": "Publicada",
+      "candidate": "Candidata homologada — publicación pendiente",
+      "prepared": "Preparada — esperando publicación",
+      "changelog-only": "Solo changelog"
+    }
+  }
+}

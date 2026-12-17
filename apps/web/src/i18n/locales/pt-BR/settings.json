@@ -63,7 +63,7 @@
     "appearanceTitle": "Aparência e tema",
     "appearanceDesc": "Claro, escuro, sistema e densidade visual.",
     "languageTitle": "Idioma e região",
-    "languageDesc": "Português, inglês, fuso horário e formatos.",
+    "languageDesc": "Português, inglês, espanhol, fuso horário e formatos.",
     "modulesTitle": "Gerenciar módulos",
     "modulesDesc": "Ative módulos, testes internos e feature flags.",
     "infraTitle": "Verificar infraestrutura",

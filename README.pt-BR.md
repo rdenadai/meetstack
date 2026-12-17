@@ -100,7 +100,7 @@ O **MeetStack** foi criado para resolver essa fragmentação. Ele traz o engajam
 | **Local-First**            | Projetado para operar com confiabilidade em redes locais e rodar completamente em memória para desenvolvimento ou palcos offline (como decks de slides em cache). _Recursos como embeds externos (Google Slides/Canva), URLs públicas via Cloudflare Tunnel e storage S3 externo requerem conexão com a internet._ |
 | **Tempo Real**             | Canais sincronizados via HTTP e Socket.IO mantêm a sala de controle do organizador, o controle remoto do palestrante, o telão e os smartphones da plateia em perfeita sintonia.                                                                                                                                    |
 | **Modular**                | Cada ferramenta vive como um módulo de domínio isolado (`modules/<tool-id>`) gerenciado em tempo de execução via Gerenciador de Módulos e feature flags.                                                                                                                                                           |
-| **Guiado pela Comunidade** | Construído especialmente para meetups, conferências, workshops, salas de aula e comunidades de desenvolvedores — com interface bilíngue (`en` / `pt-BR`) e design acessível.                                                                                                                                       |
+| **Guiado pela Comunidade** | Construído especialmente para meetups, conferências, workshops, salas de aula e comunidades de desenvolvedores — com interface multilíngue (`en` / `pt-BR` / `es`) e design acessível.                                                                                                                             |
 
 ---
 
@@ -302,7 +302,7 @@ Aprofunde-se: [Visão Geral da Arquitetura](docs/published/pt-BR/architecture-ov
 
 | Camada                                                   | Tecnologias                                                                                                            |
 | :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| **Frontend e UI**                                        | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR`)         |
+| **Frontend e UI**                                        | React 19, TypeScript 6.0, Vite 6, Tailwind CSS, shadcn/ui (Radix UI), Lucide Icons, `i18next` (`en` / `pt-BR` / `es`)  |
 | **Gráficos 3D e Palco**                                  | Three.js, React Three Fiber 9, fallback Canvas 2D, `canvas-confetti`                                                   |
 | **Backend e Tempo Real**                                 | Node.js 24+ (`node:26-alpine` nas imagens Docker), Fastify 5, Socket.IO 4, Zod 4                                       |
 | **Dados e Infraestrutura**                               | PostgreSQL 16, Drizzle ORM, Redis 7 (`ioredis`), RustFS / S3 (`@aws-sdk/client-s3`), Docker Compose, Cloudflare Tunnel |

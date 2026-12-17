@@ -178,8 +178,12 @@ export const DEFAULT_SETTINGS_REGISTRY: SettingsRegistryItem[] = [
       "portugues",
       "ingles",
       "english",
+      "espanhol",
+      "espanol",
+      "spanish",
       "pt-br",
       "en",
+      "es",
     ],
   },
   {
